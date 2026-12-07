@@ -638,11 +638,14 @@ namespace Monolith
                     p.Set(named[i + 1], pick, null, "You hear each one as you go through the list. Add your own sound files to plugins/MONOLITH/" + s.Replace(" ", "") + "s.")
                      .Set(named[i + 1] + " volume", E(Sounds, "Sounds", s + " Volume"), Unless(() => !Is(pick, "None"), "No sound is picked."), "");
                 }
-                // as the crosshairs have it: the folder opens, so nobody has to look for it. It holds the hit and the
-                // kill sounds, so it is the last row of those.
+                // As the crosshairs have it: the folder opens, so nobody has to look for it. It holds the hit and the
+                // kill sounds, so it has a heading of its own after both: as the last row under Kills it read as theirs.
                 if (CombatSounds.CombatSoundsPlugin.Folder != null)
+                {
+                    p.Head("Your own sounds");
                     p.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Open sounds folder", Info = "Opens the folder that holds HitSounds, HeadHitSounds, KillSounds and MeleeKillSounds. Add your own sound files to those and restart the game.",
                         Take = s => { UnityEngine.Application.OpenURL(CombatSounds.CombatSoundsPlugin.Folder); return null; } });
+                }
                 p.Head("Guns")
                  .Set("Gun sound volume", E(Sounds, "Guns", "Gun Sound Volume"), null, "Shots, reloads, clicks, casings.");
                 if (p.Rows.Count > 3) cats.Add(p);

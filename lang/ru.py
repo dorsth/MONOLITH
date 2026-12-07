@@ -40,7 +40,7 @@ T = [
 ('Default is the game crosshair. The others are the PNGs in the crosshairs folder.', 'Стандарт это прицел игры. Остальные это PNG из папки прицелов.', 'tip'),
 ('Open crosshairs folder', 'Открыть папку прицелов', 'L52'),
 ('Opens plugins/MONOLITH/Crosshairs. Add your own PNGs there and restart the game.', 'Открывает plugins/MONOLITH/Crosshairs. Добавьте туда свои PNG и перезапустите игру.', 'info'),
-('Open sounds folder', 'Открыть папку звуков', 'L52'),
+('Open sounds folder', 'Открыть папку звуков', 'L52'), ('Your own sounds', 'Свои звуки', 'L30'),
 ('Opens the folder that holds HitSounds, HeadHitSounds, KillSounds and MeleeKillSounds. Add your own sound files to those and restart the game.', 'Открывает папку, в которой лежат HitSounds, HeadHitSounds, KillSounds и MeleeKillSounds. Добавьте в них свои звуковые файлы и перезапустите игру.', 'info'),
 ('Color', 'Цвет', 'L17'), ("White keeps the picture's own colors.", 'Белый сохраняет цвета картинки.', 'tip'),
 ('Size', 'Размер', 'L13'),

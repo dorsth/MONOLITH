@@ -234,8 +234,11 @@ namespace ViewmodelTweaks
         // the placement preview of a mine or claymore you hold: One Camera keeps it where the game put it (Plugin.Pose)
         internal static Transform Preview;
 
-        private static void PreviewShown(Transform ___previewObject)
+        // The game runs this for every mine in a hand, another player's too. Only yours is kept: theirs took its place,
+        // and yours was then moved with the weapon.
+        private static void PreviewShown(WeaponHandSpawner __instance, Transform ___previewObject)
         {
+            if (!__instance.IsOwner) return;
             Preview = ___previewObject;
             try { if (___previewObject != null && ___previewObject.childCount > 0) ___previewObject.GetChild(0).gameObject.layer = 0; }
             catch (Exception e) { ViewmodelTweaksPlugin.WarnOnce("The placement preview: " + e.Message); }

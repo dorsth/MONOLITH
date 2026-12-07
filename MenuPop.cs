@@ -172,7 +172,7 @@ namespace Monolith
         }
 
         // Where a dropdown is. Its frame is half a cell inside p.R and what it holds a cell inside the frame, from the
-        // row after p.R's first. False when the row is no longer on the page.
+        // row after p.R's first; the pictures are GridPad inside the frame. False when the row is no longer on the page.
         private bool PopLay(Pop p)
         {
             MenuPage page = Current();
@@ -188,7 +188,7 @@ namespace Monolith
                     int rows = PopRows(p);
                     p.Shown = Mathf.Min(rows, GridRows);
                     // room for the scroll bar beside the pictures when not all rows show
-                    w = p.Across * IconRows * _ch + (rows > p.Shown ? 4.5f : 3f) * _cw; h = (p.Shown * IconRows + 2) * _ch;
+                    w = p.Across * IconRows * _ch + 2f * GridPad + (rows > p.Shown ? 2.5f : 1f) * _cw; h = p.Shown * IconRows * _ch + 2f * GridPad + _ch;
                     // with one or two pictures still wide enough for a name
                     w = Mathf.Max(w, 20f * _cw);
                 }
@@ -223,8 +223,13 @@ namespace Monolith
         private float PopRowH(Pop p) { return p.Grid ? IconRows * _ch : _ch; }
         // the frame of a dropdown: half a cell inside it
         private Rect PopFrame(Pop p) { return new Rect(p.R.x + _cw * 0.5f, p.R.y + _ch * 0.5f, p.R.width - _cw, p.R.height - _ch); }
-        // where the pictures start: a cell inside the frame
-        private float PopLeft(Pop p) { return Px(p.R.x + 1.5f * _cw); }
+        // The room between the pictures and their frame, the same on every side: a row's height. The name of the
+        // picture in hand stands half a row into it from the bottom line, and that half row touched the pictures.
+        private float GridPad { get { return Px(_ch); } }
+        // where the pictures start
+        private float PopLeft(Pop p) { return Px(p.R.x + 0.5f * _cw) + GridPad; }
+        // where what a dropdown holds starts
+        private float PopTop(Pop p) { return p.Grid ? Px(p.R.y + 0.5f * _ch) + GridPad : p.R.y + _ch; }
 
         // one color of the dropdown: three cells, on whole pixels so the colors touch
         private float SwatchW { get { return Px(SwatchCols * _cw); } }
@@ -243,14 +248,14 @@ namespace Monolith
             if (p.Grid)
             {
                 float cell = IconRows * _ch;
-                int col = Mathf.FloorToInt((m.x - PopLeft(p)) / cell), row = Mathf.FloorToInt((m.y - p.R.y - _ch) / cell), i = (p.Top + row) * p.Across + col;
+                int col = Mathf.FloorToInt((m.x - PopLeft(p)) / cell), row = Mathf.FloorToInt((m.y - PopTop(p)) / cell), i = (p.Top + row) * p.Across + col;
                 return col < 0 || col >= p.Across || row < 0 || row >= p.Shown || i >= p.Values.Length ? -1 : i;
             }
             return line < 0 || line >= p.Shown ? -1 : p.Top + line;
         }
 
         // the scroll bar of a long list: one cell wide on its right frame, over its rows
-        private Rect PopBar(Pop p) { return new Rect(BarX(p.R.xMax - _cw * 0.5f), p.R.y + _ch, _cw * BarW, p.Shown * PopRowH(p)); }
+        private Rect PopBar(Pop p) { return new Rect(BarX(p.R.xMax - _cw * 0.5f), PopTop(p), _cw * BarW, p.Shown * PopRowH(p)); }
 
         // the list shows from where the mouse is on its scroll bar
         private void PopScrollTo(Pop p, float y)
@@ -350,7 +355,7 @@ namespace Monolith
 
         private void GridDraw(Pop p)
         {
-            float cell = IconRows * _ch, x0 = PopLeft(p), y0 = p.R.y + _ch;
+            float cell = IconRows * _ch, x0 = PopLeft(p), y0 = PopTop(p);
             for (int i = p.Top * p.Across, end = Mathf.Min(p.Values.Length, (p.Top + p.Shown) * p.Across); i < end; i++)
             {
                 var c = new Rect(Px(x0 + (i % p.Across) * cell), y0 + (i / p.Across - p.Top) * cell, Px(cell), cell);

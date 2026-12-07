@@ -1,5 +1,11 @@
 # MONOLITH changelog
 
+## 2.7.8
+- Menu: the time is back, in yellow over the top right corner of the page's frame.
+- Menu: the pictures of a crosshair, a hitmarker line end, a suit or a hat have a row's height of room to their frame on every side. Before, the name in the bottom line of the frame touched them.
+- Audio: Open sounds folder has a heading of its own, Your own sounds. As the last row under Kills it read as the kill sounds' alone.
+- Single camera viewmodel: the placement preview of your mine or claymore stays in its place while another player holds one too. Before, it could show lower and closer then.
+
 ## 2.7.7
 - Search: a weapon slot with no weapon in it is not listed.
 

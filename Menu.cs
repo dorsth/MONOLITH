@@ -643,6 +643,7 @@ namespace Monolith
             }
             Footer(_navR, Rich(Dim, BundlePlugin.Version), BundlePlugin.Version.Length, Back);
             Box(_pageR, Title(page), pageOn);
+            Clock();
             int cols = ColsFor();
             // with the mouse in use the cursor shows only while the mouse is on the help, which is then about the
             // cursor's row, and while a list or the colors are open, which belong to that row
@@ -714,7 +715,26 @@ namespace Monolith
         {
             if (page == _titleFor && _titleStamp == _stamp) return _title;
             _titleFor = page; _titleStamp = _stamp;
-            return _title = Fit(_searching ? Lang.T("search: ") + _query + "_" : PathText(page), (int)(_pageR.width / _cw) - 4);
+            // as wide as leaves the corner on the right to the time (the title is in the middle, so as much on the left)
+            return _title = Fit(_searching ? Lang.T("search: ") + _query + "_" : PathText(page), (int)(_pageR.width / _cw) - 22);
+        }
+
+        // The time on the page's top frame, as Far shows it: over the right corner, its last letter on the frame's
+        // outer edge. Read once a second, and only while the menu is open.
+        private string _clock = ""; private int _clockLen, _clockAt = -1;
+
+        private void Clock()
+        {
+            int at = (int)Time.unscaledTime;
+            if (at != _clockAt)
+            {
+                _clockAt = at;
+                string now = DateTime.Now.ToShortTimeString();
+                _clockLen = now.Length; _clock = Rich(Hot, now, true);
+            }
+            float w = (_clockLen + 1) * _cw, x = _pageR.xMax - w;
+            Fill(new Rect(x, _pageR.y, w, _ch * 0.5f + Thin * 2f), Back);   // over the frame only: above it is the ground
+            Label(new Rect(x + _cw, _pageR.y - _ch * 0.5f + Thin, w, _ch), _clock, _st);
         }
 
         // ---- under the panels
