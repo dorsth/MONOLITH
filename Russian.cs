@@ -5,7 +5,7 @@ namespace Monolith
 {
     internal static partial class Lang
     {
-        private static readonly Dictionary<string, string> Table = new Dictionary<string, string>(336)
+        private static readonly Dictionary<string, string> Table = new Dictionary<string, string>(337)
         {
             { "Crosshair", "Прицел" },
             { "Viewmodel", "Вьюмодель" },
@@ -292,6 +292,7 @@ namespace Monolith
             { "empty", "пусто" },
             { "(empty)", "(пусто)" },
             { "Nothing found.", "Ничего не найдено." },
+            { "Not in the menu", "Не в меню" },
             { "search: ", "поиск: " },
             { "press a key…", "нажмите клавишу…" },
             { "Did not work: ", "Не получилось: " },

@@ -488,7 +488,7 @@ namespace Monolith
         }
 
         // the rows scroll, by the wheel or the scroll bar; the cursor, hidden while the mouse is in use, is kept on a
-        // row in view
+        // row in view when one there can hold it
         private void ScrollTo(MenuPage page, int ci, int top)
         {
             int n = _vis.Count; if (n == 0) return;
@@ -618,9 +618,10 @@ namespace Monolith
             object hover = over >= 0 ? (object)_vis[over] : overCat >= 0 ? _cats[overCat] : null;
             if ((mouseMoved || _byMouse) && !_litMouse) { _litMouse = true; if (hover != null) _litRow = hover; }
             Lit(_litMouse ? hover : BarOn(ci));
-            // the cursor's row is kept in view
-            if (ci >= 0 && ci < page.Top) page.Top = ci;
-            if (ci >= page.Top + VisRows) page.Top = ci - VisRows + 1;
+            // The cursor's row is kept in view while the keys are in use. The mouse scrolls freely: past a run of grey
+            // rows longer than the page there is no row for the cursor, and following it would pull the rows back.
+            if (!_byMouse && ci >= 0 && ci < page.Top) page.Top = ci;
+            if (!_byMouse && ci >= page.Top + VisRows) page.Top = ci - VisRows + 1;
             page.Top = Mathf.Clamp(page.Top, 0, Mathf.Max(0, _vis.Count - VisRows));
             // a heading just above the first row shown is shown with it
             if (page.Top == 1 && _vis.Count > 0 && _vis[0].Kind == RowKind.Header) page.Top = 0;
@@ -637,7 +638,7 @@ namespace Monolith
             for (int i = 0; i < _cats.Count; i++)
             {
                 Rect r = new Rect(_navR.x + _cw, NavY(i), _navR.width - 2 * _cw, _ch);
-                if (i == _cat) Fill(r, pageOn ? BarDim : Bar); else if (i == overCat) Fill(r, Hover);
+                if (i == _cat && !_searching) Fill(r, pageOn ? BarDim : Bar); else if (i == overCat) Fill(r, Hover);
                 Line(r.x + _cw * 0.5f, r.y, NavText(i));
             }
             Footer(_navR, Rich(Dim, BundlePlugin.Version), BundlePlugin.Version.Length, Back);
@@ -702,7 +703,7 @@ namespace Monolith
             {
                 _navStamp = _stamp;
                 for (int k = 0; k < _cats.Count; k++)
-                    _navText[k] = "<color=" + (k == _cat ? Val : Txt) + ">" + Pad(Lang.T(_cats[k].Path[0]), NavCols - 3) + "</color>";
+                    _navText[k] = "<color=" + (k == _cat && !_searching ? Val : Txt) + ">" + Pad(Lang.T(_cats[k].Path[0]), NavCols - 3) + "</color>";
             }
             return _navText[i];
         }
@@ -1159,10 +1160,14 @@ namespace Monolith
             return lines.ToArray();
         }
 
-        // ---- the search: every setting of every mod (also the ones no page has a row for) whose name or section holds what you typed
+        // ---- the search: the settings the menu shows whose name, heading or page holds what you typed, under their
+        // page's name; then the settings no page has a row for, by their own name
 
-        // every row of every page, by its setting: the search shows a setting under the name its page gives it
-        private Dictionary<ConfigEntryBase, MenuRow> _rowOf; private Dictionary<MenuRow, MenuPage> _pageOf; private Dictionary<MenuRow, string> _headOf;
+        // every setting that has a row, in the menu's order (a page's own rows, then the pages under it), with its
+        // page and the heading it is under
+        private List<MenuRow> _rows; private HashSet<ConfigEntryBase> _hasRow; private Dictionary<MenuRow, MenuPage> _pageOf; private Dictionary<MenuRow, string> _headOf;
+        // the link each page under a page is reached by
+        private Dictionary<MenuPage, MenuRow> _linkTo;
 
         private void Index(MenuPage page)
         {
@@ -1170,9 +1175,20 @@ namespace Monolith
             foreach (MenuRow r in page.Rows)
             {
                 if (r.Kind == RowKind.Header) head = r.Label;
-                else if (r.Kind == RowKind.Entry && r.Entry != null && !_rowOf.ContainsKey(r.Entry)) { _rowOf[r.Entry] = r; _pageOf[r] = page; if (!string.IsNullOrEmpty(head)) _headOf[r] = head; }
-                else if (r.Kind == RowKind.Link && r.To != null && r.To.Parent == page) Index(r.To);
+                else if (r.Kind == RowKind.Entry && r.Entry != null && _hasRow.Add(r.Entry)) { _rows.Add(r); _pageOf[r] = page; if (!string.IsNullOrEmpty(head)) _headOf[r] = head; }
             }
+            foreach (MenuRow r in page.Rows)
+                if (r.Kind == RowKind.Link && r.To != null && r.To.Parent == page) { _linkTo[r.To] = r; Index(r.To); }
+        }
+
+        // A page under a page is searched while the menu shows the way to it. The weapon slots that are still empty
+        // have no link: searched, each of them answered "fov" and "viewmodel" with rows that cannot be set.
+        private bool Reached(MenuPage page)
+        {
+            MenuRow link;
+            for (MenuPage p = page; p.Parent != null; p = p.Parent)
+                if (_linkTo.TryGetValue(p, out link) && !Shows(link)) return false;
+            return true;
         }
 
         private static bool Has(string text, string q) { return text != null && text.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0; }
@@ -1183,23 +1199,28 @@ namespace Monolith
             var p = new MenuPage(null, "search"); _litQuiet = true;
             string q = _query.Trim();
             if (q.Length == 0) return _searchPage = p;
-            if (_rowOf == null)
+            if (_rows == null)
             {
-                _rowOf = new Dictionary<ConfigEntryBase, MenuRow>(); _pageOf = new Dictionary<MenuRow, MenuPage>(); _headOf = new Dictionary<MenuRow, string>();
+                _rows = new List<MenuRow>(); _hasRow = new HashSet<ConfigEntryBase>(); _pageOf = new Dictionary<MenuRow, MenuPage>(); _headOf = new Dictionary<MenuRow, string>(); _linkTo = new Dictionary<MenuPage, MenuRow>();
                 foreach (MenuPage cat in _cats) Index(cat);
             }
-            // the settings that have a row: found by the row's name (in either language), its page, the heading it is
-            // under or the setting's own name
-            foreach (var kv in _rowOf)
+            // The settings that have a row: found by what can be read of them, the row's name (in either language),
+            // the heading it is under and its page. Not by the setting's own name, which the menu never shows: a
+            // weapon's FOV is stored as "Viewmodel FOV", and "viewmodel" found every weapon's.
+            MenuPage under = null;
+            foreach (MenuRow r in _rows)
             {
-                MenuRow r = kv.Value; MenuPage on = _pageOf[r];
+                MenuPage on = _pageOf[r];
                 string label = r.Label.Trim(), where = on.Path[on.Path.Length - 1], head;
                 _headOf.TryGetValue(r, out head);
-                if (!Has(label, q) && !Has(Lang.T(label), q) && !Has(where, q) && !Has(Lang.T(where), q) && !Has(head, q) && !Has(Lang.T(head), q) && !Has(kv.Key.Definition.Key, q)) continue;
-                p.Rows.Add(new MenuRow { Kind = RowKind.Entry, Label = label, Info = where, Entry = r.Entry, Needs = r.Needs, Covered = r.Covered, Show = r.Show, Tip = r.Tip, Options = r.Options, Empty = r.Empty, Bind = r.Bind, Fixed = r.Fixed, Icon = r.Icon, IconReady = r.IconReady });
+                if (!Has(label, q) && !Has(Lang.T(label), q) && !Has(where, q) && !Has(Lang.T(where), q) && !Has(head, q) && !Has(Lang.T(head), q)) continue;
+                if (!Reached(on)) continue;
+                if (on != under) { p.Head(PathText(on)); under = on; }
+                p.Rows.Add(new MenuRow { Kind = RowKind.Entry, Label = label, Entry = r.Entry, If = r.If, Needs = r.Needs, Covered = r.Covered, Show = r.Show, Tip = r.Tip, Options = r.Options, Empty = r.Empty, Bind = r.Bind, Fixed = r.Fixed, Icon = r.Icon, IconReady = r.IconReady });
                 if (p.Rows.Count >= 200) return _searchPage = p;
             }
             // and the ones no page has, by their own name
+            bool loose = false;
             foreach (string mod in MenuLayout.Mods)
             {
                 ConfigFile f = MenuLayout.File(mod);
@@ -1207,10 +1228,11 @@ namespace Monolith
                 foreach (ConfigDefinition def in f.Keys)
                 {
                     ConfigEntryBase e = f[def];
-                    if (e == null || def.Section == "Internal" || Hidden.Contains(e) || _rowOf.ContainsKey(e)) continue;
+                    if (e == null || def.Section == "Internal" || Hidden.Contains(e) || _hasRow.Contains(e)) continue;
                     string d = e.Description != null ? e.Description.Description : null;
                     if (d != null && d.IndexOf("Not used since", StringComparison.Ordinal) >= 0) continue;
                     if (!Has(def.Section + " " + def.Key, q)) continue;
+                    if (!loose) { p.Head("Not in the menu"); loose = true; }
                     p.Rows.Add(new MenuRow { Kind = RowKind.Entry, Label = def.Key, Info = def.Section, Entry = e });
                     if (p.Rows.Count >= 200) return _searchPage = p;
                 }

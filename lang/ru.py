@@ -188,7 +188,7 @@ T = [
 ('No config on the clipboard. Copy the whole line, from MONOLITH: to the end.', 'В буфере нет конфига. Скопируйте всю строку, от MONOLITH: до конца.', 'info'),
 # ---- the frame
 ('back to ', 'назад: ', ''), ('Back one page.', 'На страницу назад.', 'info'), ('Default: ', 'По умолчанию: ', ''),
-('on', 'вкл', ''), ('empty', 'пусто', ''), ('(empty)', '(пусто)', 'W15'), ('Nothing found.', 'Ничего не найдено.', 'info'),
+('on', 'вкл', ''), ('empty', 'пусто', ''), ('(empty)', '(пусто)', 'W15'), ('Nothing found.', 'Ничего не найдено.', 'info'), ('Not in the menu', 'Не в меню', 'L30'),
 ('search: ', 'поиск: ', ''), ('press a key…', 'нажмите клавишу…', 'W17'), ('Did not work: ', 'Не получилось: ', ''),
 ('reset', 'сброс', ''), ('remove', 'убрать', ''), ('move', 'выбор', ''), ('set', 'изменить', ''), ('open', 'открыть', ''), ('default', 'сброс', ''), ('back', 'назад', ''),
 ('close', 'закрыть', ''), ('select', 'выбрать', ''), ('cancel', 'отмена', ''), ('hex value', 'hex-код', ''),

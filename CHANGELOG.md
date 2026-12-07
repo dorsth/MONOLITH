@@ -1,5 +1,11 @@
 # MONOLITH changelog
 
+## 2.7.5
+- Search: results stand under the name of their page, in the menu's order.
+- Search: it looks through what the menu shows and finds a setting by what you can read: its name, its heading and its page. Before, "viewmodel" listed the FOV and position of all 32 weapon slots, and the list stopped at 200 rows.
+- Search: no page is lit in the list on the left while you search.
+- Menu: the mouse wheel scrolls past a long run of grey rows. Before, it stopped at the last row that could be picked, as in a search for "viewmodel" with no weapon picked.
+
 ## 2.7.4
 - Crosshairs: a PNG larger than 256 pixels is scaled down to 256 and used. Before, it was skipped: the menu showed its name and no crosshair was drawn.
 - Crosshairs: when none of MONOLITH's own crosshairs is in the Crosshairs folder, they are written there again when the game starts. Before, the list then held only your own PNGs.
