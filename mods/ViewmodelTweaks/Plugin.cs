@@ -14,7 +14,7 @@ using UnityEngine.LowLevel;
 
 [assembly: AssemblyTitle("ViewmodelTweaks")]
 [assembly: AssemblyDescription("Viewmodel FOV, position, sway, bob and arms, with its own values for any weapon you add.")]
-[assembly: AssemblyVersion("2.0.8.0")]
+[assembly: AssemblyVersion("2.0.9.0")]
 [assembly: StraftatMod(isVanillaCompatible: true)]
 
 namespace ViewmodelTweaks
@@ -54,7 +54,7 @@ namespace ViewmodelTweaks
     {
         public const string Guid = "dorsth.straftat.viewmodeltweaks";
         public const string Name = "ViewmodelTweaks";
-        public const string Version = "2.0.8";
+        public const string Version = "2.0.9";
         internal const int MaxSlots = 10;
 
         internal static ManualLogSource Log;
@@ -548,10 +548,8 @@ namespace ViewmodelTweaks
             try
             {
                 if (__instance == null) return;
-#if DORSTH_BUNDLE
                 // in a STREPLAY replay no weapon is yours: the one in hand gets what yours gets in the game
-                if (Monolith.Replays.Playing) { Monolith.Replays.Trail(__instance, ref hitPoint); return; }
-#endif
+                if (Replay.Playing) { Replay.Trail(__instance, ref hitPoint); return; }
                 if (!__instance.IsOwner) return;
                 // with or without One Camera: the trail belongs to the weapon's picture, and ends where you aimed
                 View.TrailLift(__instance, ref hitPoint);
@@ -690,11 +688,14 @@ namespace ViewmodelTweaks
             const string mvr = "kestrel.straftat.minimalviewmodels";
             try
             {
-                if (!Chainloader.PluginInfos.ContainsKey(mvr)) return;
-                Harmony.UnpatchID(mvr);
-                Log.LogWarning("Minimal Viewmodels Reborn is still installed. ViewmodelTweaks 2.0 does its job now and has switched its hooks off for this session; your settings were taken over. You can remove Minimal Viewmodels Reborn.");
+                if (Chainloader.PluginInfos.ContainsKey(mvr))
+                {
+                    Harmony.UnpatchID(mvr);
+                    Log.LogWarning("Minimal Viewmodels Reborn is still installed. ViewmodelTweaks 2.0 does its job now and has switched its hooks off for this session; your settings were taken over. You can remove Minimal Viewmodels Reborn.");
+                }
             }
             catch (Exception e) { Log.LogWarning("Minimal Viewmodels Reborn is installed and could not be switched off (" + e.Message + "): remove it, the two cannot both run."); }
+            if (Chainloader.PluginInfos.ContainsKey("1nf.streplay")) Replay.Start();
         }
 
         private void Awake()
@@ -882,6 +883,69 @@ namespace ViewmodelTweaks
         internal ParticleSystem Root;
         internal bool Own;
         private void Awake() { ViewmodelTweaksPlugin.LooseBorn(this); }
+    }
+
+    /// <summary>
+    /// STREPLAY's replays and renders with this mod's viewmodel and bullet trails. STREPLAY is not referenced: its parts
+    /// are found by name, once, after every mod has loaded, and only when it is installed. If a name is missing
+    /// (STREPLAY changed), that part says why in the log and stays off; the other still works.
+    /// </summary>
+    internal static class Replay
+    {
+        private static Func<bool> _playing;
+        private static FieldInfo _player, _cam, _weaponCam;
+
+        /// <summary>A STREPLAY replay is on screen. Without STREPLAY: no, without a call.</summary>
+        internal static bool Playing { get { return _playing != null && _playing(); } }
+
+        internal static void Start()
+        {
+            Type player = AccessTools.TypeByName("Streplay.ReplayPlayer");
+            MethodInfo active = AccessTools.PropertyGetter(player, "Active");
+            if (active == null || !active.IsStatic) { ViewmodelTweaksPlugin.Log.LogWarning("STREPLAY's replay player was not found: its replays show the game's own viewmodel and bullet trails."); return; }
+            _playing = (Func<bool>)Delegate.CreateDelegate(typeof(Func<bool>), active);
+            // STREPLAY can draw the viewmodel with the settings of Minimal Viewmodels Reborn, which it keeps in fields of
+            // its own. This mod has the same settings (hidden weapon, hidden arms, mirror, FOV, offset), so those go into
+            // the fields and STREPLAY reads them as they are at that moment. In STREPLAY pick the viewmodel option named
+            // Kestrel. A weapon's own settings are not used in a replay: the general ones are.
+            Part("viewmodel", () =>
+            {
+                Type kestrel = AccessTools.TypeByName("Streplay.KestrelViewmodels");
+                string[] names = { "_hideWeapon", "_hideArms", "_mirror", "_fov", "_x", "_y", "_z", "_looked" };
+                object[] values = { View.NoWeapon, View.NoArms, View.Mirror, View.Fov, View.X, View.Y, View.Z, true };
+                var fields = new FieldInfo[names.Length];
+                for (int i = 0; i < names.Length; i++) fields[i] = Field(kestrel, names[i]);
+                for (int i = 0; i < names.Length; i++) fields[i].SetValue(null, values[i]);
+            });
+            // _weaponCam last: Trail does nothing until it is there
+            Part("bullet trails", () => { _player = Field(player, "Instance"); _cam = Field(player, "_cam"); _weaponCam = Field(player, "_weaponCam"); });
+        }
+
+        private static void Part(string name, Action install)
+        {
+            try { install(); ViewmodelTweaksPlugin.Log.LogInfo("STREPLAY replays use this mod's " + name + "."); }
+            catch (Exception e) { ViewmodelTweaksPlugin.Log.LogWarning("STREPLAY replays use the game's " + name + ": " + e.Message); }
+        }
+
+        private static FieldInfo Field(Type t, string name) { return AccessTools.Field(t, name) ?? throw new Exception(name + " not found"); }
+
+        /// <summary>
+        /// A trail of the weapon in hand, made in a replay. Your weapon is drawn there by the replay's viewmodel camera (its
+        /// own FOV and offset), and a trail drawn by the main camera from the weapon's place in the world seemed to come
+        /// out of your head. As in the game it goes on the viewmodel layer while it is made, and its end is moved by that
+        /// camera's offset, so it leaves the gun and still ends where you aimed.
+        /// </summary>
+        internal static void Trail(global::Weapon w, ref Vector3 hitPoint)
+        {
+            if (_weaponCam == null || w.gameObject.layer != View.HeldLayer) return;
+            object player = _player.GetValue(null);
+            if (player == null) return;
+            Camera cam = _cam.GetValue(player) as Camera, weaponCam = _weaponCam.GetValue(player) as Camera;
+            LineRenderer line = w.bulletTrailLocal;
+            if (cam == null || weaponCam == null || line == null) return;
+            hitPoint = weaponCam.transform.position + (hitPoint - cam.transform.position);
+            View.Lift(line.gameObject);
+        }
     }
 
     internal static class Weapons

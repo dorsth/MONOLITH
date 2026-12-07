@@ -21,7 +21,7 @@ namespace Monolith
     [BepInDependency(ModMenuGuid, BepInDependency.DependencyFlags.SoftDependency)]
     public sealed class BundlePlugin : BaseUnityPlugin
     {
-        public const string Guid = "dorsth.straftat.monolith", Name = "MONOLITH", Version = "2.8.0";
+        public const string Guid = "dorsth.straftat.monolith", Name = "MONOLITH", Version = "2.8.1";
         // filled in by build.sh: the mods and versions this file was built from
         internal const string Contents = "@CONTENTS@";
 
@@ -60,7 +60,7 @@ namespace Monolith
             // settings that one switch of the menu stands for: not in the search, not in a profile
             foreach (var e in MenuLayout.Inert()) if (e != null) BundleMenu.Hidden.Add(e);
             try { Updates.Start(this); } catch (System.Exception e) { Logger.LogInfo("Updates: " + e.Message); }
-            try { Replays.Start(); } catch (System.Exception e) { Logger.LogWarning("STREPLAY replays: " + e.Message); }
+            try { Replays.Start(); } catch (System.Exception e) { Logger.LogWarning("MONOLITH-STREPLAY could not be switched off: " + e.Message); }
         }
     }
 }

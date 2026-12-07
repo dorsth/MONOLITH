@@ -31,8 +31,8 @@ using PlanarReflection = UnityStandardAssets.Water.PlanarReflection;
 
 [assembly: AssemblyTitle("DorsthTweaks")]
 [assembly: AssemblyDescription("Small client-side tweaks for STRAFTAT: bullet trails, HUD, prompts, menus and performance.")]
-[assembly: AssemblyVersion("1.5.5.0")]
-[assembly: AssemblyFileVersion("1.5.5.0")]
+[assembly: AssemblyVersion("1.5.6.0")]
+[assembly: AssemblyFileVersion("1.5.6.0")]
 
 // Only changes what you see on your own screen, so matchmaking with unmodded players still works.
 [assembly: StraftatMod(isVanillaCompatible: true)]
@@ -45,7 +45,7 @@ namespace DorsthTweaks
     {
         public const string Guid = "dorsth.straftat.dorsthtweaks";
         public const string Name = "DorsthTweaks";
-        public const string Version = "1.5.5";
+        public const string Version = "1.5.6";
 
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> Detail;
@@ -173,6 +173,27 @@ namespace DorsthTweaks
             if (BepInEx.Bootstrap.Chainloader.PluginInfos.ContainsKey("kestrel.straftat.modmenu"))
             { try { ModMenuDescription(); } catch (Exception e) { Logger.LogInfo("Mod Menu description: " + e.Message); } }
 #endif
+        }
+
+        // STREPLAY finds the recorded hitmarker pictures by name when a replay binds the HUD: just before that they
+        // are made, as on a map load. STREPLAY is not referenced: its method is found by name, once, after every mod
+        // has loaded, and only when it is installed.
+        private void Start()
+        {
+            if (!Chainloader.PluginInfos.ContainsKey("1nf.streplay")) return;
+            try
+            {
+                MethodInfo bind = AccessTools.Method(AccessTools.TypeByName("Streplay.HudReplay"), "Bind") ?? throw new Exception("its replay HUD is not built as expected");
+                Harmony.Patch(bind, prefix: new HarmonyMethod(typeof(DorsthTweaksPlugin), nameof(ReplayBound)));
+                Log.LogInfo("STREPLAY replays show these hitmarkers.");
+            }
+            catch (Exception e) { Log.LogWarning("STREPLAY replays show the game's hitmarkers: " + e.Message); }
+        }
+
+        private static void ReplayBound()
+        {
+            try { Hitmarkers.Prepare(); }
+            catch (Exception e) { LogErrorOnce(e); }
         }
 
         // Sections in the order Mod Menu shows them (A to Z), settings in the order they're bound. A setting that was

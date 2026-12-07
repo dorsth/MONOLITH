@@ -20,8 +20,8 @@ using UnityEngine.UI;
 
 [assembly: AssemblyTitle("ezCrosshair")]
 [assembly: AssemblyDescription("Pick your own crosshair, its color and size.")]
-[assembly: AssemblyVersion("1.3.7.0")]
-[assembly: AssemblyFileVersion("1.3.7.0")]
+[assembly: AssemblyVersion("1.3.8.0")]
+[assembly: AssemblyFileVersion("1.3.8.0")]
 
 // Only changes what you see on your own screen, so matchmaking with unmodded players still works.
 [assembly: StraftatMod(isVanillaCompatible: true)]
@@ -34,7 +34,7 @@ namespace EzCrosshair
     {
         public const string Guid = "dorsth.straftat.ezcrosshair";
         public const string Name = "ezCrosshair";
-        public const string Version = "1.3.7";
+        public const string Version = "1.3.8";
         internal const string ModMenuGuid = "kestrel.straftat.modmenu";
 
         // in the order they're shown (Images.cs has each one's picture)
@@ -106,7 +106,7 @@ namespace EzCrosshair
             Config.SettingChanged += (sender, e) => { Overlay.Dirty = true; };
 
             // these run on this plugin's own object (the one BepInEx keeps for its mods)
-            gameObject.AddComponent<Overlay>();
+            _overlay = gameObject.AddComponent<Overlay>();
 #if !DORSTH_BUNDLE
             gameObject.AddComponent<Menu>();
 
@@ -116,6 +116,35 @@ namespace EzCrosshair
                 catch (Exception e) { Log.LogWarning("Mod Menu page failed: " + e.Message); }
             }
 #endif
+        }
+
+        // STREPLAY's replays and renders show this crosshair. STREPLAY is not referenced: its parts are found by name,
+        // once, after every mod has loaded, and only when it is installed. Without it nothing is hooked, and "is a
+        // replay playing" is answered no without a call.
+        private static Overlay _overlay;
+        private static Func<bool> _replay;
+        internal static bool Replay { get { return _replay != null && _replay(); } }
+
+        private void Start()
+        {
+            if (!Chainloader.PluginInfos.ContainsKey("1nf.streplay")) return;
+            try
+            {
+                MethodInfo active = AccessTools.PropertyGetter(AccessTools.TypeByName("Streplay.ReplayPlayer"), "Active");
+                MethodInfo bind = AccessTools.Method(AccessTools.TypeByName("Streplay.HudReplay"), "Bind");
+                if (active == null || !active.IsStatic || bind == null) throw new Exception("its replay player is not built as expected");
+                new Harmony(Guid + ".replays").Patch(bind, prefix: new HarmonyMethod(typeof(EzCrosshairPlugin), nameof(ReplayBound)));
+                _replay = (Func<bool>)Delegate.CreateDelegate(typeof(Func<bool>), active);
+                Log.LogInfo("STREPLAY replays show this crosshair.");
+            }
+            catch (Exception e) { Log.LogWarning("STREPLAY replays show the game's crosshair: " + e.Message); }
+        }
+
+        // STREPLAY shows in a replay what exists when it binds the HUD: just before that the crosshair is set up.
+        private static void ReplayBound()
+        {
+            try { _overlay.ForReplay(); }
+            catch (Exception e) { WarnOnce("Replay crosshair: " + e.Message); }
         }
 
 #if !DORSTH_BUNDLE
@@ -341,26 +370,19 @@ namespace EzCrosshair
         internal static bool Dirty = true;
         private bool _showing, _flash;
         private int _tick;
-#if DORSTH_BUNDLE
         // In a STREPLAY replay the crosshair is set up in one frame (it counts as shown, though there is no player),
         // and from then on STREPLAY alone decides when it shows and in which color: the hit color flashes are in the
-        // recording. STREPLAY's binding of the HUD asks for that frame (Monolith.Replays).
+        // recording. STREPLAY's binding of the HUD asks for that frame (EzCrosshairPlugin.ReplayBound).
         private bool _replay;
         internal void ForReplay() { _replay = false; LateUpdate(); }
-#endif
 
         private void LateUpdate()
         {
-#if DORSTH_BUNDLE
-            bool replay = Monolith.Replays.HudPlaying;
+            bool replay = EzCrosshairPlugin.Replay;
             if (replay) { if (_replay) return; _replay = true; }
             else if (_replay) { _replay = false; _showing = true; Dirty = true; }   // back in the game: looked at again from scratch
             Hits.Watch();
             bool show = replay || ShouldShow();
-#else
-            Hits.Watch();
-            bool show = ShouldShow();
-#endif
             if (_image == null)
             {
                 if (!show) return;

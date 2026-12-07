@@ -1,5 +1,10 @@
 # MONOLITH changelog
 
+## 2.8.1
+- STREPLAY: what shows your viewmodel, crosshair, hitmarkers and bullet trails in its replays is in ViewmodelTweaks, ezCrosshair and DorsthTweaks themselves now, so each of those mods has its part on its own too. MONOLITH only switches MONOLITH-STREPLAY off if it is still installed.
+- STREPLAY: the crosshair is set up for a replay without a search for it. Unity says that search skips hidden objects, and the crosshair is on one.
+- Code cleanup: two menu functions were handed a value they did not use. Nothing works differently.
+
 ## 2.8.0
 - Audio: the list of a hitsound or a killsound ends with Open folder, which opens that sound's own folder. The row Open sounds folder is gone.
 - Crosshair: the crosshairs end with a folder, which opens the crosshairs folder. The row Open crosshairs folder is gone.

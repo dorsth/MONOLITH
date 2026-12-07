@@ -600,7 +600,7 @@ namespace Monolith
             else if (ev.type == EventType.ScrollWheel) { if (!binding) Wheel(page, ci, ev.delta.y > 0 ? 3 : -3, ev.mousePosition); ev.Use(); }
             else if (ev.type == EventType.MouseDown && ev.button == 0 && !binding && PageBar().Contains(ev.mousePosition)) { _barHeld = true; BarTo(page, ci, ev.mousePosition.y); ev.Use(); }
             else if (ev.type == EventType.MouseDown) { if (!binding) Click(ev.mousePosition, page, ev.button); ev.Use(); if (!Opened) return; }
-            else if (ev.type == EventType.MouseDrag) { if (_barHeld) BarTo(page, ci, ev.mousePosition.y); else if (_dragRow != null) Slide(_dragRow, ev.mousePosition.x, page); ev.Use(); }
+            else if (ev.type == EventType.MouseDrag) { if (_barHeld) BarTo(page, ci, ev.mousePosition.y); else if (_dragRow != null) Slide(_dragRow, ev.mousePosition.x); ev.Use(); }
             else if (ev.type == EventType.MouseUp) { _dragRow = null; _barHeld = false; }
             if (ev.type != EventType.Repaint) return;
             // a key that was being set may just have been set: the rows are laid out again
@@ -1053,7 +1053,7 @@ namespace Monolith
         }
 
         // the mouse on a slider: the knob goes where the mouse is, in whole steps, and onto the default when it is close to it
-        private void Slide(MenuRow row, float mouseX, MenuPage page)
+        private void Slide(MenuRow row, float mouseX)
         {
             float a, b;
             if (!IsSlider(row, out a, out b)) return;
@@ -1070,7 +1070,7 @@ namespace Monolith
             catch (Exception e) { Warn("dragging a slider", e); }
         }
 
-        private bool OnBar(MenuRow row, float mouseX, MenuPage page)
+        private bool OnBar(MenuRow row, float mouseX)
         {
             if (!IsSlider(row, out _, out _)) return false;
             float x0 = ControlX(ColsFor());
@@ -1536,7 +1536,7 @@ namespace Monolith
             page.Cur = row; page.Last = at;
             // On a number's bar: the value goes to the mouse, and follows it while held.
             if (button != 0) return;
-            if (OnBar(row, m.x, page)) { _dragRow = row; Slide(row, m.x, page); Click(); return; }
+            if (OnBar(row, m.x)) { _dragRow = row; Slide(row, m.x); Click(); return; }
             _clicking = true;
             try { Activate(row); } finally { _clicking = false; }
         }
