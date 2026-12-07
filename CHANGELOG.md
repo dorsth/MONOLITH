@@ -1,5 +1,9 @@
 # MONOLITH changelog
 
+## 2.9.1
+- README: the line "Every change shows at once." is gone. Nothing in the mod changed.
+- Holds: CameraTweaks 1.2.6, CombatSounds 1.2.1, DorsthTweaks 1.5.7, MatchStats 1.0.9, NoGore 1.3.8, TrueSens 1.2.9, ViewmodelTweaks 2.1.0, ezCrosshair 1.3.9.
+
 ## 2.9.0
 - README: the menu key has a line of its own: "Press F2 to open the menu, in game or in the main menu." Nothing in the mod changed.
 - Holds: CameraTweaks 1.2.6, CombatSounds 1.2.1, DorsthTweaks 1.5.7, MatchStats 1.0.9, NoGore 1.3.8, TrueSens 1.2.9, ViewmodelTweaks 2.1.0, ezCrosshair 1.3.9.

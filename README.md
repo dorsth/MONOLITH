@@ -4,7 +4,7 @@ A competitive mod bundle for STRAFTAT.
 
 Press **F2** to open the menu, in game or in the main menu.
 
-Eight mods in one plugin, with one menu for all of their settings: crosshair, hitmarkers, viewmodel, camera, HUD, sounds, sensitivity and FPS cap. Every change shows at once.
+Eight mods in one plugin, with one menu for all of their settings: crosshair, hitmarkers, viewmodel, camera, HUD, sounds, sensitivity and FPS cap.
 
 Only your own screen and sound change, so it works in any lobby, with players who don't have it.
 
