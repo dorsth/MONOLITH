@@ -1,5 +1,8 @@
 # MONOLITH changelog
 
+## 2.7.7
+- Search: a weapon slot with no weapon in it is not listed.
+
 ## 2.7.6
 - Per weapon: a slot goes by its weapon's name in the search's headings and in its page's title, and the search finds it by that name. An empty slot is still "Weapon 3".
 

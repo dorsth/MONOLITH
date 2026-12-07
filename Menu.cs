@@ -1189,13 +1189,13 @@ namespace Monolith
                 if (r.Kind == RowKind.Link && r.To != null && r.To.Parent == page) { _linkTo[r.To] = r; Index(r.To); }
         }
 
-        // A page under a page is searched while the menu shows the way to it. The weapon slots that are still empty
-        // have no link: searched, each of them answered "fov" and "viewmodel" with rows that cannot be set.
+        // A page under a page is searched while the menu shows the way to it and it has something in it. An empty
+        // weapon slot (its link takes a weapon out, and there is none) answered "fov" with rows that cannot be set.
         private bool Reached(MenuPage page)
         {
             MenuRow link;
             for (MenuPage p = page; p.Parent != null; p = p.Parent)
-                if (_linkTo.TryGetValue(p, out link) && !Shows(link)) return false;
+                if (_linkTo.TryGetValue(p, out link) && (!Shows(link) || link.Remove != null && !Removable(link))) return false;
             return true;
         }
 
