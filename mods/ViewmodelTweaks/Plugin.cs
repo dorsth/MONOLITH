@@ -547,7 +547,12 @@ namespace ViewmodelTweaks
             View.Begin();
             try
             {
-                if (__instance == null || !__instance.IsOwner) return;
+                if (__instance == null) return;
+#if DORSTH_BUNDLE
+                // in a STREPLAY replay no weapon is yours: the one in hand gets what yours gets in the game
+                if (Monolith.Replays.Playing) { Monolith.Replays.Trail(__instance, ref hitPoint); return; }
+#endif
+                if (!__instance.IsOwner) return;
                 // with or without One Camera: the trail belongs to the weapon's picture, and ends where you aimed
                 View.TrailLift(__instance, ref hitPoint);
                 if (!_oneOn || _main == null) return;

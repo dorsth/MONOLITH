@@ -341,11 +341,26 @@ namespace EzCrosshair
         internal static bool Dirty = true;
         private bool _showing, _flash;
         private int _tick;
+#if DORSTH_BUNDLE
+        // In a STREPLAY replay the crosshair is set up in one frame (it counts as shown, though there is no player),
+        // and from then on STREPLAY alone decides when it shows and in which color: the hit color flashes are in the
+        // recording. STREPLAY's binding of the HUD asks for that frame (Monolith.Replays).
+        private bool _replay;
+        internal void ForReplay() { _replay = false; LateUpdate(); }
+#endif
 
         private void LateUpdate()
         {
+#if DORSTH_BUNDLE
+            bool replay = Monolith.Replays.HudPlaying;
+            if (replay) { if (_replay) return; _replay = true; }
+            else if (_replay) { _replay = false; _showing = true; Dirty = true; }   // back in the game: looked at again from scratch
+            Hits.Watch();
+            bool show = replay || ShouldShow();
+#else
             Hits.Watch();
             bool show = ShouldShow();
+#endif
             if (_image == null)
             {
                 if (!show) return;

@@ -249,7 +249,7 @@ namespace ViewmodelTweaks
         private struct Saved { public GameObject Go; public int Layer; }
         private static readonly List<Saved> _saved = new List<Saved>(16);
 
-        private static void Lift(GameObject prefab)
+        internal static void Lift(GameObject prefab)
         {
             if (prefab == null) return;
             _saved.Add(new Saved { Go = prefab, Layer = prefab.layer });

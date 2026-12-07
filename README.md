@@ -33,6 +33,8 @@ Your old settings come along.
 
 Match stats show kills, deaths and damage between rounds and after the match. They are also on their own as [MatchStats](https://thunderstore.io/c/straftat/p/Dorsth/MatchStats/).
 
+With STREPLAY installed, its replays and renders show your MONOLITH viewmodel, crosshair, hitmarkers and bullet trails. In STREPLAY's settings, set Viewmodel to Kestrel. A weapon's own viewmodel settings are not used in replays: the main ones are.
+
 ## Menu
 
 **F2** opens it. W and S move, A and D change a setting, E opens or picks, Q goes back, R resets, `/` searches every setting, Esc closes. The same keys work in lists and the color picker. The mouse works too. Settings save at once.

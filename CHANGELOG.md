@@ -1,5 +1,9 @@
 # MONOLITH changelog
 
+## 2.7.9
+- STREPLAY: its replays and renders show your MONOLITH viewmodel, crosshair, hitmarkers and bullet trails without the extra mod MONOLITH-STREPLAY. In STREPLAY's settings, set Viewmodel to Kestrel. If MONOLITH-STREPLAY is still installed, MONOLITH switches it off for the session and the log says so: you can remove it.
+- STREPLAY: your viewmodel settings reach its replays. MONOLITH-STREPLAY asked for them before they existed, and its replays then showed the game's viewmodel.
+
 ## 2.7.8
 - Menu: the time is back, in yellow over the top right corner of the page's frame.
 - Menu: the pictures of a crosshair, a hitmarker line end, a suit or a hat have a row's height of room to their frame on every side. Before, the name in the bottom line of the frame touched them.
