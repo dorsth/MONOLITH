@@ -46,6 +46,7 @@ namespace Monolith
         public bool Fixed;                  // Entry (text): Options are all the choices (no empty one first)
         public Action<UnityEngine.Rect, object> Icon;   // Entry (a list): draws the picture of a choice; the list then shows pictures
         public Func<bool> IconReady;        // Entry (a list): false while the pictures cannot be drawn; the list shows names then
+        public Action OpenFolder;           // Entry (a list of the files in a folder): opens the folder; the list ends with a choice that does it
         public Action Hover, Unhover;       // a row a mod made with Mod Menu's API: told when the cursor is on it
         public Func<string> Says;           // what that mod puts in the line under the page while it is
         public Action Remove;               // Link: what R does on it instead of a reset (a weapon out of Per weapon)
@@ -427,6 +428,14 @@ namespace Monolith
             return found.Count >= 2 && found.Contains((string)e.BoxedValue) ? found.ToArray() : null;
         }
 
+        // The list of a setting whose choices are the files in a folder ends with a choice that opens the folder, so
+        // nobody has to look for it.
+        private static void Opens(MenuPage p, ConfigEntryBase pick, string folder)
+        {
+            MenuRow row = pick != null && folder != null ? p.Rows.Find(r => r.Entry == pick) : null;
+            if (row != null) row.OpenFolder = () => { System.IO.Directory.CreateDirectory(folder); UnityEngine.Application.OpenURL(folder); };
+        }
+
         internal static List<MenuPage> Build()
         {
             Missing.Clear();
@@ -446,10 +455,7 @@ namespace Monolith
                  .Set("Show when scoped", E(Cross, "Crosshair", "Show While Scoped"), own, "")
                  .Set("Change color on hit", hit, own, "The crosshair changes color for a moment on a hit.")
                  .Set("Hit color", E(Cross, "Crosshair", "Hit Color Value"), () => own() ?? hitOn(), "");
-                // as the game's own settings have it: the folder opens, so nobody has to look for it
-                if (pick != null)
-                    p.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Open crosshairs folder", Info = "Opens plugins/MONOLITH/Crosshairs. Add your own PNGs there and restart the game.",
-                        Take = s => { System.IO.Directory.CreateDirectory(EzCrosshair.Custom.Folder); UnityEngine.Application.OpenURL(EzCrosshair.Custom.Folder); return null; } });
+                Opens(p, pick, EzCrosshair.Custom.Folder);
 
                 // the hitmarkers on the same page, under a heading of their own
                 ConfigEntryBase noHm = E(Tweaks, "HUD", "Hide Hitmarkers");
@@ -637,14 +643,9 @@ namespace Monolith
                     if (i % 4 == 0) p.Head(i == 0 ? "Hits" : "Kills");
                     p.Set(named[i + 1], pick, null, "You hear each one as you go through the list. Add your own sound files to plugins/MONOLITH/" + s.Replace(" ", "") + "s.")
                      .Set(named[i + 1] + " volume", E(Sounds, "Sounds", s + " Volume"), Unless(() => !Is(pick, "None"), "No sound is picked."), "");
-                }
-                // As the crosshairs have it: the folder opens, so nobody has to look for it. It holds the hit and the
-                // kill sounds, so it has a heading of its own after both: as the last row under Kills it read as theirs.
-                if (CombatSounds.CombatSoundsPlugin.Folder != null)
-                {
-                    p.Head("Your own sounds");
-                    p.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Open sounds folder", Info = "Opens the folder that holds HitSounds, HeadHitSounds, KillSounds and MeleeKillSounds. Add your own sound files to those and restart the game.",
-                        Take = s => { UnityEngine.Application.OpenURL(CombatSounds.CombatSoundsPlugin.Folder); return null; } });
+                    // each sound has a folder of its own
+                    string all = CombatSounds.CombatSoundsPlugin.Folder;
+                    Opens(p, pick, all != null ? System.IO.Path.Combine(all, s.Replace(" ", "") + "s") : null);
                 }
                 p.Head("Guns")
                  .Set("Gun sound volume", E(Sounds, "Guns", "Gun Sound Volume"), null, "Shots, reloads, clicks, casings.");

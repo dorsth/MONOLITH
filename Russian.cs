@@ -5,7 +5,7 @@ namespace Monolith
 {
     internal static partial class Lang
     {
-        private static readonly Dictionary<string, string> Table = new Dictionary<string, string>(338)
+        private static readonly Dictionary<string, string> Table = new Dictionary<string, string>(334)
         {
             { "Crosshair", "Прицел" },
             { "Viewmodel", "Вьюмодель" },
@@ -65,11 +65,7 @@ namespace Monolith
             { "Pick a weapon, then its own FOV and position.", "Выберите оружие, затем его FOV и положение." },
             { "Style", "Стиль" },
             { "Default is the game crosshair. The others are the PNGs in the crosshairs folder.", "Стандарт это прицел игры. Остальные это PNG из папки прицелов." },
-            { "Open crosshairs folder", "Открыть папку прицелов" },
-            { "Opens plugins/MONOLITH/Crosshairs. Add your own PNGs there and restart the game.", "Открывает plugins/MONOLITH/Crosshairs. Добавьте туда свои PNG и перезапустите игру." },
-            { "Open sounds folder", "Открыть папку звуков" },
-            { "Your own sounds", "Свои звуки" },
-            { "Opens the folder that holds HitSounds, HeadHitSounds, KillSounds and MeleeKillSounds. Add your own sound files to those and restart the game.", "Открывает папку, в которой лежат HitSounds, HeadHitSounds, KillSounds и MeleeKillSounds. Добавьте в них свои звуковые файлы и перезапустите игру." },
+            { "Open folder", "Открыть папку" },
             { "Color", "Цвет" },
             { "White keeps the picture's own colors.", "Белый сохраняет цвета картинки." },
             { "Size", "Размер" },

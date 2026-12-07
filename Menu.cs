@@ -1244,7 +1244,7 @@ namespace Monolith
                 if (!Has(label, q) && !Has(Lang.T(label), q) && !Has(where, q) && !Has(Lang.T(where), q) && !Has(Own(on), q) && !Has(head, q) && !Has(Lang.T(head), q)) continue;
                 if (!Reached(on)) continue;
                 if (on != under) { p.Head(PathText(on)); under = on; }
-                p.Rows.Add(new MenuRow { Kind = RowKind.Entry, Label = label, Entry = r.Entry, If = r.If, Needs = r.Needs, Covered = r.Covered, Show = r.Show, Tip = r.Tip, Options = r.Options, Empty = r.Empty, Bind = r.Bind, Fixed = r.Fixed, Icon = r.Icon, IconReady = r.IconReady });
+                p.Rows.Add(new MenuRow { Kind = RowKind.Entry, Label = label, Entry = r.Entry, If = r.If, Needs = r.Needs, Covered = r.Covered, Show = r.Show, Tip = r.Tip, Options = r.Options, Empty = r.Empty, Bind = r.Bind, Fixed = r.Fixed, Icon = r.Icon, IconReady = r.IconReady, OpenFolder = r.OpenFolder });
                 if (p.Rows.Count >= 200) return _searchPage = p;
             }
             // and the ones no page has, by their own name

@@ -1,5 +1,9 @@
 # MONOLITH changelog
 
+## 2.8.0
+- Audio: the list of a hitsound or a killsound ends with Open folder, which opens that sound's own folder. The row Open sounds folder is gone.
+- Crosshair: the crosshairs end with a folder, which opens the crosshairs folder. The row Open crosshairs folder is gone.
+
 ## 2.7.9
 - STREPLAY: its replays and renders show your MONOLITH viewmodel, crosshair, hitmarkers and bullet trails without the extra mod MONOLITH-STREPLAY. In STREPLAY's settings, set Viewmodel to Kestrel. If MONOLITH-STREPLAY is still installed, MONOLITH switches it off for the session and the log says so: you can remove it.
 - STREPLAY: your viewmodel settings reach its replays. MONOLITH-STREPLAY asked for them before they existed, and its replays then showed the game's viewmodel.

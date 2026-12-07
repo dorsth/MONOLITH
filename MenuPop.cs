@@ -33,6 +33,8 @@ namespace Monolith
         }
 
         private Pop _pop;
+        // the last choice of a list of files: none of them, it opens their folder (MenuRow.OpenFolder)
+        private static readonly object FolderItem = new object();
         // a list shows up to 8 names at a time, as Far's dropdowns (CBoxMaxHeight), so it stays near its row
         private const int PaletteCols = 8, PaletteRows = 3, SwatchCols = 3, ListRows = 8, DefaultSlot = PaletteCols * PaletteRows;
         // a picture is 3 rows high and as wide, which fits a crosshair at its own size; up to 3 rows of 7 show at a time
@@ -64,8 +66,9 @@ namespace Monolith
         {
             object[] values = Choices(row);
             if (values == null || values.Length == 0) return;
+            if (row.OpenFolder != null) { Array.Resize(ref values, values.Length + 1); values[values.Length - 1] = FolderItem; }
             var p = new Pop { Row = row, Was = row.Entry.BoxedValue, Values = values, Labels = new string[values.Length], Grid = Pictures(row) };
-            for (int i = 0; i < values.Length; i++) p.Labels[i] = LabelOf(row, values[i]);
+            for (int i = 0; i < values.Length; i++) p.Labels[i] = values[i] == FolderItem ? Lang.T("Open folder") : LabelOf(row, values[i]);
             p.Cur = Mathf.Max(0, Array.IndexOf(values, p.Was));
             Open(p);
         }
@@ -91,7 +94,18 @@ namespace Monolith
 
         private static bool Same(Color a, Color b) { return Mathf.Abs(a.r - b.r) + Mathf.Abs(a.g - b.g) + Mathf.Abs(a.b - b.b) < 0.004f; }
 
-        private void PopApply() { if (_pop.Cur >= 0) try { _pop.Row.Entry.BoxedValue = _pop.Values[_pop.Cur]; } catch (Exception e) { Warn("picking from a list", e); } }
+        // (with the cursor on "Open folder" the setting stays on what the cursor was on before)
+        private void PopApply() { if (_pop.Cur >= 0 && _pop.Values[_pop.Cur] != FolderItem) try { _pop.Row.Entry.BoxedValue = _pop.Values[_pop.Cur]; } catch (Exception e) { Warn("picking from a list", e); } }
+
+        // "Open folder", taken: the folder opens, the list closes and the setting is what it was. False for any other choice.
+        private bool PopFolder()
+        {
+            Pop p = _pop;
+            if (p.Cur < 0 || p.Values[p.Cur] != FolderItem) return false;
+            PopClose(false);
+            try { p.Row.OpenFolder(); } catch (Exception e) { Warn("opening a folder", e); }
+            return true;
+        }
 
         private void PopClose(bool keep)
         {
@@ -129,7 +143,8 @@ namespace Monolith
             if (k == KeyCode.Return || k == KeyCode.KeypadEnter)
             {
                 if (p.Palette && p.Typed.Length > 0 && !TryHex(p)) { p.Typed = ""; ev.Use(); return; }
-                PopClose(true); Click(); ev.Use(); return;
+                if (!PopFolder()) PopClose(true);
+                Click(); ev.Use(); return;
             }
             // reset: the default, and the colors stay open
             if (p.Palette && k == KeyCode.Delete) { p.Typed = ""; PopMove(DefaultSlot); ev.Use(); return; }
@@ -292,7 +307,7 @@ namespace Monolith
                 return;
             }
             PopMove(i); PopApply(); Click();
-            if (!p.Palette) PopClose(true);
+            if (!p.Palette && !PopFolder()) PopClose(true);
         }
 
         // the hex value: the row under the colors, as wide as they are
@@ -360,7 +375,7 @@ namespace Monolith
             {
                 var c = new Rect(Px(x0 + (i % p.Across) * cell), y0 + (i / p.Across - p.Top) * cell, Px(cell), cell);
                 if (i == p.Cur) { Fill(c, Bar); Outline(c, KnobCur); }
-                p.Row.Icon(c, p.Values[i]);
+                if (p.Values[i] == FolderItem) FolderIcon(c); else p.Row.Icon(c, p.Values[i]);
             }
             if (_gridFor != p || _gridCur != p.Cur)
             {
@@ -368,9 +383,17 @@ namespace Monolith
                 bool was = Equals(p.Values[p.Cur], p.Was);
                 string name = Fit(p.Labels[p.Cur], (int)(p.R.width / _cw) - 9);
                 _gridLen = name.Length + (was ? 2 : 0);
-                _gridName = (was ? "<color=" + Hot + ">√ </color>" : "") + "<color=" + Val + ">" + Esc(name) + "</color>";
+                _gridName = (was ? "<color=" + Hot + ">√ </color>" : "") + "<color=" + (p.Values[p.Cur] == FolderItem ? Mint : Val) + ">" + Esc(name) + "</color>";
             }
             Footer(PopFrame(p), _gridName, _gridLen, Drop);
+        }
+
+        // "Open folder" among the pictures: a folder, in the color of the rows that do something
+        private void FolderIcon(Rect c)
+        {
+            float w = Px(_ch * 1.5f), h = Px(_ch), tab = Px(h * 0.25f), x = Px(c.x + (c.width - w) * 0.5f), y = Px(c.y + (c.height - h) * 0.5f);
+            Fill(new Rect(x, y, Px(w * 0.4f), tab), Badge);
+            Outline(new Rect(x, y + tab - Thin, w, h - tab + Thin), Badge);
         }
 
         private void PopDraw(Vector2 mouse, bool mouseMoved)
@@ -408,7 +431,7 @@ namespace Monolith
                 for (int i = 0; i < p.Shown; i++)
                 {
                     int idx = p.Top + i;
-                    _listText[i] = "<color=" + Hot + ">" + (Equals(p.Values[idx], p.Was) ? "√ " : "  ") + "</color><color=" + (idx == p.Cur ? Val : Txt) + ">" + Esc(Fit(p.Labels[idx], cols)) + "</color>";
+                    _listText[i] = "<color=" + Hot + ">" + (Equals(p.Values[idx], p.Was) ? "√ " : "  ") + "</color><color=" + (p.Values[idx] == FolderItem ? Mint : idx == p.Cur ? Val : Txt) + ">" + Esc(Fit(p.Labels[idx], cols)) + "</color>";
                 }
             }
             for (int i = 0; i < p.Shown; i++)
