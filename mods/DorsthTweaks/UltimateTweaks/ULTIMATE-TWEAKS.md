@@ -92,6 +92,9 @@ A frag grenade, a shrapnel shell and a claymore draw one thin line per fragment 
 **KillCamNoGarbage**  
 While you are dead or watching, the kill camera builds the same three texts again every frame (the help line, the health and the name of the player you watch), reads an object's name and starts two new camera animations: 250 to 460 bytes of garbage a frame averaged over a match (measured), about 1 KB per frame you are dead. That garbage brings the next collection forward, which can then land when you are alive again. With it on a text is only built again when what it says changes, the name is remembered, and the two animation objects go back to the animation library's pool to be used again. What you see while dead is the same.
 
+**KillCamNoOneAlive**  
+When you are dead, a mouse click or the free cam key moves the kill camera to the next living player. When nobody is left alive (a draw, or the winner fell off the map) the game picks from an empty list: an error in the log for every press (48 in one logged session of 27 minutes), and the kill camera skips the rest of its work for that frame. With it on the camera stays on the player it was watching, which is what you saw before too.
+
 **DeadNetworkObjects**  
 The network library keeps lists of networked objects: per player the objects that player owns, and as host a table of despawned objects waiting to be destroyed. Objects that were destroyed with the last round's scene stay on those lists, so the players and weapons of every earlier round are kept in memory with their texts, input bindings and bones (measured: 23,019 destroyed objects still held after 11 minutes, 6 to 9 MB more memory every minute). With this on, destroyed objects are taken off those lists when a scene loads. Living objects are not touched and nothing is sent.
 

@@ -31,7 +31,7 @@ namespace UltimateTweaks
 
         // live state read by the patches (plain statics: cheapest possible check)
         internal static ulong GcStepNs = 250000;   // 0.25 ms a frame for the garbage collector (the game's own is 3 ms)
-        internal static bool FadedLines, KillCamText, LineMatOne, ArcPath, WeaponLayer, GuiNoLayout, FovReuse, SvNoSearch, OtherArcs, FovPile, MycPoll, ItemNameOn, SceneNameOn, HudText, LobbyRowsLate, DecalSmall, MouseEventsOff, CrosshairFix, LobbyThrottle, SteamCheckThrottle, PreviewDollIdle, Plain, Forward, OwnTagCanvasOff, KillCamLean, WeaponInputCopyOff, DeadInputOff, DeadNetOff, GcSteps, VoiceOffThread, PreCompileOn, JobLimit, TrickLine, GunScan;
+        internal static bool FadedLines, KillCamText, LineMatOne, ArcPath, WeaponLayer, GuiNoLayout, FovReuse, SvNoSearch, OtherArcs, FovPile, MycPoll, ItemNameOn, SceneNameOn, HudText, LobbyRowsLate, DecalSmall, MouseEventsOff, CrosshairFix, LobbyThrottle, SteamCheckThrottle, PreviewDollIdle, Plain, Forward, OwnTagCanvasOff, KillCamLean, KillCamNoOne, WeaponInputCopyOff, DeadInputOff, DeadNetOff, GcSteps, VoiceOffThread, PreCompileOn, JobLimit, TrickLine, GunScan;
         /// Worker threads with JobWorkerLimit. A benchmark can try others through Test("jobworkers", n).
         internal static int JobCount = 2;
         internal static float LobbyInterval = 0.2f;   // the lobby list is rebuilt 5 times a second during a match
@@ -77,7 +77,7 @@ namespace UltimateTweaks
                 "OwnNameTagCanvasOff", "KillCamLean", "WeaponNoInputCopy", "DeadInputCallbacks", "TrickShotLineNoGarbage", "GunSoundsNoScanInPlay",
                 "DecalSmallBuffers", "ItemNameNoGarbage", "SceneNameNoGarbage", "HudNumbersNoGarbage", "LobbyRowsNotInPlay", "MyceliumPollRate",
                 "OtherArcsAtScreenRate", "FovTweensNoPileUp", "SpawnViewerNoSearch", "WeaponLayerNoGarbage", "OnGuiNoLayout", "FovTweensReuse",
-                "ArcPathNoGarbage", "ExplosionLinesOneMaterial", "KillCamNoGarbage", "DeadNetworkObjects", "GcSmallSteps"
+                "ArcPathNoGarbage", "ExplosionLinesOneMaterial", "KillCamNoGarbage", "KillCamNoOneAlive", "DeadNetworkObjects", "GcSmallSteps"
             }) tierOf[n] = "Safe";
             foreach (string n in new[] { "PreCompile", "VoiceKeyOffThread", "JobWorkerLimit" }) tierOf[n] = "Experimental";
             Master.SettingChanged += (s, e) => Refresh();
@@ -114,7 +114,7 @@ namespace UltimateTweaks
             Plain = plain; Forward = plain;
             MouseEventsOff = Active("NoMouseEvents"); CrosshairFix = Active("CrosshairFix"); LobbyThrottle = Active("LobbyListThrottle"); SteamCheckThrottle = Active("SteamRunningCheckThrottle");
             PreviewDollIdle = Active("PreviewDollIdle"); OwnTagCanvasOff = Active("OwnNameTagCanvasOff"); JobLimit = Active("JobWorkerLimit");
-            KillCamLean = Active("KillCamLean"); WeaponInputCopyOff = Active("WeaponNoInputCopy"); DeadInputOff = Active("DeadInputCallbacks"); DeadNetOff = Active("DeadNetworkObjects");
+            KillCamLean = Active("KillCamLean"); KillCamNoOne = Active("KillCamNoOneAlive"); WeaponInputCopyOff = Active("WeaponNoInputCopy"); DeadInputOff = Active("DeadInputCallbacks"); DeadNetOff = Active("DeadNetworkObjects");
             TrickLine = Active("TrickShotLineNoGarbage"); GunScan = Active("GunSoundsNoScanInPlay");
             DecalSmall = Active("DecalSmallBuffers"); MycPoll = Active("MyceliumPollRate"); OtherArcs = Active("OtherArcsAtScreenRate"); FovPile = Active("FovTweensNoPileUp"); SvNoSearch = Active("SpawnViewerNoSearch"); WeaponLayer = Active("WeaponLayerNoGarbage"); ArcPath = Active("ArcPathNoGarbage"); LineMatOne = Active("ExplosionLinesOneMaterial"); FadedLines = Active("FadedLinesEndEarly"); KillCamText = Active("KillCamNoGarbage"); GuiNoLayout = Active("OnGuiNoLayout"); FovReuse = Active("FovTweensReuse") && FovPile; Patches.GuiLayoutRefresh();
             ItemNameOn = Active("ItemNameNoGarbage"); SceneNameOn = Active("SceneNameNoGarbage"); HudText = Active("HudNumbersNoGarbage"); LobbyRowsLate = Active("LobbyRowsNotInPlay");
@@ -530,6 +530,12 @@ namespace UltimateTweaks
                 h.Patch(AccessTools.Method(typeof(KillCam), "Update"), transpiler: M("KillCamTextTr"));
                 if (kcHits != 10) TweaksPlugin.L.LogWarning("KillCamNoGarbage: " + kcHits + " of 10 places found in KillCam.Update (game update?); the ones found are handled");
                 else DorsthTweaks.DorsthTweaksPlugin.Note("KillCamNoGarbage: 10 places in the kill camera no longer make garbage every frame");
+            });
+            Try("KillCamNoOneAlive", () =>
+            {
+                kcPicks = 0;
+                h.Patch(AccessTools.Method(typeof(KillCam), "Update"), transpiler: M("KillCamPickTr"));
+                if (kcPicks != 3) TweaksPlugin.L.LogWarning("KillCamNoOneAlive: " + kcPicks + " of 3 places found in KillCam.Update (game update?); the ones found are handled");
             });
             Try("FadedLinesEndEarly", () =>
             {
@@ -1322,6 +1328,34 @@ namespace UltimateTweaks
                         i += 2; kcHits++;
                     }
                 }
+            }
+            return list;
+        }
+
+        // ---- KillCamNoOneAlive. KillCam.Update, dead and watching, on a mouse click or the free cam key:
+        //   enemy = players[spectatePlayerId].transform;                                                                            (3 places)
+        // players is every living player. With nobody alive it is empty and the number picked is 0 or -1: an IndexOutOfRangeException
+        // per press, and the rest of that Update is skipped. The camera is still on the last player it watched (enemy is never null
+        // here: without one the game keeps its timer above 0 and does not get this far), so that one is kept.
+        internal static int kcPicks;
+        static Transform KcPick(GameObject[] players, int id, Transform watched)
+        {
+            if (TweaksPlugin.KillCamNoOne && (id < 0 || id >= players.Length)) return watched;
+            return players[id].transform;
+        }
+        static IEnumerable<CodeInstruction> KillCamPickTr(IEnumerable<CodeInstruction> ins)
+        {
+            var id = AccessTools.Field(typeof(KillCam), "spectatePlayerId"); var enemy = AccessTools.Field(typeof(KillCam), "enemy");
+            var tr = AccessTools.PropertyGetter(typeof(GameObject), "transform");
+            var list = new List<CodeInstruction>(ins);
+            for (int i = 1; i + 1 < list.Count; i++)
+            {
+                if (list[i].opcode != OpCodes.Ldelem_Ref || list[i - 1].opcode != OpCodes.Ldfld || !Equals(list[i - 1].operand, id) || !list[i + 1].Calls(tr)) continue;
+                // players and the number are on the stack: the watched player goes on top and the helper takes all three
+                list[i].opcode = OpCodes.Ldarg_0;
+                list[i + 1].opcode = OpCodes.Call; list[i + 1].operand = typeof(Patches).GetMethod("KcPick", BindingFlags.Static | BindingFlags.NonPublic);
+                list.Insert(i + 1, new CodeInstruction(OpCodes.Ldfld, enemy));
+                kcPicks++;
             }
             return list;
         }

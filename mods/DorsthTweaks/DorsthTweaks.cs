@@ -35,7 +35,7 @@ using PlanarReflection = UnityStandardAssets.Water.PlanarReflection;
 
 [assembly: AssemblyTitle("DorsthTweaks")]
 [assembly: AssemblyDescription("Small client-side tweaks for STRAFTAT: bullet trails, HUD, prompts, menus and performance.")]
-[assembly: AssemblyVersion("1.5.1.0")]
+[assembly: AssemblyVersion("1.5.3.0")]
 [assembly: AssemblyFileVersion("1.3.7.0")]
 
 // Only changes what you see on your own screen, so matchmaking with unmodded players still works.
@@ -49,7 +49,7 @@ namespace DorsthTweaks
     {
         public const string Guid = "dorsth.straftat.dorsthtweaks";
         public const string Name = "DorsthTweaks";
-        public const string Version = "1.5.1";
+        public const string Version = "1.5.3";
 
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> Detail;
@@ -4923,7 +4923,10 @@ namespace DorsthTweaks
                 {
                     if (g == null) continue;
                     if (g.mainTexture != null) textures.Add(g.mainTexture);
-                    if (g.material != null) { materials.Add(g.material); AddTextures(g.material, textures); }
+                    // asked for .material, a TMP sub mesh copies its material, and throws when it has none
+                    var sub = g as TMP_SubMeshUI;
+                    Material gm = sub != null ? sub.sharedMaterial : g.material;
+                    if (gm != null) { materials.Add(gm); AddTextures(gm, textures); }
                 }
                 catch (Exception ex) { DorsthTweaksPlugin.LogErrorOnce(ex); }
             }
