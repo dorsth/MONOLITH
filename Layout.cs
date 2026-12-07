@@ -200,7 +200,7 @@ namespace Monolith
             HashSet<ConfigEntryBase> hidden = null; Dictionary<string, string> said = null;
             try
             {
-                Type c = AccessTools.TypeByName("ModMenu.Api.ModMenuCustomisation");
+                Type c = ModMenuType("ModMenu.Api.ModMenuCustomisation");
                 if (c != null)
                 {
                     PropertyInfo h = AccessTools.Property(c, "HiddenConfigEntries"), d = AccessTools.Property(c, "Descriptions");
@@ -251,6 +251,15 @@ namespace Monolith
             return page.Rows.Count > 0 ? page : null;
         }
 
+        // A class of Mod Menu (kestrel's, or MONOLITH's stand-in for it), looked up in Mod Menu's own dll. By name alone
+        // (AccessTools.TypeByName) every class of every loaded dll is gone through: 30 ms each time, in the frame the
+        // menu first opens.
+        private static Type ModMenuType(string name)
+        {
+            PluginInfo pi;
+            return Chainloader.PluginInfos.TryGetValue("kestrel.straftat.modmenu", out pi) && pi.Instance != null ? pi.Instance.GetType().Assembly.GetType(name) : null;
+        }
+
         // ---- a mod's own rows, made with Mod Menu's API (RegisterContentBuilder)
 
         private static MethodInfo _run;
@@ -269,7 +278,7 @@ namespace Monolith
             {
                 if (_run == null)
                 {
-                    Type pages = AccessTools.TypeByName("ModMenu.Pages");
+                    Type pages = ModMenuType("ModMenu.Pages");
                     if (pages == null) return;
                     _run = AccessTools.Method(pages, "Run");
                 }

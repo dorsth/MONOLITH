@@ -125,6 +125,7 @@ namespace Monolith
             I = this; enabled = false; useGUILayout = false;
             // a map or the main menu loading while it is open: shut, and the new scene's pause state is left alone
             SceneManager.activeSceneChanged += (from, to) => { if (Opened) Shut(false); };
+            MakeFont(FontSize);
         }
 
         // what the help says when it is not about a row
@@ -371,19 +372,25 @@ namespace Monolith
             Drop = new Color32(0x13, 0x18, 0x0F, 0xFF), Badge = new Color32(0xB4, 0xF6, 0xB7, 0xFF), Shadow = new Color(0f, 0f, 0f, 0.72f);
         private const string Txt = "#ADB3AC", Dim = "#909790", Hot = "#F0FC9D", Mint = "#B4F6B7", Val = "#FCFEF9", Head = "#8FA59B", Ink = "#070803", Unchanged = "#8F8F8E", Grey = "#646A64";
 
+        private static int FontSize { get { return Mathf.Clamp(Mathf.RoundToInt(Screen.height / 60f), 11, 30); } }
+
+        // Consolas first: every Windows PC has it, with a bold of its own, so the menu looks the same on all of them.
+        // Cascadia Mono came first before, and where a PC had it its made-up bold came out much heavier. A PC
+        // without Consolas gets the next font it has and no bold at all.
+        // Made when the game starts: it takes about 40 ms, which was part of the long frame of the menu's first open.
+        private static void MakeFont(int size)
+        {
+            if (_font != null) return;
+            _font = Font.CreateDynamicFontFromOSFont(new[] { "Consolas", "Cascadia Mono", "Lucida Console", "Menlo", "Monaco", "Courier New", "DejaVu Sans Mono", "Liberation Mono" }, size);
+            _bold = Array.IndexOf(Font.GetOSInstalledFontNames(), "Consolas") >= 0;
+        }
+
         private void Style()
         {
-            int size = Mathf.Clamp(Mathf.RoundToInt(Screen.height / 60f), 11, 30);
+            int size = FontSize;
             if (_st != null && _fontFor == size && _font != null) return;
             _fontFor = size;
-            // Consolas first: every Windows PC has it, with a bold of its own, so the menu looks the same on all of them.
-            // Cascadia Mono came first before, and where a PC had it its made-up bold came out much heavier. A PC
-            // without Consolas gets the next font it has and no bold at all.
-            if (_font == null)
-            {
-                _font = Font.CreateDynamicFontFromOSFont(new[] { "Consolas", "Cascadia Mono", "Lucida Console", "Menlo", "Monaco", "Courier New", "DejaVu Sans Mono", "Liberation Mono" }, size);
-                _bold = Array.IndexOf(Font.GetOSInstalledFontNames(), "Consolas") >= 0;
-            }
+            MakeFont(size);
             if (_white == null) { _white = new Texture2D(1, 1, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave }; _white.SetPixel(0, 0, Color.white); _white.Apply(); }
             _st = new GUIStyle { font = _font, fontSize = size, richText = true, wordWrap = false, alignment = TextAnchor.MiddleLeft, clipping = TextClipping.Clip };
             _st.normal.textColor = Color.white;

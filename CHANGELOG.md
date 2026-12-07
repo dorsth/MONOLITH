@@ -1,5 +1,8 @@
 # MONOLITH changelog
 
+## 2.7.3
+- Menu: the first time you open it after starting the game, the freeze is shorter. Its font is made when the game starts, and the page of your other mods is made faster.
+
 ## 2.7.2
 - Code cleanup: code that was there two or more times has one place now. Nothing you see changes.
 
