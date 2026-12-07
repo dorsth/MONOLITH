@@ -284,7 +284,7 @@ namespace Monolith
 
         // ---- the setups that come with it
 
-        // Dorsth's own: what differs from the defaults.
+        // Dorsth's own: what differs from the defaults, and the game's own settings.
         private static readonly string[,] Dorsth =
         {
             { "dorsth.straftat.ezcrosshair", "Crosshair", "Crosshair", "plus" },
@@ -328,13 +328,32 @@ namespace Monolith
             { "dorsth.straftat.nogore", "Blood", "No Blood Stains", "true" },
             { "dorsth.straftat.combatsounds", "Sounds", "Hit Sound", "keyboard hit" },
             { "dorsth.straftat.combatsounds", "Sounds", "Head Hit Sound", "keyboard hs" },
-            { "dorsth.straftat.combatsounds", "Sounds", "Melee Kill Sound", "sword cut" },
-            { "dorsth.straftat.combatsounds", "Sounds", "Melee Kill Sound Volume", "150" },
+            { "dorsth.straftat.combatsounds", "Sounds", "Melee Kill Sound", "Default" },
             { "dorsth.straftat.combatsounds", "Guns", "Gun Sound Volume", "25" },
             { "dorsth.straftat.monolith", "Players", "Enemy Outline Color", "FFFF00FF" },
             { "dorsth.straftat.monolith", "Players", "Team Outline Color", "000000FF" },
             { "dorsth.straftat.monolith", "Players", "Enemy Outlines In My Lobbies", "true" },
-            { "dorsth.straftat.monolith", "Frame Cap", "FPS", "390" }
+            { "dorsth.straftat.monolith", "Frame Cap", "FPS", "390" },
+            // the game's own settings. Not the controls: sensitivity, keybinds and the hold or toggle switches stay yours
+            { GameConfig.Mod, GameConfig.Settings, "fovValue", "100" },
+            { GameConfig.Mod, GameConfig.Settings, "brightness", "1.19838715" },
+            { GameConfig.Mod, GameConfig.Settings, "damageIntensity", "0" },
+            { GameConfig.Mod, GameConfig.Settings, "qualitySetting", "0" },
+            { GameConfig.Mod, GameConfig.Settings, "reduceVFX", "1" },
+            { GameConfig.Mod, GameConfig.Settings, "motionBlur", "0" },
+            { GameConfig.Mod, GameConfig.Settings, "minimalistUi", "1" },
+            { GameConfig.Mod, GameConfig.Settings, "showSpeedometer", "0" },
+            { GameConfig.Mod, GameConfig.Settings, "inGameMusic", "0" },
+            { GameConfig.Mod, GameConfig.Settings, "enableFixedCrosshair", "1" },
+            { GameConfig.Mod, GameConfig.Settings, "disableCrosshair", "0" },
+            { GameConfig.Mod, GameConfig.Settings, "masterVolume", "0.028454" },
+            { GameConfig.Mod, GameConfig.Settings, "effectsVolume", "1" },
+            { GameConfig.Mod, GameConfig.Settings, "musicVolume", "0" },
+            { GameConfig.Mod, GameConfig.Settings, "ambientVolume", "0" },
+            { GameConfig.Mod, GameConfig.Settings, "menuMusicVolume", "0" },
+            { GameConfig.Mod, GameConfig.Settings, "CrosshairSize", "0.6" },
+            { GameConfig.Mod, GameConfig.Settings, "CrosshairTintColor", "FF0000FF" },
+            { GameConfig.Mod, GameConfig.Settings, "CrosshairFilteringDisabled", "1" }
         };
 
         private static Profile Made(string name, string[,] rows)

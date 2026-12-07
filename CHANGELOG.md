@@ -1,5 +1,8 @@
 # MONOLITH changelog
 
+## 2.8.3
+- Configs: the preset Dorsth is the config Dorsth plays with now. It also sets the game's own settings: FOV, brightness, graphics quality, the HUD, the volumes and the game's crosshair. Melee killsound is the game's own in it. Your sensitivity, keybinds and hold or toggle switches stay as they are, also with Include controls on.
+
 ## 2.8.2
 - HUD: Minimalist HUD color goes by its old name again, Minimal HUD color.
 
