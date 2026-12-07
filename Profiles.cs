@@ -33,7 +33,28 @@ namespace Monolith
 
         // Game: a setting a profile sets only when it holds a value for it (the two outline colors the game also has, and
         // TrueSens): Defaults, and a profile from before these were in it, leave yours as it is.
-        private struct Item { public uint Id; public ConfigEntryBase Entry; public bool Game, Key, Control; }
+        private struct Item { public uint Id; public ConfigEntryBase Entry; public bool Game, Key, Control, Named; }
+
+        // Camera settings whose default changed in 2.7.1: the recoil that kicks your aim was on, and the FOV did not
+        // widen when you sprint (0) with the slide following it. A config names them ever since, whatever they are, so
+        // one that does not is from before and gets what it meant then (AsBefore).
+        private static readonly uint Recoil = IdOf("dorsth.straftat.cameratweaks", "Camera", "BetterRecoil"), SprintFov = IdOf("dorsth.straftat.cameratweaks", "Camera", "SprintFovIncrease"),
+            SlideFov = IdOf("dorsth.straftat.cameratweaks", "Camera", "SlideFovIncrease"), SprintSlideFov = IdOf("dorsth.straftat.cameratweaks", "Camera", "SprintSlideFovIncrease");
+        private static readonly uint[] AlwaysNamed = { Recoil, SprintFov, SlideFov, SprintSlideFov };
+        // Hitmarkers that stay still were a switch of their own before 2.7.1. Since then that is Animation at 0.
+        private static readonly uint StillHitmarkers = IdOf("dorsth.straftat.dorsthtweaks", "HUD", "Static Hitmarkers"), HitmarkerPop = IdOf("dorsth.straftat.dorsthtweaks", "HUD", "Hitmarker Animation");
+
+        private static void AsBefore(Profile p)
+        {
+            string still;
+            if (p.Values.TryGetValue(StillHitmarkers, out still)) { p.Values.Remove(StillHitmarkers); if (still == "true") p.Values[HitmarkerPop] = "0"; }
+            if (!p.Values.ContainsKey(Recoil)) p.Values[Recoil] = "true";
+            if (p.Values.ContainsKey(SlideFov)) return;
+            // the slide widened by the same share of the game's own as the sprint: 12 and 15 to the sprint's 15
+            string s; int n;
+            if (!p.Values.TryGetValue(SprintFov, out s) || !int.TryParse(s, out n)) n = 0;
+            p.Values[SprintFov] = n.ToString(); p.Values[SlideFov] = Mathf.RoundToInt(n * 0.8f).ToString(); p.Values[SprintSlideFov] = n.ToString();
+        }
 
         // FNV-1a over mod, section and name: a setting keeps its number as long as it keeps its name
         internal static uint IdOf(string mod, string section, string key) { return Id(mod, new ConfigDefinition(section, key)); }
@@ -68,7 +89,7 @@ namespace Monolith
                     uint id = Id(kv.Key, d);
                     if (!seen.Add(id)) continue;
                     bool key = d.Section == "Keys" || e.SettingType == typeof(KeyCode) || e.SettingType == typeof(KeyboardShortcut);
-                    list.Add(new Item { Id = id, Entry = e, Key = key, Control = kv.Key == Sens, Game = kv.Key == Sens || ReferenceEquals(e, Players.EnemyOutline) || ReferenceEquals(e, Players.TeamOutline) });
+                    list.Add(new Item { Id = id, Entry = e, Key = key, Control = kv.Key == Sens, Game = kv.Key == Sens || ReferenceEquals(e, Players.EnemyOutline) || ReferenceEquals(e, Players.TeamOutline), Named = Array.IndexOf(AlwaysNamed, id) >= 0 });
                 }
             }
             return list;
@@ -78,7 +99,8 @@ namespace Monolith
         private static int Differs(Profile p)
         {
             int n = 0;
-            foreach (Item it in Items()) if (!it.Key && !it.Game && p.Values.ContainsKey(it.Id)) n++;
+            string v;
+            foreach (Item it in Items()) if (!it.Key && !it.Game && p.Values.TryGetValue(it.Id, out v) && (!it.Named || v != DefaultText(it.Entry))) n++;
             return n;
         }
 
@@ -104,7 +126,7 @@ namespace Monolith
             foreach (Item it in Items())
             {
                 string v = it.Entry.GetSerializedValue();
-                if (it.Game || it.Key || v != DefaultText(it.Entry)) p.Values[it.Id] = v;
+                if (it.Game || it.Key || it.Named || v != DefaultText(it.Entry)) p.Values[it.Id] = v;
             }
             GameConfig.Capture(p.Values);
             return p;
@@ -185,6 +207,7 @@ namespace Monolith
                     if (p.Name.Length == 0) p.Name = "imported";
                     int n = r.ReadUInt16();
                     for (int i = 0; i < n; i++) { uint id = r.ReadUInt32(); p.Values[id] = r.ReadString(); }
+                    AsBefore(p);
                     return p;
                 }
             }
@@ -267,6 +290,10 @@ namespace Monolith
             { "dorsth.straftat.ezcrosshair", "Crosshair", "Crosshair", "plus" },
             { "dorsth.straftat.ezcrosshair", "Crosshair", "Color", "FF00FFFF" },
             { "dorsth.straftat.ezcrosshair", "Crosshair", "Show While Scoped", "true" },
+            { "dorsth.straftat.cameratweaks", "Camera", "BetterRecoil", "true" },
+            { "dorsth.straftat.cameratweaks", "Camera", "SprintFovIncrease", "0" },
+            { "dorsth.straftat.cameratweaks", "Camera", "SlideFovIncrease", "0" },
+            { "dorsth.straftat.cameratweaks", "Camera", "SprintSlideFovIncrease", "0" },
             { "dorsth.straftat.viewmodeltweaks", "Viewmodel", "Viewmodel FOV", "80" },
             { "dorsth.straftat.viewmodeltweaks", "Viewmodel", "Viewmodel Y Offset", "-1.250001" },
             { "dorsth.straftat.viewmodeltweaks", "Viewmodel", "Viewmodel Z Offset", "1.6" },
@@ -284,7 +311,7 @@ namespace Monolith
             { "dorsth.straftat.viewmodeltweaks", "Weapon 2", "Viewmodel Y Offset", "-1" },
             { "dorsth.straftat.viewmodeltweaks", "Weapon 2", "Viewmodel Z Offset", "5" },
             { "dorsth.straftat.dorsthtweaks", "Bullet Trails", "Hide My Trails", "true" },
-            { "dorsth.straftat.dorsthtweaks", "HUD", "Static Hitmarkers", "true" },
+            { "dorsth.straftat.dorsthtweaks", "HUD", "Hitmarker Animation", "0" },
             { "dorsth.straftat.dorsthtweaks", "HUD", "Same Headshot Animation", "true" },
             { "dorsth.straftat.dorsthtweaks", "HUD", "Hide Near Miss Vignette", "true" },
             { "dorsth.straftat.dorsthtweaks", "Interaction", "Hide Key Prompt", "true" },
@@ -385,6 +412,7 @@ namespace Monolith
         {
             MenuPage pg = _page;
             pg.Rows.Clear(); pg.Cur = null;
+            pg.Head("Current");
             if (Find(Before) != null) pg.Rows.Add(_undone
                 ? new MenuRow { Kind = RowKind.Action, Label = "Redo load", Info = "Back to the config you loaded last.", Take = s => { string r = Undo(); Fill(); return r; } }
                 : new MenuRow { Kind = RowKind.Action, Label = "Undo load", Info = "Back to what you had before the last load or import, sensitivity and keybinds included.", Take = s => { string r = Undo(); Fill(); return r; } });

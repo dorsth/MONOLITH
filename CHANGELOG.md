@@ -1,5 +1,38 @@
 # MONOLITH changelog
 
+## 2.7.1
+- Menu: a list drops down under its row, inside the panel. The help and the key bar are never covered.
+- Menu: the crosshair, the hitmarker line ends, the suits and the hats are picked from pictures. Clicked, the pictures open at the bottom right of the mouse. Opened with a key, they open beside the menu. They can be dragged by their frame. The name of the one the cursor is on is in the frame. The first crosshair is Default, the game's own: its cell says Default. A name in a cell that is a little too long for one line is in small letters.
+- Menu: the help of Engine tweaks says what it is for: more FPS and fewer stutters, and nothing you see, hear or send changes.
+- Menu: the colors open the same way: at the bottom right of the mouse when clicked, beside the menu when opened with a key. They can be dragged by their frame. Their hex value shows there too.
+- Menu: what a row is set to ends on one column at the right of the page: a switch, a name, a key, a color, a slider's number. A heading is on the left.
+- Menu: the key bar says select where it said take. Typing letters in a list no longer jumps to a name.
+- Hitmarkers: Animation goes down to 0, where they stay still and fade out. Static hitmarkers is gone: if you had it on, Animation is 0 now, also in a config saved or shared before.
+- Menu: a page has all its settings on it, under headings, as the settings of the game and of Quake Live have. The outfits are on Players, the prompts on HUD and the taunt keys on Controls. Only your weapons, your configs and your other mods still open a page of their own, in the right panel.
+- Menu: on every page each row is under a heading. Before, some pages had no headings and some had rows above their first one. No setting changed its page.
+- Menu: a setting that cannot be used right now, because its switch is off, stays where it is, in grey. The cursor passes over it. With the mouse on it, the help says what is in the way. A switch that a bigger one covers reads as on while it is grey: with No blood on, No hit blood shows [x]. Before, such rows were taken out of the page, so the page changed length.
+- Menu: dragging a page's scroll bar scrolls the rows, as the wheel does. Before, it moved the cursor.
+- Menu: no row is indented under another. A row that belongs to the one above it has its full name: Killsound volume, Max FPS, GG message. On Crosshair, Hit color is Change color on hit, and its color is Hit color.
+- Menu: the lobby options (enemy outlines and friendly fire when you host, Auto GG, join message) moved from Players to General, next to Hide default playlists.
+- Crosshair: Open crosshairs folder, as the settings of the game have. Audio: Open sounds folder.
+- The line that says a new MONOLITH is out no longer lies across the Leave, Start and Maps buttons of the main menu. It is under the play box now (Training Ground, Tutorial, BABBDI), in white with an underlined green link. Under the mouse it is lit and makes the game's button sound. Only the notice itself can be clicked: before, a click anywhere on its strip, also on Start, opened Thunderstore. It hides while the menu of MONOLITH, STRAFTH or Straftat Tournaments is open.
+- Menu: your hitmarker shows in the middle of the screen while the cursor or the mouse is on one of its rows, at your length, thickness, gap, line ends and color. On Headshot color it is in that color. It does not pop or fade there.
+- Menu: the crosshair and the hitmarkers are on one page. The sample boxes are gone: a page has only rows.
+- Menu: Reset under the page is gone. R resets a row, as before. The default of a row is still the last sentence of its help.
+- Menu: it has sounds. Going onto another row is heard, and so is a press that does something. They are the game's own menu sounds, played lower and quieter.
+- Menu: one key bar for the list and the pages, so each key stays in its place. Esc always closes the menu and Q goes back. The clock is gone.
+- Menu: Consolas is the font on every Windows PC. Headings were much heavier on PCs that had Cascadia Mono.
+- Menu: a color reads as RRGGBB. The last two digits show only for a see-through color.
+- Menu: "Other mods" is no longer faint, which read as switched off.
+- Menu: its text is put together only when something changes, not every frame.
+- New names: Weapon sway, Weapon bob, No recoil recovery (was Better recoil), Engine tweaks (was Ultimate tweaks), Single camera viewmodel (was Performance viewmodel), Minimalist HUD color (was Minimal HUD color, the game calls it Minimalist HUD). The pages say what is on them in fewer words.
+- Camera: Sprint FOV increase, Slide FOV increase and Sprint slide FOV increase, a slider each. They start on what the game has: 15, 12 and 15. Before, one number set all three.
+- A fresh install no longer changes these: Sensitivity in cm/360 is off, No recoil recovery is off, and the FOV widens as in the game when you sprint and slide. Settings you already have stay as they are, and a config saved or shared before this version loads as it did.
+- CameraTweaks 1.2.5, TrueSens 1.2.8: the defaults above.
+- DorsthTweaks 1.5.5: draws the hitmarker with each kind of line ends, for the menu to show. Hitmarker Animation at 0 takes the place of Static Hitmarkers.
+- CombatSounds 1.2.0: says which folder its sound folders are in, for the menu to open.
+- Holds: CameraTweaks 1.2.5, CombatSounds 1.2.0, DorsthTweaks 1.5.5, MatchStats 1.0.8, NoGore 1.3.7, TrueSens 1.2.8, ViewmodelTweaks 2.0.8, ezCrosshair 1.3.7.
+
 ## 2.7.0
 - Code cleanup in the menu, configs, keys and the mods inside: code that could not run, code that was there twice and comments that no longer fit are gone. Nothing works differently.
 - DorsthTweaks 1.5.4, MatchStats 1.0.8, TrueSens 1.2.7: code cleanup.

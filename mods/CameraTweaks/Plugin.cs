@@ -16,7 +16,7 @@ using UnityEngine;
 
 [assembly: AssemblyTitle("CameraTweaks")]
 [assembly: AssemblyDescription("Takes out the camera movement STRAFTAT adds on its own, one switch each.")]
-[assembly: AssemblyVersion("1.2.4.0")]
+[assembly: AssemblyVersion("1.2.5.0")]
 // only changes your own camera on your own screen: fine to play with people who don't have it
 [assembly: StraftatMod(isVanillaCompatible: true)]
 
@@ -24,13 +24,14 @@ namespace CameraTweaks
 {
     // Competitive camera tweaks: the camera movements the game adds on top of your aim, each one with its own toggle.
     // Five toggles: NoTilt, NoFallShake, NoJumpShake, NoVaultShake and BetterRecoil. On takes that movement out, off leaves
-    // the game as it is. SprintFovIncrease: how many degrees the FOV widens when you sprint, 0 for none.
+    // the game as it is. SprintFovIncrease, SlideFovIncrease and SprintSlideFovIncrease: how many degrees the FOV widens
+    // when you sprint, slide, and slide out of a sprint. They start on what the game has; 0 is none.
     // ViewmodelTweaks leaves the camera's FOV to this mod.
     [BepInDependency("kestrel.straftat.modmenu", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInPlugin(Guid, Name, Version)]
     public sealed class Plugin : BaseUnityPlugin
     {
-        public const string Guid = "dorsth.straftat.cameratweaks", Name = "CameraTweaks", Version = "1.2.4";
+        public const string Guid = "dorsth.straftat.cameratweaks", Name = "CameraTweaks", Version = "1.2.5";
         internal static ManualLogSource Log;
 
         // NoTilt: all of SideTilt's roll (tiltAmount, slideTiltAmount, wallSlideLean, rotationAmount)
@@ -38,7 +39,7 @@ namespace CameraTweaks
         // NoFallShake: fallShake + highFallShake. NoJumpShake: jumpSlope, wall jump, ceiling hit. NoVaultShake: vault.
         internal static ConfigEntry<bool> NoFallShake, NoJumpShake, NoVaultShake;
         internal static ConfigEntry<bool> BetterRecoil;
-        internal static ConfigEntry<int> SprintFov;
+        internal static ConfigEntry<int> SprintFov, SlideFov, SprintSlideFov;
 
 #if !DORSTH_BUNDLE
         // Mod Menu (if installed) shows this next to the mod. Its own method, so nothing of Mod Menu is needed without it.
@@ -61,14 +62,23 @@ namespace CameraTweaks
             NoFallShake = Config.Bind(section, "NoFallShake", true, "On: no camera shake or dip when you land.");
             NoJumpShake = Config.Bind(section, "NoJumpShake", true, "On: no camera shake when you jump out of a slide, wall jump or hit a ceiling.");
             NoVaultShake = Config.Bind(section, "NoVaultShake", false, "On: no camera shake when you vault over something.");
-            SprintFov = Config.Bind(section, "SprintFovIncrease", 0, new ConfigDescription("How many degrees the FOV widens when you sprint. Sliding widens it by the same share as in the game. 0: it stays what you set in the game.", new AcceptableValueRange<int>(0, 30)));
-            SprintFov.SettingChanged += (o, e) => SpeedFov.ApplyAll();
-            BetterRecoil = Config.Bind(section, "BetterRecoil", true, "On: the AR, AK and warden kick your aim instead of the camera. When you let go it comes back down by the kick you didn't pull down yourself, so taps and bursts come back to where you aimed and a pulled down spray doesn't swing below it.");
+            // A config from before the slide had numbers of its own has only the sprint one, and the slide followed it by
+            // the same share as in the game (12 and 15 to the sprint's 15): there the two start on that, so the FOV stays
+            // what it was
+            bool before = false;
+            try { if (System.IO.File.Exists(Config.ConfigFilePath)) { string had = System.IO.File.ReadAllText(Config.ConfigFilePath); before = had.Contains("SprintFovIncrease") && !had.Contains("SlideFovIncrease"); } } catch (Exception) { }
+            var range = new AcceptableValueRange<int>(0, 30);
+            SprintFov = Config.Bind(section, "SprintFovIncrease", 15, new ConfigDescription("How many degrees the FOV widens when you sprint. The game has 15. 0: none.", range));
+            SlideFov = Config.Bind(section, "SlideFovIncrease", 12, new ConfigDescription("How many degrees the FOV widens when you slide. The game has 12. 0: none.", range));
+            SprintSlideFov = Config.Bind(section, "SprintSlideFovIncrease", 15, new ConfigDescription("How many degrees the FOV widens when you slide out of a sprint. The game has 15. 0: none.", range));
+            if (before) { SlideFov.Value = Mathf.RoundToInt(SprintFov.Value * 0.8f); SprintSlideFov.Value = SprintFov.Value; }
+            foreach (ConfigEntry<int> fov in new[] { SprintFov, SlideFov, SprintSlideFov }) fov.SettingChanged += (o, e) => SpeedFov.ApplyAll();
+            BetterRecoil = Config.Bind(section, "BetterRecoil", false, "On: the AR, AK and warden kick your aim instead of the camera. When you let go it comes back down by the kick you didn't pull down yourself, so taps and bursts come back to where you aimed and a pulled down spray doesn't swing below it.");
 
             var h = new Harmony(Guid);
             Shakes.Patch(h);
             try { h.Patch(AccessTools.Method(typeof(FirstPersonController), "Start"), postfix: new HarmonyMethod(typeof(SpeedFov), nameof(SpeedFov.Started))); }
-            catch (Exception e) { Log.LogWarning("The sprint and slide FOV could not be switched off (game update?): " + e.Message); }
+            catch (Exception e) { Log.LogWarning("The sprint and slide FOV could not be set (game update?): " + e.Message); }
             h.Patch(AccessTools.Method(typeof(FirstPersonController), "HandleCameraController"), new HarmonyMethod(typeof(Roll), nameof(Roll.Prefix)));
             foreach (var n in new[] { "CameraRevolverAnimation", "AltCameraRevolverAnimation" })
             {
@@ -88,26 +98,24 @@ namespace CameraTweaks
     }
 
     // How much the FOV widens when you sprint and slide: three numbers the game works out once, when a player starts
-    // (distToRunFov, distToSlideFov, distToRunSlideFov), and adds to your FOV every frame. The sprint one is set to
-    // SprintFovIncrease degrees and the other two by the same share, so 0 keeps the FOV what you set in the game.
-    // The game's own numbers are kept from the first player, to work out that share.
+    // (distToRunFov, distToSlideFov, distToRunSlideFov), and adds to your FOV every frame. Each is set to its setting,
+    // so 0 keeps the FOV what you set in the game. The game's own three are in the player it spawns, not in its code:
+    // the log says them once, to check the defaults here against after a game update.
     internal static class SpeedFov
     {
         private static AccessTools.FieldRef<FirstPersonController, float> Run, Slide, RunSlide;
-        private static bool failed, known;
-        private static float run, slide, runSlide;
+        private static bool failed, said;
 
-        // the switch was flipped: every player there is now, at once (players that start later get it in Started)
+        // a number was changed: every player there is now, at once (players that start later get it in Started)
         internal static void ApplyAll()
         {
-            if (!known) return;
+            if (Run == null || failed) return;
             foreach (var p in UnityEngine.Object.FindObjectsOfType<FirstPersonController>()) Set(p);
         }
 
         private static void Set(FirstPersonController p)
         {
-            float k = run > 0.01f ? Mathf.Clamp(Plugin.SprintFov.Value, 0, 30) / run : 0f;
-            Run(p) = run * k; Slide(p) = slide * k; RunSlide(p) = runSlide * k;
+            Run(p) = Mathf.Clamp(Plugin.SprintFov.Value, 0, 30); Slide(p) = Mathf.Clamp(Plugin.SlideFov.Value, 0, 30); RunSlide(p) = Mathf.Clamp(Plugin.SprintSlideFov.Value, 0, 30);
         }
 
         internal static void Started(FirstPersonController __instance)
@@ -121,10 +129,10 @@ namespace CameraTweaks
                     Slide = AccessTools.FieldRefAccess<FirstPersonController, float>("distToSlideFov");
                     RunSlide = AccessTools.FieldRefAccess<FirstPersonController, float>("distToRunSlideFov");
                 }
-                if (!known) { known = true; run = Run(__instance); slide = Slide(__instance); runSlide = RunSlide(__instance); }
+                if (!said) { said = true; Plugin.Log.LogInfo("The game's own FOV increase: sprint " + Run(__instance) + ", slide " + Slide(__instance) + ", sprint slide " + RunSlide(__instance)); }
                 Set(__instance);
             }
-            catch (Exception e) { failed = true; Plugin.Log.LogWarning("The sprint and slide FOV could not be switched off (game update?): " + e.Message); }
+            catch (Exception e) { failed = true; Plugin.Log.LogWarning("The sprint and slide FOV could not be set (game update?): " + e.Message); }
         }
     }
 

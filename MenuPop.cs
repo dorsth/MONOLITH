@@ -1,9 +1,15 @@
-// MONOLITH - the menu's pop-ups: a list to pick one of several from, and a palette to pick a color from. Dorsth was here.
+// MONOLITH - the menu's dropdowns: a list to pick one of several from, and the colors to pick one from. Dorsth was here.
 //
-// Both open on E (or a click) on a row and lie over the page, in the manner of a Far dialog. What the cursor is on
-// is applied at once, so you see or hear it; E or Enter keeps it, Q or Escape puts back what was there (a click beside a list does too; beside the palette it keeps the color).
-// A list: up and down, page up and down, or type the first letters of a name. A palette: Far's 16 console colors in two
-// rows, the arrows to pick, a hex value typed for any other color, Delete for the default.
+// Both open on E (or a click) on a row. What the cursor is on is applied at once, so you see or hear it; E or Enter
+// keeps it, Q or Escape puts back what was there (a click beside a list does too; beside the colors it keeps the color).
+// A list hangs under its row, inside the page, in the manner of a Far dropdown: it covers rows of that page and
+// nothing else. Up and down, page up and down.
+// A list whose choices have pictures (crosshairs, hitmarker line ends, outfits, hats) shows the pictures, seven in a row,
+// with the name of the one the cursor is on in its frame. The colors: 24 in three rows, the keys to pick, a hex value
+// typed for any other color, R for the default.
+// The pictures and the colors are a window of their own. Clicked open, it is at the bottom right of the mouse, as the
+// picker of KovaaK's is; opened with a key, beside the menu, level with its row. It can be dragged by its frame. It
+// may be over the game, so it has the shadow of a dialog in Far.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -18,15 +24,19 @@ namespace Monolith
             public MenuRow Row; public object Was;
             public object[] Values; public string[] Labels;
             public bool Palette; public int Cur, Top;
-            public string Typed = ""; public float TypedAt; public bool Editing;   // Editing: the hex field was clicked
-            public float AnchorRight, AnchorY;
+            public bool Grid; public int Across = 1;   // pictures, Across of them in a row: Top and Shown then count rows of pictures
+            public bool Out { get { return Grid || Palette; } }   // a window of its own: the pictures, the colors
+            public bool Placed, Moving; public Vector2 At, Grab;   // that window: where it is, once opened; held by the frame, and where on it
+            public string Typed = ""; public bool Editing;   // the hex value as typed so far; Editing: it was clicked
             public bool Free, Dragging;        // the view was scrolled away from the cursor (wheel, scroll bar); the scroll bar is held
             public Rect R; public int Shown;
         }
 
         private Pop _pop;
         // a list shows up to 8 names at a time, as Far's dropdowns (CBoxMaxHeight), so it stays near its row
-        private const int PaletteCols = 8, PaletteRows = 3, ListRows = 8, DefaultSlot = PaletteCols * PaletteRows;
+        private const int PaletteCols = 8, PaletteRows = 3, SwatchCols = 3, ListRows = 8, DefaultSlot = PaletteCols * PaletteRows;
+        // a picture is 3 rows high and as wide, which fits a crosshair at its own size; up to 3 rows of 7 show at a time
+        private const int IconRows = 3, GridCols = 7, GridRows = 3;
         // the 16 colors of Far's Color dialog, in its order: the dark eight, then the bright eight; then eight between them
         private static readonly Color32[] Swatches =
         {
@@ -47,25 +57,27 @@ namespace Monolith
             return v != null ? Lang.T(v.ToString()) : "";
         }
 
-        // where a pop-up for this row hangs: under the row, its right edge on the row's
-        private void Anchor(Pop p, MenuPage page, int ci)
-        {
-            p.AnchorRight = _pageR.xMax - _cw;
-            p.AnchorY = _rowY0 + (ci - page.Top + 1) * _rowStep;
-        }
+        // a list that shows pictures: its choices have them, and they can be drawn now
+        private static bool Pictures(MenuRow row) { return row.Icon != null && (row.IconReady == null || row.IconReady()); }
 
-        private void OpenList(MenuRow row, MenuPage page, int ci)
+        private void OpenList(MenuRow row)
         {
             object[] values = Choices(row);
             if (values == null || values.Length == 0) return;
-            var p = new Pop { Row = row, Was = row.Entry.BoxedValue, Values = values, Labels = new string[values.Length] };
+            var p = new Pop { Row = row, Was = row.Entry.BoxedValue, Values = values, Labels = new string[values.Length], Grid = Pictures(row) };
             for (int i = 0; i < values.Length; i++) p.Labels[i] = LabelOf(row, values[i]);
             p.Cur = Mathf.Max(0, Array.IndexOf(values, p.Was));
-            Anchor(p, page, ci);
+            Open(p);
+        }
+
+        // clicked open, the pictures and the colors are at the bottom right of the mouse
+        private void Open(Pop p)
+        {
+            if (p.Out && _clicking) { p.At = Event.current.mousePosition; p.Placed = true; }
             _pop = p;
         }
 
-        private void OpenPalette(MenuRow row, MenuPage page, int ci)
+        private void OpenPalette(MenuRow row)
         {
             Color was = (Color)row.Entry.BoxedValue;
             var values = new List<object>();
@@ -74,8 +86,7 @@ namespace Monolith
             var p = new Pop { Row = row, Was = was, Values = values.ToArray(), Palette = true, Cur = -1 };
             // the cursor starts on the color in use, if it is one of them; a color of your own has none
             for (int i = DefaultSlot - 1; i >= 0; i--) if (Same((Color)values[i], was)) { p.Cur = i; break; }
-            Anchor(p, page, ci);
-            _pop = p;
+            Open(p);
         }
 
         private static bool Same(Color a, Color b) { return Mathf.Abs(a.r - b.r) + Mathf.Abs(a.g - b.g) + Mathf.Abs(a.b - b.b) < 0.004f; }
@@ -104,11 +115,9 @@ namespace Monolith
         {
             Pop p = _pop; KeyCode k = ev.keyCode; char ch = ev.character;
             if (k == KeyCode.None && Time.frameCount == _modeFrame) { ev.Use(); return; }
-            // the menu's own keys work here too: WASD move, E takes, Q cancels, R resets a color. In the hex field, once
-            // clicked or started with a digit, A, D and E are hex digits instead
+            // the menu's own keys work here too: WASD move, E selects, Q cancels, R resets a color. In the hex value,
+            // once clicked or started with a digit, A, D and E are hex digits instead
             bool hex = p.Palette && p.Editing;
-            char lc = char.ToLowerInvariant(ch);
-            if (k == KeyCode.None && ("wasdeq".IndexOf(lc) >= 0 || (p.Palette && lc == 'r')) && !(hex && Uri.IsHexDigit(ch))) { ev.Use(); return; }   // the letter itself: used as a key above
             if (!(hex && (k == KeyCode.A || k == KeyCode.D || k == KeyCode.E)))
             {
                 if (k == KeyCode.W) k = KeyCode.UpArrow; else if (k == KeyCode.S) k = KeyCode.DownArrow;
@@ -120,12 +129,12 @@ namespace Monolith
             if (k == KeyCode.Return || k == KeyCode.KeypadEnter)
             {
                 if (p.Palette && p.Typed.Length > 0 && !TryHex(p)) { p.Typed = ""; ev.Use(); return; }
-                PopClose(true); ev.Use(); return;
+                PopClose(true); Click(); ev.Use(); return;
             }
-            // reset: the default, and the picker stays open
+            // reset: the default, and the colors stay open
             if (p.Palette && k == KeyCode.Delete) { p.Typed = ""; PopMove(DefaultSlot); ev.Use(); return; }
             int c = p.Cur;
-            // the palette moves in its rows of eight; a typed hex value goes on below
+            // the colors move in their rows of eight; a typed hex value goes on below
             if (p.Palette && (k == KeyCode.UpArrow || k == KeyCode.DownArrow || k == KeyCode.LeftArrow || k == KeyCode.RightArrow))
             {
                 if (k == KeyCode.UpArrow) { p.Typed = ""; PopMove(c >= PaletteCols ? c - PaletteCols : Mathf.Max(c, 0)); }
@@ -134,31 +143,19 @@ namespace Monolith
                 else if (k == KeyCode.RightArrow) { p.Typed = ""; PopMove(c < 0 ? 0 : c < DefaultSlot && c % PaletteCols < PaletteCols - 1 ? c + 1 : c); }
                 ev.Use(); return;
             }
-            else if (k == KeyCode.UpArrow) { p.Typed = ""; PopMove(p.Cur - 1); }
-            else if (k == KeyCode.DownArrow) { p.Typed = ""; PopMove(p.Cur + 1); }
-            else if (k == KeyCode.LeftArrow) { p.Typed = ""; PopMove(p.Cur - 1); }
-            else if (k == KeyCode.RightArrow) { p.Typed = ""; PopMove(p.Cur + 1); }
-            else if (k == KeyCode.PageUp && !p.Palette) PopMove(p.Cur - (ListRows - 1));
-            else if (k == KeyCode.PageDown && !p.Palette) PopMove(p.Cur + (ListRows - 1));
+            // up and down go a name, or a row of pictures; from the first and the last row they stay, and a list
+            // that was scrolled away shows the cursor again
+            else if (k == KeyCode.UpArrow) PopMove(p.Cur >= p.Across ? p.Cur - p.Across : p.Cur);
+            else if (k == KeyCode.DownArrow) PopMove(p.Cur / p.Across < (p.Values.Length - 1) / p.Across ? p.Cur + p.Across : p.Cur);
+            else if (k == KeyCode.LeftArrow) PopMove(p.Cur - 1);
+            else if (k == KeyCode.RightArrow) PopMove(p.Cur + 1);
+            else if (k == KeyCode.PageUp && !p.Palette) PopMove(p.Cur - Mathf.Max(1, p.Shown - 1) * p.Across);
+            else if (k == KeyCode.PageDown && !p.Palette) PopMove(p.Cur + Mathf.Max(1, p.Shown - 1) * p.Across);
             else if (k == KeyCode.Home && !p.Palette) PopMove(0);
             else if (k == KeyCode.End && !p.Palette) PopMove(p.Values.Length - 1);
             else if (k == KeyCode.Backspace) { if (p.Typed.Length > 0) p.Typed = p.Typed.Substring(0, p.Typed.Length - 1); }
-            else if (ch > ' ' || (ch == ' ' && p.Typed.Length > 0))
-            {
-                if (p.Palette)
-                {
-                    // a hex value, typed: taken as soon as it is whole
-                    if ((hex ? Uri.IsHexDigit(ch) : char.IsDigit(ch)) && p.Typed.Length < 8) { p.Editing = true; p.Typed += char.ToUpperInvariant(ch); if (p.Typed.Length == 6 || p.Typed.Length == 8) TryHex(p); }
-                }
-                else
-                {
-                    // the first letters of a name: the cursor goes to the first one that starts so
-                    if (Time.unscaledTime - p.TypedAt > 1f) p.Typed = "";
-                    p.Typed += char.ToLowerInvariant(ch); p.TypedAt = Time.unscaledTime;
-                    for (int i = 0; i < p.Labels.Length; i++)
-                        if (p.Labels[i].StartsWith(p.Typed, StringComparison.OrdinalIgnoreCase)) { PopMove(i); break; }
-                }
-            }
+            // a hex value, typed: taken as soon as it is whole
+            else if (p.Palette && (hex ? Uri.IsHexDigit(ch) : char.IsDigit(ch)) && p.Typed.Length < 8) { p.Editing = true; p.Typed += char.ToUpperInvariant(ch); if (p.Typed.Length == 6 || p.Typed.Length == 8) TryHex(p); }
             ev.Use();
         }
 
@@ -174,108 +171,167 @@ namespace Monolith
             return true;
         }
 
-        // which item of the pop-up the mouse is on, or -1
+        // Where a dropdown is. Its frame is half a cell inside p.R and what it holds a cell inside the frame, from the
+        // row after p.R's first. False when the row is no longer on the page.
+        private bool PopLay(Pop p)
+        {
+            MenuPage page = Current();
+            int at = _vis.IndexOf(p.Row) - page.Top;
+            if (at < 0 || at >= VisRows) return false;
+            float w, h, y = _rowY0 + at * _ch;
+            if (p.Out)
+            {
+                if (p.Palette) { p.Shown = PaletteRows + 1; w = PaletteCols * SwatchW + 3f * _cw; h = (p.Shown + 2) * _ch; }
+                else
+                {
+                    p.Across = Mathf.Min(GridCols, p.Values.Length);
+                    int rows = PopRows(p);
+                    p.Shown = Mathf.Min(rows, GridRows);
+                    // room for the scroll bar beside the pictures when not all rows show
+                    w = p.Across * IconRows * _ch + (rows > p.Shown ? 4.5f : 3f) * _cw; h = (p.Shown * IconRows + 2) * _ch;
+                    // with one or two pictures still wide enough for a name
+                    w = Mathf.Max(w, 20f * _cw);
+                }
+                // Opened with a key: beside the menu, its first row level with the setting's row, and never lower than
+                // the panel. Clicked open it is at the mouse already (Open). From there it goes where it is dragged,
+                // and it stays on the screen, its shadow too.
+                if (!p.Placed) { p.At = new Vector2(_win.xMax, Mathf.Min(y - _ch, _pageR.yMax - h)); p.Placed = true; }
+                p.R = new Rect(Px(Mathf.Max(0f, Mathf.Min(p.At.x, Screen.width - w - 2f * _cw))), Px(Mathf.Max(0f, Mathf.Min(p.At.y, Screen.height - h - _ch))), w, h);
+                return true;
+            }
+            // A list: under the row. Its names start on the column the controls' room starts on, and its frame ends
+            // on the column the values end on.
+            int longest = 0;
+            foreach (string s in p.Labels) if (s.Length > longest) longest = s.Length;
+            p.Shown = Mathf.Min(p.Values.Length, ListRows);
+            // wider, to the left, only for a name that would not fit
+            w = Mathf.Min(_pageR.width - 2f * _cw, Mathf.Max(_pageR.xMax - _cw - ControlX(ColsFor()) + NameIn, (Mathf.Min(longest, 40) + 9) * _cw));
+            // It stays among the page's rows: near the bottom it shows fewer names, as long as 4 still fit, and else
+            // it opens above its row. So many rows of it fit under its row and above it, its frame taken off:
+            int under = VisRows - at - 3, above = at - 2;
+            bool up = under < p.Shown && under < 4 && above > under;
+            p.Shown = Mathf.Clamp(up ? above : under, 1, p.Shown);
+            h = (p.Shown + 2) * _ch;
+            p.R = new Rect(Px(_pageR.xMax - _cw - w), up ? y - h : y + _ch, w, h);
+            return true;
+        }
+
+        // how far inside a list a name starts: half a cell to its frame, the frame and its gap, half a cell, the tick
+        private float NameIn { get { return _cw * 3f + Thin * 3f + Gap; } }
+        // what a dropdown scrolls by: names, or rows of pictures
+        private static int PopRows(Pop p) { return p.Grid ? (p.Values.Length + p.Across - 1) / p.Across : p.Values.Length; }
+        private float PopRowH(Pop p) { return p.Grid ? IconRows * _ch : _ch; }
+        // the frame of a dropdown: half a cell inside it
+        private Rect PopFrame(Pop p) { return new Rect(p.R.x + _cw * 0.5f, p.R.y + _ch * 0.5f, p.R.width - _cw, p.R.height - _ch); }
+        // where the pictures start: a cell inside the frame
+        private float PopLeft(Pop p) { return Px(p.R.x + 1.5f * _cw); }
+
+        // one color of the dropdown: three cells, on whole pixels so the colors touch
+        private float SwatchW { get { return Px(SwatchCols * _cw); } }
+
+        // which item of the dropdown the mouse is on, or -1
         private int PopAt(Vector2 m)
         {
             Pop p = _pop;
             if (!p.R.Contains(m)) return -1;
+            int line = Mathf.FloorToInt((m.y - p.R.y - _ch) / _ch);
             if (p.Palette)
             {
-                float gx, sw, hx; PalLayout(p, out gx, out sw, out hx);
-                int col = Mathf.FloorToInt((m.x - gx) / sw), row = Mathf.FloorToInt((m.y - p.R.y - PalTop) / _ch);
-                if (col < 0 || col >= PaletteCols || row < 0 || row >= PaletteRows) return -1;
-                return row * PaletteCols + col;
+                int col = Mathf.FloorToInt((m.x - HexField(p).x) / SwatchW);
+                return col < 0 || col >= PaletteCols || line < 0 || line >= PaletteRows ? -1 : line * PaletteCols + col;
             }
-            int line = Mathf.FloorToInt((m.y - p.R.y - _ch) / _ch);
-            if (line < 0 || line >= p.Shown) return -1;
-            return p.Top + line;
+            if (p.Grid)
+            {
+                float cell = IconRows * _ch;
+                int col = Mathf.FloorToInt((m.x - PopLeft(p)) / cell), row = Mathf.FloorToInt((m.y - p.R.y - _ch) / cell), i = (p.Top + row) * p.Across + col;
+                return col < 0 || col >= p.Across || row < 0 || row >= p.Shown || i >= p.Values.Length ? -1 : i;
+            }
+            return line < 0 || line >= p.Shown ? -1 : p.Top + line;
         }
 
         // the scroll bar of a long list: one cell wide on its right frame, over its rows
-        private Rect PopBar(Pop p) { return new Rect(BarX(p.R.xMax - _cw * 0.5f), p.R.y + _ch, _cw * BarW, p.Shown * _ch); }
+        private Rect PopBar(Pop p) { return new Rect(BarX(p.R.xMax - _cw * 0.5f), p.R.y + _ch, _cw * BarW, p.Shown * PopRowH(p)); }
 
         // the list shows from where the mouse is on its scroll bar
         private void PopScrollTo(Pop p, float y)
         {
             Rect b = PopBar(p);
             float f = Mathf.Clamp01((y - b.y - _ch) / Mathf.Max(1f, b.height - 2f * _ch));
-            p.Top = Mathf.RoundToInt(f * Mathf.Max(0, p.Values.Length - p.Shown)); p.Free = true;
+            p.Top = Mathf.RoundToInt(f * Mathf.Max(0, PopRows(p) - p.Shown)); p.Free = true;
         }
 
         private void PopMouse(Event ev)
         {
             Pop p = _pop;
-            bool scrolls = !p.Palette && p.Values.Length > p.Shown;
+            bool scrolls = !p.Palette && PopRows(p) > p.Shown;
             // the wheel scrolls the list, as in Far; it does not change the setting
-            if (ev.type == EventType.ScrollWheel) { if (scrolls) { p.Top = Mathf.Clamp(p.Top + (ev.delta.y > 0 ? 3 : -3), 0, p.Values.Length - p.Shown); p.Free = true; } return; }
-            if (ev.type == EventType.MouseUp) { p.Dragging = false; return; }
-            if (ev.type == EventType.MouseDrag) { if (p.Dragging) PopScrollTo(p, ev.mousePosition.y); return; }
+            if (ev.type == EventType.ScrollWheel) { if (scrolls) { int by = p.Grid ? 1 : 3; p.Top = Mathf.Clamp(p.Top + (ev.delta.y > 0 ? by : -by), 0, PopRows(p) - p.Shown); p.Free = true; } return; }
+            if (ev.type == EventType.MouseUp) { p.Dragging = p.Moving = false; return; }
+            if (ev.type == EventType.MouseDrag) { if (p.Dragging) PopScrollTo(p, ev.mousePosition.y); else if (p.Moving) p.At = ev.mousePosition - p.Grab; return; }
             if (ev.type != EventType.MouseDown) return;
+            // a press starts afresh, should the release of the last one have been lost
+            p.Dragging = p.Moving = false;
             if (scrolls && ev.button == 0 && PopBar(p).Contains(ev.mousePosition)) { p.Dragging = true; PopScrollTo(p, ev.mousePosition.y); return; }
             Vector2 m = ev.mousePosition;
             if (p.Palette && ev.button == 0 && HexField(p).Contains(m)) { p.Editing = true; p.Typed = ""; return; }
-            // a click anywhere else leaves the field, and a half-typed value with it
+            // a click anywhere else leaves the hex value, and a half-typed one with it
             if (p.Palette) { p.Editing = false; p.Typed = ""; }
-            if (p.Palette && ev.button == 0 && DefaultButton(p).Contains(m)) { p.Typed = ""; PopMove(DefaultSlot); PopClose(true); return; }
             int i = PopAt(m);
-            // a click beside a list puts back what was there, since the mouse over it moved the cursor; beside the palette it
-            // keeps the color picked, which only a click or a key chose. A click on it between its items does nothing
-            if (ev.button != 0 || i < 0) { if (ev.button != 0 || !p.R.Contains(m)) PopClose(p.Palette); return; }
-            PopMove(i); PopApply();
+            // a click beside a list puts back what was there, since the mouse over it moved the cursor; beside the colors it
+            // keeps the color picked, which only a click or a key chose. A click on a list between its items does
+            // nothing. The pictures and the colors are held by it: they go where the mouse goes until it is let go
+            if (ev.button != 0 || i < 0)
+            {
+                if (ev.button != 0 || !p.R.Contains(m)) PopClose(p.Palette);
+                else if (p.Out) { p.Moving = true; p.Grab = m - p.R.position; }
+                return;
+            }
+            PopMove(i); PopApply(); Click();
             if (!p.Palette) PopClose(true);
         }
 
-        // room between the frame and the colors, above and below them
-        private float PalTop { get { return 1.5f * _ch; } }
+        // the hex value: the row under the colors, as wide as they are
+        private Rect HexField(Pop p) { return new Rect(Px(p.R.x + 1.5f * _cw), p.R.y + (1 + PaletteRows) * _ch, PaletteCols * SwatchW, _ch); }
 
-        // the hex value's sunken field
-        private Rect HexField(Pop p)
-        {
-            float gx, sw, hx; PalLayout(p, out gx, out sw, out hx);
-            return new Rect(hx, p.R.y + PalTop + _ch, 11f * _cw, _ch);
-        }
+        private string _hexName, _hexNow, _hexText; private int _hexStamp = -1;
 
-        // under the hex value: Default. The button is exactly its text, so its fill under the mouse fits the brackets.
-        private Rect DefaultButton(Pop p)
+        // The colors, touching, as in Far's Color dialog; under them the hex value of the color the row has, which a
+        // click or a digit starts typing over. The default is under the panels with every other row's, and on R.
+        private void PaletteDraw(Pop p, Vector2 mouse)
         {
-            float gx, sw, hx; PalLayout(p, out gx, out sw, out hx);
-            return new Rect(hx, p.R.y + PalTop + 2f * _ch, (Lang.T("Default").Length + 4) * _cw, _ch);
-        }
-
-        // The palette, laid out as Far's Color dialog: the colors at gx, sw wide each and touching, the hex value at hx. The colors take up to three cells each; the whole is centered in the frame.
-        private void PalLayout(Pop p, out float gx, out float sw, out float hx)
-        {
-            float hexW = 14f * _cw, gap = 2f * _cw;
-            sw = Mathf.Floor(Mathf.Min(3f * _cw, (p.R.width - 3f * _cw - gap - hexW) / PaletteCols));
-            float all = PaletteCols * sw + gap + hexW;
-            gx = Px(p.R.x + (p.R.width - all) * 0.5f); hx = gx + PaletteCols * sw + gap;
-        }
-
-        private void PaletteDraw(Pop p)
-        {
-            float gx, sw, hx; PalLayout(p, out gx, out sw, out hx);
-            float y0 = p.R.y + PalTop;
+            Rect f = HexField(p);
+            float sw = SwatchW, y0 = p.R.y + _ch;
             for (int i = 0; i < DefaultSlot; i++)
             {
-                Rect s = new Rect(gx + (i % PaletteCols) * sw, y0 + (i / PaletteCols) * _ch, sw, _ch);
+                Rect s = new Rect(f.x + (i % PaletteCols) * sw, y0 + (i / PaletteCols) * _ch, sw, _ch);
                 Color c = (Color)p.Values[i];
                 Fill(s, new Color(c.r, c.g, c.b, 1f));
                 if (i == p.Cur) Outline(s, KnobCur);
             }
-            // any other color: its hex value in a sunken field as Far's, under the order of its digits. Clicked or typed in,
-            // it shows the cursor, as every text being typed in the menu
             bool typing = p.Editing || p.Typed.Length > 0;
-            Rect f = HexField(p);
-            Label(new Rect(hx + _cw, y0, 13f * _cw, _ch), "<color=" + Txt + ">RRGGBBAA</color>", _st);
-            Fill(f, Well);
-            // clicked into and nothing typed yet: the value it has, grey, until the first digit replaces it
-            string shown = !typing ? "<color=" + Val + ">" + Esc(p.Row.Entry.GetSerializedValue()) + "</color>"
-                : p.Typed.Length == 0 ? Typing(p.Row.Entry.GetSerializedValue(), true) : Typing(p.Typed, false);
-            Label(new Rect(f.x + _cw, f.y, 10f * _cw, _ch), shown, _st);
-            Rect b = DefaultButton(p);
-            bool over = b.Contains(Event.current.mousePosition);
-            if (over) Fill(b, Badge);
-            Label(b, "<color=" + (over ? Ink : Txt) + ">[ " + Esc(Lang.T("Default")) + " ]</color>", _st);
+            if (typing) Fill(f, Bar); else if (f.Contains(mouse)) Fill(f, Hover);
+            if (_hexStamp != _stamp)
+            {
+                _hexStamp = _stamp;
+                _hexName = "<color=" + Txt + ">" + Esc(Lang.T("Hex")) + "</color>";
+                _hexNow = Hex(p.Row.Entry.GetSerializedValue());
+                _hexText = "<color=" + Val + ">" + _hexNow + "</color>";
+            }
+            HexText(f, 1, _hexName);
+            // The value ends a cell inside the row, as Hex starts one. Typed, it stands a cell further left: the
+            // cell after it is the cursor's. Clicked and nothing typed yet: the value it has, grey, until the first
+            // digit replaces it.
+            if (!typing) HexText(f, -_hexNow.Length - 1, _hexText);
+            else if (p.Typed.Length == 0) HexText(f, -_hexNow.Length - 2, Typing(_hexNow, true));
+            else HexText(f, -p.Typed.Length - 2, Typing(p.Typed, false));
+        }
+
+        // Text in the hex row, so many cells from its left end, or from its right end when below 0. Not with Line,
+        // which cuts at the edge of the menu's window: the colors may be beside it.
+        private void HexText(Rect f, int cell, string rich)
+        {
+            float x = cell < 0 ? f.xMax + cell * _cw : f.x + cell * _cw;
+            Label(new Rect(x, f.y, f.xMax + _cw - x, _ch), rich, _st);
         }
 
         private void Outline(Rect s, Color c)
@@ -284,89 +340,79 @@ namespace Monolith
             Fill(new Rect(s.x, s.y, s.width, t), c); Fill(new Rect(s.x, s.yMax - t, s.width, t), c); Fill(new Rect(s.x, s.y, t, s.height), c); Fill(new Rect(s.xMax - t, s.y, t, s.height), c);
         }
 
-        // the pop-up under its row, centered on it: its frame half a cell in from each end of the row, so its filled room
-        // ends on the row's ends
-        private float Span(Pop p) { return p.AnchorRight - _pageR.x - _cw; }
+        // the names a list shows, put together again only when the list moves
+        private readonly string[] _listText = new string[ListRows];
+        private Pop _listFor; private int _listTop, _listCur, _listCols, _listShown;
 
-        private void Clipped(Rect r, Rect room, Color c)
+        // The pictures, the one the cursor is on in the cursor's bar with a line around it. Its name is in the bottom
+        // line of the frame, ticked when it is the one that was in use.
+        private Pop _gridFor; private int _gridCur, _gridLen; private string _gridName;
+
+        private void GridDraw(Pop p)
         {
-            float x0 = Mathf.Max(r.x, room.x), y0 = Mathf.Max(r.y, room.y), x1 = Mathf.Min(r.xMax, room.xMax), y1 = Mathf.Min(r.yMax, room.yMax);
-            if (x1 > x0 && y1 > y0) Fill(new Rect(x0, y0, x1 - x0, y1 - y0), c);
+            float cell = IconRows * _ch, x0 = PopLeft(p), y0 = p.R.y + _ch;
+            for (int i = p.Top * p.Across, end = Mathf.Min(p.Values.Length, (p.Top + p.Shown) * p.Across); i < end; i++)
+            {
+                var c = new Rect(Px(x0 + (i % p.Across) * cell), y0 + (i / p.Across - p.Top) * cell, Px(cell), cell);
+                if (i == p.Cur) { Fill(c, Bar); Outline(c, KnobCur); }
+                p.Row.Icon(c, p.Values[i]);
+            }
+            if (_gridFor != p || _gridCur != p.Cur)
+            {
+                _gridFor = p; _gridCur = p.Cur;
+                bool was = Equals(p.Values[p.Cur], p.Was);
+                string name = Fit(p.Labels[p.Cur], (int)(p.R.width / _cw) - 9);
+                _gridLen = name.Length + (was ? 2 : 0);
+                _gridName = (was ? "<color=" + Hot + ">√ </color>" : "") + "<color=" + Val + ">" + Esc(name) + "</color>";
+            }
+            Footer(PopFrame(p), _gridName, _gridLen, Drop);
         }
 
         private void PopDraw(Vector2 mouse, bool mouseMoved)
         {
             Pop p = _pop;
-            int n = p.Values.Length;
-            float w, h;
-            // the palette: its rows of colors
-            if (p.Palette) { w = Span(p); h = PaletteRows * _ch + 2f * PalTop; }
-            else
-            {
-                string title = Lang.T(p.Row.Label.Trim());
-                int longest = Mathf.Max(8, title.Length);   // never narrower than its own title
-                foreach (string s in p.Labels) if (s.Length > longest) longest = s.Length;
-                p.Shown = Mathf.Min(n, ListRows);
-                // as Far's dropdowns: under the value, as wide as its longest name (at least 22 cells), so it covers
-                // as little as it can; never wider than the row
-                w = Mathf.Min(Span(p), Mathf.Max(22, Mathf.Min(longest, 40) + 6) * _cw); h = (p.Shown + 2) * _ch;
-            }
-            // inside the page; under the row, or above it when there is no room under it. Its half cell of filled
-            // room stops just inside the double line of the page.
-            float edge = _cw * 0.5f;
-            float x = Mathf.Clamp(p.AnchorRight - w, _pageR.x + edge, _pageR.xMax - w - edge), y = p.AnchorY;
-            // held by the menu's window; from a dialog by the screen, as a dialog can sit anywhere on it and a Far
-            // dropdown opens over whatever is under it
-            bool fromDialog = Current().Dialog && !_searching;
-            Rect hold = fromDialog ? new Rect(0f, 0f, Screen.width, Screen.height + _ch * 1.5f) : _win;
-            x = Mathf.Clamp(x, hold.x + _cw, hold.xMax - w - _cw);
-            // a list near the bottom shows fewer names rather than leave the screen (or the menu), as long as 4 still
-            // fit; only then it opens above its row, where in a dialog it covers the samples
-            if (!p.Palette)
-            {
-                int fit = Mathf.FloorToInt((hold.yMax - _ch * 1.5f - p.AnchorY) / _ch) - 2;
-                if (fit >= 4 && fit < p.Shown) { p.Shown = fit; h = (p.Shown + 2) * _ch; }
-            }
-            if (y + h > hold.yMax - _ch * 1.5f) y = Mathf.Max(hold.y + _ch * 0.5f, p.AnchorY - _rowStep - h);
-            // the colors are a dialog of their own, as Far's Color dialog. Far centers that on the screen; here it is
-            // centered on the dialog it came from, under the row, so it never covers that dialog's samples above it
-            if (p.Palette && Current().Dialog && !_searching) x = _dlgR.center.x - w * 0.5f;
-            p.R = new Rect(Px(x), Px(y), w, h);
-            if (mouseMoved && !p.Palette && !p.Dragging && !(p.Values.Length > p.Shown && PopBar(p).Contains(mouse))) { int at = PopAt(mouse); if (at >= 0) PopMove(at); }
-
-            // a filled panel with half a cell of room around its frame, as Far draws a dialog; never over the page's own lines
-            var frame = new Rect(p.R.x + _cw * 0.5f, p.R.y + _ch * 0.5f, p.R.width - _cw, p.R.height - _ch);
-            float pt = Thin * 3f;
-            // from a dialog it may hang out of it, as a Far dropdown is a menu of its own over the screen: then only the
-            // menu's window holds it, and it is filled and framed wherever it goes
-            MenuPage on = Current();
-            // filled as far as its frame goes: clipped to less than the frame, it showed the game through its lower part
-            var room = p.Palette || (on.Dialog && !_searching) ? new Rect(0f, 0f, Screen.width, Screen.height) : new Rect(_pageR.x + pt, _pageR.y + pt, _pageR.width - 2f * pt, _pageR.height - 2f * pt);
-            // with the shadow the dialogs have, over the page's frame too, as Far's shadow falls on whatever is under it
-            Clipped(ShadowOf(p.R), new Rect(0f, 0f, Screen.width, Screen.height), Shadow);
-            Clipped(p.R, room, Panel);
-            // the colors: a dialog, its double frame titled; a list: a Far dropdown, one line and no title, under its field
-            if (p.Palette) Box(frame, Lang.T(p.Row.Label.Trim()), true, Panel);
-            else Box(frame, null, true, Panel, 1);
-            if (p.Palette) { PaletteDraw(p); return; }
+            if (!PopLay(p)) { PopClose(false); return; }
+            int n = PopRows(p);
+            bool bar = !p.Palette && n > p.Shown;
+            // a list follows the mouse, as Far's menus do
+            if (mouseMoved && !p.Palette && !p.Dragging && !p.Moving && !(bar && PopBar(p).Contains(mouse))) { int at = PopAt(mouse); if (at >= 0) PopMove(at); }
+            // Filled a shade lighter than the page, with half a cell of room around its frame. The pictures and the
+            // colors are not in the panel: they have the double frame of one, and the shadow of a dialog in Far, two
+            // cells to the right and a row down
+            if (p.Out) Fill(new Rect(p.R.x + 2f * _cw, p.R.y + _ch, p.R.width, p.R.height), Shadow);
+            Fill(p.R, Drop);
+            Box(PopFrame(p), null, false, p.Out ? 2 : 1);
+            if (p.Palette) { PaletteDraw(p, mouse); return; }
             // the cursor is kept in view, unless the list was scrolled away from it
-            if (!p.Free && p.Cur < p.Top) p.Top = p.Cur;
-            if (!p.Free && p.Cur >= p.Top + p.Shown) p.Top = p.Cur - p.Shown + 1;
+            int cur = p.Cur / p.Across;
+            if (!p.Free && cur < p.Top) p.Top = cur;
+            if (!p.Free && cur >= p.Top + p.Shown) p.Top = cur - p.Shown + 1;
             p.Top = Mathf.Clamp(p.Top, 0, Mathf.Max(0, n - p.Shown));
+            if (p.Grid)
+            {
+                GridDraw(p);
+                if (bar) { Rect b = PopBar(p); ScrollBar(b.x, b.y, p.Top * IconRows, p.Shown * IconRows, n * IconRows, Drop); }
+                return;
+            }
             // the rows the same small gap inside the frame on both sides, or, in a long list, before its scroll bar
-            bool bar = n > p.Shown;
             float inL = p.R.x + _cw * 0.5f + Thin * 3f + Gap, inR = bar ? PopBar(p).x - Gap : p.R.xMax - _cw * 0.5f - Thin * 3f - Gap;
             int cols = (int)((inR - inL) / _cw) - 3;
+            if (_listFor != p || _listTop != p.Top || _listCur != p.Cur || _listCols != cols || _listShown != p.Shown)
+            {
+                _listFor = p; _listTop = p.Top; _listCur = p.Cur; _listCols = cols; _listShown = p.Shown;
+                for (int i = 0; i < p.Shown; i++)
+                {
+                    int idx = p.Top + i;
+                    _listText[i] = "<color=" + Hot + ">" + (Equals(p.Values[idx], p.Was) ? "√ " : "  ") + "</color><color=" + (idx == p.Cur ? Val : Txt) + ">" + Esc(Fit(p.Labels[idx], cols)) + "</color>";
+                }
+            }
             for (int i = 0; i < p.Shown; i++)
             {
-                int idx = p.Top + i;
                 Rect r = new Rect(inL, p.R.y + _ch + i * _ch, inR - inL, _ch);
-                bool cur = idx == p.Cur, was = Equals(p.Values[idx], p.Was);
-                if (cur) Fill(r, MenuBar);   // a list is a menu: its cursor is the menu one
-                Label(new Rect(r.x + _cw * 0.5f, r.y, r.width, _ch), "<color=" + Hot + ">" + (was ? "√ " : "  ") + "</color><color=" + (cur ? Val : Txt) + ">" + Esc(Fit(p.Labels[idx], cols)) + "</color>", _st);
+                if (p.Top + i == p.Cur) Fill(r, Bar);
+                Label(new Rect(r.x + _cw * 0.5f, r.y, r.width, _ch), _listText[i], _st);
             }
-            // a long list has the scroll bar a long page has, on its right frame
-            if (n > p.Shown) { Rect b = PopBar(p); ScrollBar(b.x, b.y, p.Top, p.Shown, n, Panel); }
+            if (bar) { Rect b = PopBar(p); ScrollBar(b.x, b.y, p.Top, p.Shown, n, Drop); }
         }
     }
 }

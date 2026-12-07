@@ -18,16 +18,17 @@ Your old settings come along.
 
 | Page | What you get |
 |---|---|
-| Crosshair | style, color, size; add your own PNGs in `plugins/MONOLITH/Crosshairs` |
+| Crosshair | style, color, size, hitmarkers; add your own PNGs in `plugins/MONOLITH/Crosshairs`, which the page opens for you |
 | Viewmodel | weapon FOV and position, per weapon if you want; sway, bob, left-handed, hide arms |
-| Camera | no tilt, no landing or jump shake, sprint FOV increase, better recoil |
-| HUD | hitmarkers, prompts, hide FPS or ping, slide cooldown timer |
+| Camera | no tilt, no landing or jump shake, sprint and slide FOV, recoil that kicks your aim |
+| HUD | prompts, match stats, hide FPS or ping, slide cooldown timer |
 | Effects | tracers, casings, bodies, blood, vignette |
-| Players | one outfit and hat for enemies, one for teammates, outline colors |
+| Players | one outfit and hat for enemies, one for teammates, outline colors, mutes |
 | Audio | hit and kill sounds, gun volume |
 | Controls | sensitivity in cm/360, extra jump keybinds, swap and taunt keybinds |
-| Performance | FPS cap with even frame pacing, Ultimate tweaks |
+| Performance | FPS cap with even frame pacing, engine tweaks |
 | Configs | save, load and share every setting as one line of text |
+| General | language, menu key, lobby options, auto GG, join message |
 | Other mods | settings of the other mods you have installed |
 
 Match stats show kills, deaths and damage between rounds and after the match. They are also on their own as [MatchStats](https://thunderstore.io/c/straftat/p/Dorsth/MatchStats/).

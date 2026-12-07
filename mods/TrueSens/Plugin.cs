@@ -10,7 +10,7 @@ using System.Reflection;
 
 [assembly: AssemblyTitle("TrueSens")]
 [assembly: AssemblyDescription("Set your sensitivity in cm/360 from your mouse DPI, with every zoom scaled from it.")]
-[assembly: AssemblyVersion("1.2.7.0")]
+[assembly: AssemblyVersion("1.2.8.0")]
 // only changes your own aim on your own screen: fine to play with people who don't have it
 [assembly: StraftatMod(isVanillaCompatible: true)]
 
@@ -31,7 +31,7 @@ namespace TrueSens
     [BepInPlugin(Guid, Name, Version)]
     public sealed class Plugin : BaseUnityPlugin
     {
-        public const string Guid = "dorsth.straftat.truesens", Name = "TrueSens", Version = "1.2.7";
+        public const string Guid = "dorsth.straftat.truesens", Name = "TrueSens", Version = "1.2.8";
         internal static ManualLogSource Log;
 
         internal static ConfigEntry<bool> On;
@@ -44,7 +44,7 @@ namespace TrueSens
         private void Awake()
         {
             Log = Logger;
-            On = Config.Bind("Sensitivity", "Enabled", true, "Set your sensitivity from your DPI and cm/360. Off: the game's own sensitivity settings.");
+            On = Config.Bind("Sensitivity", "Enabled", false, "Set your sensitivity from your DPI and cm/360. Off: the game's own sensitivity settings.");
             Dpi = Config.Bind("Sensitivity", "Mouse DPI", 800, new ConfigDescription("The DPI your mouse is set to.", new AcceptableValueRange<int>(100, 32000)));
             Cm360 = Config.Bind("Sensitivity", "cm/360", 30f, new ConfigDescription("How far you move your mouse, in cm, for a full turn.", new AcceptableValueRange<float>(MinCm, MaxCm)));
             AdsMult = Config.Bind("Sensitivity", "ADS Multiplier", 1f, new ConfigDescription("Sensitivity while aiming down sights, times the zoom scaling. 1 matches your normal aim.", new AcceptableValueRange<float>(MinMult, MaxMult)));

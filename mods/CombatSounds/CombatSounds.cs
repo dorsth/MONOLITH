@@ -17,7 +17,7 @@ using UnityEngine.Networking;
 
 [assembly: AssemblyTitle("CombatSounds")]
 [assembly: AssemblyDescription("Your own hit, head hit, kill and melee kill sounds, and gun volume.")]
-[assembly: AssemblyVersion("1.1.9.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
 
 // Only changes what you hear, so matchmaking with unmodded players still works.
 [assembly: StraftatMod(isVanillaCompatible: true)]
@@ -33,10 +33,12 @@ namespace CombatSounds
 #endif
         public const string Guid = "dorsth.straftat.combatsounds";
         public const string Name = "CombatSounds";
-        public const string Version = "1.1.9";
+        public const string Version = "1.2.0";
 
         internal static ManualLogSource Log;
         internal static SoundSlot Hit, HeadHit, Kill, MeleeKill;
+        /// <summary>The folder the four sound folders are in.</summary>
+        internal static string Folder;
         internal static ConfigEntry<int> GunVolume;
 
         private void Awake()
@@ -65,6 +67,7 @@ namespace CombatSounds
             if (loose) root = Path.Combine(root, Name);
 #endif
 
+            Folder = root;
             string kills = Path.Combine(root, "KillSounds");
             Hit = new SoundSlot(Config, SoundKind.Hit, "Hit Sound", Path.Combine(root, "HitSounds"), "When you hit a player.");
             HeadHit = new SoundSlot(Config, SoundKind.HeadHit, "Head Hit Sound", Path.Combine(root, "HeadHitSounds"), "When you hit a head.", Hit, "Same as Hit");

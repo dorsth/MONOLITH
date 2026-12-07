@@ -88,16 +88,6 @@ namespace Monolith
         // an edit in progress
         private MenuRow _editRow;
         private string _edit;
-        // the page panel itself while a dialog page takes _pageR
-        private Rect _behindR;
-        // an open dialog's whole box, its frame and the ground around it; _pageR is where its rows go
-        private Rect _dlgR;
-        // how many rows an open dialog's samples take at its top
-        private float _dlgSamples; private bool _dlgHeadFirst;
-        // a dialog's width in cells: its rows and the two samples side by side fit, with the page around it
-        private const int DialogCols = 48;
-        // where a dialog was dragged by its top line, from the middle of the page; back in the middle when one opens
-        private Vector2 _dlgMoved; private MenuPage _dlgFor; private float _dlgOpenH, _dlgOpenSamples; private bool _dlgDrag; private Vector2 _dlgGrab;
         // the value a field opened with, not typed over yet: grey, and the first character typed replaces it, as in Far
         private bool _editFresh;
         private bool _capture;
@@ -138,14 +128,12 @@ namespace Monolith
         }
 
         /// <summary>What the info box says: the row under the mouse first, then the category under it, then the cursor's.</summary>
-        private string InfoText(int over, int overCat, bool pageOn, int ci)
+        // what the help says when it is not about a row
+        private string InfoText(int overCat, bool pageOn)
         {
-            if (over >= 0 && over < _vis.Count) return Describe(_vis[over]);
             if (overCat >= 0) return Lang.T(_cats[overCat].Info);
             if (!pageOn) return Lang.T(_cats[_cat].Info);
-            if (ci >= 0) return Describe(_vis[ci]);
-            if (_searching && _query.Length > 0) return Lang.T("Nothing found.");
-            return "";
+            return _searching && _query.Length > 0 ? Lang.T("Nothing found.") : "";
         }
 
         // ---- open and close
@@ -165,10 +153,10 @@ namespace Monolith
             _pauseBefore = pm != null && pm.pause;
             // the game ignores your mouse and keys while it thinks it is paused
             if (pm != null) pm.pause = true;
-            _editRow = null; _capture = false; _searching = false;
+            _editRow = null; _capture = false; _searching = false; _litQuiet = true; _litMouse = false;
             _openFrame = Time.frameCount;
             Block(true);
-            Opened = true; enabled = true; MenuHooks.HoldOtherChatPrefixes();
+            Opened = true; enabled = true; MenuHooks.HoldOtherChatPrefixes(); Updates.Covers(true);
         }
 
         internal void Close() { Shut(true); }
@@ -178,7 +166,7 @@ namespace Monolith
             if (!Opened) return;
             if (_pop != null) PopClose(_pop.Palette);   // a color picked stays when the menu shuts
             _dragRow = null;
-            Opened = false; enabled = false;
+            Opened = false; enabled = false; Updates.Covers(false);
             _editRow = null; _capture = false; _searching = false; _searchPage = null; _bindRow = null;
             Block(false);
             if (!restorePause) return;
@@ -273,27 +261,48 @@ namespace Monolith
             try { return r.If(); } catch { return true; }
         }
 
+        // what is in the way of setting a row, or null. A setting whose switch is off stays where it is, grey, as in Far
+        private static string Needs(MenuRow r)
+        {
+            if (r.Needs == null) return null;
+            // asked several times a frame, and the answer reads settings: kept until something may have changed
+            if (r.NeedsAt == _stamp) return r.NeedsNow;
+            r.NeedsAt = _stamp;
+            try { return r.NeedsNow = r.Needs(); } catch { return r.NeedsNow = null; }
+        }
+
+        // a row the cursor can be on
+        private static bool Picks(MenuRow r) { return r.Kind != RowKind.Header && Needs(r) == null; }
+
         private int Lay(MenuPage p)
         {
             _vis.Clear();
-            if (p.Parent != null && !p.Dialog) _vis.Add(UpRow);
+            if (p.Parent != null) _vis.Add(UpRow);
             foreach (MenuRow r in p.Rows) if (Shows(r)) _vis.Add(r);
             // a heading with nothing under it
             for (int i = _vis.Count - 1; i >= 0; i--)
                 if (_vis[i].Kind == RowKind.Header && (i == _vis.Count - 1 || _vis[i + 1].Kind == RowKind.Header)) _vis.RemoveAt(i);
-            // a dialog opens straight on its first part: its title already says what it is, as Far's dialogs do. One
-            // with samples keeps it: its name goes on the line under the samples
-            if (p.Dialog && p.Draw == null && _vis.Count > 0 && _vis[0].Kind == RowKind.Header) _vis.RemoveAt(0);
+            // a blank row above a heading that has rows before it, so each group stands on its own
+            for (int i = _vis.Count - 1; i > 0; i--)
+                if (_vis[i].Kind == RowKind.Header) _vis.Insert(i, GapRow);
             int ci = p.Cur != null ? _vis.IndexOf(p.Cur) : -1;
+            // the row the cursor was on went grey: as one that is gone
+            if (ci >= 0 && !Picks(_vis[ci])) { p.Last = ci; ci = -1; }
             if (ci < 0 && _vis.Count > 0)
             {
-                // the row the cursor was on is gone (a switch hid it): the nearest row that can be picked
-                int from = Mathf.Clamp(p.Cur == null && p.Last == 0 && p.Parent != null ? 1 : p.Last, 0, _vis.Count - 1);
+                // a page opened for the first time: its first setting, never the ".." above it. The row the cursor was
+                // on is gone or grey: the nearest row that can be picked
+                bool first = p.Cur == null && p.Last == 0;
+                int from = Mathf.Clamp(first && p.Parent != null ? 1 : p.Last, 0, _vis.Count - 1);
                 for (int d = 0; d < _vis.Count && ci < 0; d++)
                 {
-                    if (from - d >= 0 && _vis[from - d].Kind != RowKind.Header) ci = from - d;
-                    else if (from + d < _vis.Count && _vis[from + d].Kind != RowKind.Header) ci = from + d;
+                    int up = from - d, down = from + d;
+                    bool upOk = up >= 0 && Picks(_vis[up]), downOk = down < _vis.Count && Picks(_vis[down]);
+                    if (first ? downOk : !upOk && downOk) ci = down;
+                    else if (upOk && !first) ci = up;
                 }
+                // a page with nothing to pick under its "..": the ".." then
+                if (ci < 0 && Picks(_vis[0])) ci = 0;
                 p.Cur = ci >= 0 ? _vis[ci] : null;
             }
             if (ci >= 0) p.Last = ci;
@@ -303,6 +312,8 @@ namespace Monolith
         private MenuPage Current() { return _searching ? SearchPage() : _page; }
 
         private static readonly MenuRow UpRow = new MenuRow { Kind = RowKind.Up, Label = ".." };
+        // the blank row above a heading: a heading without a name, so the cursor and the mouse pass over it as over one
+        private static readonly MenuRow GapRow = new MenuRow { Kind = RowKind.Header, Label = "" };
         private MenuRow _dragRow; private Vector2 _lastMouse;
         // a long page gives its scroll bar a cell
         private int ColsFor() { return Mathf.RoundToInt((_pageR.width - 2 * _cw) / _cw) - 1 - (Scrolls ? 2 : 0); }
@@ -311,46 +322,79 @@ namespace Monolith
 
         private bool _byMouse;
         private static Font _font;
-        private static GUIStyle _st;
+        private static GUIStyle _st, _small;   // _small: a name that is a letter or two too long for its cell
         private static Texture2D _white, _dots;
         private static int _fontFor;
-        private static bool _fontSaid;
+        private static bool _fontSaid, _bold;
+        // Colored text, kept by its color and its words, so the same words drawn again make no new text. Emptied when
+        // it has grown large: what is typed in the search shows in a title.
+        private static readonly Dictionary<string, Dictionary<string, string>> Plain = new Dictionary<string, Dictionary<string, string>>(), Bold = new Dictionary<string, Dictionary<string, string>>();
+        // strong: a title or a heading, bold where the font has a bold of its own
+        private static string Rich(string color, string text, bool strong = false)
+        {
+            Dictionary<string, Dictionary<string, string>> all = strong ? Bold : Plain;
+            Dictionary<string, string> of; string rich;
+            if (!all.TryGetValue(color, out of)) all[color] = of = new Dictionary<string, string>();
+            if (of.TryGetValue(text, out rich)) return rich;
+            if (of.Count >= 128) of.Clear();
+            rich = "<color=" + color + ">" + Esc(text) + "</color>";
+            return of[text] = strong && _bold ? "<b>" + rich + "</b>" : rich;
+        }
         // one cell of the text grid in pixels, and the window and its two panels
-        private float _cw, _ch;
+        private float _cw, _ch, _cwSmall;
         private Rect _win, _navR, _pageR;
         // where the first category and the first row are and how far apart they sit: set when it is drawn, used by the mouse
-        private float _navY0, _navStep, _rowY0, _rowStep;
-        private int _visRows = PanelRows - 2;
-        // The menu in cells. Across: 80. Down: a margin, the two panels, a gap, the info box, a gap, the key bar.
-        private const int Cols = 80, RowsHigh = 30, NavCols = 19;
+        private float _navY0, _rowY0, _rowStep;
+        // the categories top to bottom
+        private float NavY(int i) { return _navY0 + i * _ch; }
+        private int NavAt(Vector2 m)
+        {
+            if (!_navR.Contains(m)) return -1;
+            int line = Mathf.FloorToInt((m.y - _navY0) / _ch);
+            return line >= 0 && line < _cats.Count ? line : -1;
+        }
+        // the rows a page shows: its panel without the two rows of its frame
+        private const int VisRows = PanelRows - 2;
+        // The menu in cells. Across: 80. Down: a margin, the two panels, a gap, the help in its frame, a gap, the key bar.
+        private const int Cols = 80, RowsHigh = 32, NavCols = 19;
         private const int PanelRows = RowsHigh - 4, KeyBarRows = 1;
-        private const float TopMargin = 0.75f, SideMargin = 0.5f, BoxGap = 0.5f, InfoRows = 3.6f;
-        private const float WindowRows = TopMargin + PanelRows + BoxGap + InfoRows + BoxGap + KeyBarRows;
+        private const float TopMargin = 0.75f, SideMargin = 0.5f, BoxGap = 0.5f;
+        private const int InfoRows = 3;
+        // the help has a frame as wide as both panels, with this much of a row above and under its three lines
+        private const float InfoPad = 0.3f;
+        private const float WindowRows = TopMargin + PanelRows + BoxGap + InfoRows + 2f * InfoPad + BoxGap + KeyBarRows;
         // on the left, so the crosshair and your weapon stay in view while you change them: this share of the screen is left of it
         private const float ScreenLeft = 0.03f;
 
         // the STRAFTAT theme for Far (straftat-lobby, STRAFCOLORS), measured off Far with it: panel glass, gunmetal-sage
-        // frames (lighter on dialogs), the active title on a mint badge, yellow column titles and keys. The panels share the
-        // theme's window ground and dialogs and pop-ups have its dialog ground
-        private static readonly Color Back = new Color32(0x09, 0x0A, 0x05, 0xFF), Frame = new Color32(0x8F, 0xA5, 0x9B, 0xFF), Bar = new Color32(0x34, 0x45, 0x32, 0xFF), MenuBar = new Color32(0x2B, 0x39, 0x29, 0xFF),
-            FrameDim = new Color32(0x6F, 0x85, 0x7B, 0xFF), Panel = new Color32(0x13, 0x18, 0x0F, 0xFF),
-            BarDim = new Color32(0x13, 0x18, 0x10, 0xFF), Shadow = new Color(0f, 0f, 0f, 0.72f), Hover = new Color32(0x1A, 0x22, 0x17, 0xFF), KeyBar = new Color32(0x17, 0x1C, 0x13, 0xFF),
-            Well = new Color32(0x07, 0x08, 0x03, 0xFF), Badge = new Color32(0xB4, 0xF6, 0xB7, 0xFF);
-        private const string Txt = "#ADB3AC", Dim = "#909790", Hot = "#F0FC9D", Mint = "#B4F6B7", Val = "#FCFEF9", Head = "#8FA59B", Faint = "#5F605D", Ink = "#070803", Unchanged = "#8F8F8E";
+        // frames (lighter on the dropdowns), the active title on a mint badge, yellow column titles and keys
+        private static readonly Color Back = new Color32(0x09, 0x0A, 0x05, 0xFF), Frame = new Color32(0x8F, 0xA5, 0x9B, 0xFF), Bar = new Color32(0x34, 0x45, 0x32, 0xFF),
+            FrameDim = new Color32(0x6F, 0x85, 0x7B, 0xFF),
+            BarDim = new Color32(0x13, 0x18, 0x10, 0xFF), Hover = new Color32(0x1A, 0x22, 0x17, 0xFF), KeyBar = new Color32(0x17, 0x1C, 0x13, 0xFF),
+            Drop = new Color32(0x13, 0x18, 0x0F, 0xFF), Badge = new Color32(0xB4, 0xF6, 0xB7, 0xFF), Shadow = new Color(0f, 0f, 0f, 0.72f);
+        private const string Txt = "#ADB3AC", Dim = "#909790", Hot = "#F0FC9D", Mint = "#B4F6B7", Val = "#FCFEF9", Head = "#8FA59B", Ink = "#070803", Unchanged = "#8F8F8E", Grey = "#646A64";
 
         private void Style()
         {
             int size = Mathf.Clamp(Mathf.RoundToInt(Screen.height / 60f), 11, 30);
             if (_st != null && _fontFor == size && _font != null) return;
             _fontFor = size;
-            // Cascadia Mono first: the font of Windows Terminal, which Far runs in; Consolas where it is missing
-            if (_font == null) _font = Font.CreateDynamicFontFromOSFont(new[] { "Cascadia Mono", "Consolas", "Lucida Console", "Menlo", "Monaco", "Courier New", "DejaVu Sans Mono", "Liberation Mono" }, size);
+            // Consolas first: every Windows PC has it, with a bold of its own, so the menu looks the same on all of them.
+            // Cascadia Mono came first before, and where a PC had it its made-up bold came out much heavier. A PC
+            // without Consolas gets the next font it has and no bold at all.
+            if (_font == null)
+            {
+                _font = Font.CreateDynamicFontFromOSFont(new[] { "Consolas", "Cascadia Mono", "Lucida Console", "Menlo", "Monaco", "Courier New", "DejaVu Sans Mono", "Liberation Mono" }, size);
+                _bold = Array.IndexOf(Font.GetOSInstalledFontNames(), "Consolas") >= 0;
+            }
             if (_white == null) { _white = new Texture2D(1, 1, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave }; _white.SetPixel(0, 0, Color.white); _white.Apply(); }
             _st = new GUIStyle { font = _font, fontSize = size, richText = true, wordWrap = false, alignment = TextAnchor.MiddleLeft, clipping = TextClipping.Clip };
             _st.normal.textColor = Color.white;
             // the font leaves more room above a capital than under it: one pixel up (at 1080p) puts a row's text in the middle of its bar
             _st.contentOffset = new Vector2(0f, -Mathf.Max(1f, Px(size / 18f)));
             _cw = _st.CalcSize(new GUIContent("MMMMMMMMMMMMMMMMMMMM")).x / 20f;
+            _small = new GUIStyle(_st) { fontSize = Mathf.RoundToInt(size * 0.75f) };
+            _cwSmall = _small.CalcSize(new GUIContent("MMMMMMMMMMMMMMMMMMMM")).x / 20f;
             _ch = Mathf.Ceil(size * 1.32f);
             float thin = _st.CalcSize(new GUIContent("iiiiiiiiiiiiiiiiiiii")).x / 20f;
             if (!_fontSaid)
@@ -365,16 +409,16 @@ namespace Monolith
         // how thick a frame line is
         private float Thin { get { return Mathf.Max(1f, Px(_ch / 14f)); } }
 
-        // a double frame, as the panels of a text-mode file manager have, drawn as lines (no gaps between rows);
-        // a box inside a panel has one line
-        private void Box(Rect r, string title, bool active) { Box(r, title, active, Back); }
+        // cells of room on each side of text that sits in a frame line
+        private const float FrameRoom = 1.5f;
 
-        private void Box(Rect r, string title, bool active, Color under, int lines = 2)
+        // a double frame, as the panels of a text-mode file manager have, drawn as lines (no gaps between rows);
+        // a list that drops down inside a panel has one line, in the lighter sage
+        private void Box(Rect r, string title, bool active, int lines = 2)
         {
-            // a panel's frame is the darker sage, a dialog's and its groups' the lighter one
-            bool panel = lines == 2 && under == Back;
+            bool panel = lines == 2;
             Color c = panel ? FrameDim : Frame;
-            float t = Thin, g = lines == 2 ? t * 2f : 0f;
+            float t = Thin, g = panel ? t * 2f : 0f;
             for (int k = 0; k < lines; k++)
             {
                 float o = k * g; Rect q = new Rect(r.x + o, r.y + o, r.width - 2 * o, r.height - 2 * o);
@@ -382,12 +426,12 @@ namespace Monolith
                 Fill(new Rect(q.x, q.y, t, q.height), c); Fill(new Rect(q.xMax - t, q.y, t, q.height), c);
             }
             if (string.IsNullOrEmpty(title)) return;
-            float w = (title.Length + 2) * _cw, x = Px(r.x + (r.width - w) * 0.5f);
-            // the title of the panel that has the keys sits on a mint badge, as in the theme; a dialog's is bright. Titles are bold, as Far's
+            float w = (title.Length + 2f * FrameRoom) * _cw, x = Px(r.x + (r.width - w) * 0.5f);
+            // the title of the panel that has the keys sits on a mint badge, as in the theme
             bool badge = active && panel;
             // a badge is a whole cell; a plain title only hides the frame under it, so the ground above stays
-            if (badge) Fill(new Rect(x, r.y - _ch * 0.5f + g, w, _ch), Badge); else Fill(new Rect(x, r.y, w, _ch * 0.5f + g), under);
-            Label(new Rect(x + _cw, r.y - _ch * 0.5f + g * 0.5f, w, _ch), "<b><color=" + (badge ? Ink : panel ? Head : lines == 2 ? Val : Txt) + ">" + Esc(title) + "</color></b>", _st);
+            if (badge) Fill(new Rect(x, r.y - _ch * 0.5f + g, w, _ch), Badge); else Fill(new Rect(x, r.y, w, _ch * 0.5f + g), Back);
+            Label(new Rect(x + FrameRoom * _cw, r.y - _ch * 0.5f + g * 0.5f, w, _ch), Rich(badge ? Ink : panel ? Head : Txt, title, true), _st);
         }
 
         // text being typed, as Far shows it: bright once typed in, grey while it is still the value the field opened
@@ -399,23 +443,23 @@ namespace Monolith
             return "<color=" + (fresh ? Unchanged : Val) + ">" + Esc(text) + "</color>" + cursor;
         }
 
-        // to the nearest whole pixel, a half always up: Mathf.Round takes a half to the even number, so a box whose middle
-        // falls on a half pixel jumped a pixel back and forth with every pixel the dialog moved
+        // to the nearest whole pixel, a half always up: Mathf.Round takes a half to the even number, so two things half a
+        // pixel apart could land a pixel apart or on each other
         private static float Px(float v) { return Mathf.Floor(v + 0.5f); }
 
-        // text on whole pixels: a dialog dragged by a fraction of a pixel moves its text a whole one or not at all, so
-        // the letters keep their shape instead of shimmering
+        // text on whole pixels: a cell is not a whole number of pixels wide, and a letter drawn between two pixels blurs
         private static void Label(Rect r, string rich, GUIStyle st) { GUI.Label(new Rect(Px(r.x), Px(r.y), r.width, r.height), rich, st); }
 
-        // a line of text, as far right as the screen goes: a dialog can be dragged out of the menu's window
-        private void Line(float x, float y, string rich) { Label(new Rect(x, y, Mathf.Max(_win.xMax, Screen.width) - x, _ch), rich, _st); }
+        // a line of text, as far right as the menu's window goes
+        private void Line(float x, float y, string rich) { Label(new Rect(x, y, _win.xMax - x, _ch), rich, _st); }
 
-        // a word in the middle of a panel's bottom line, as Far puts its totals there
-        private void Footer(Rect r, string text)
+        // text in the middle of a double frame's bottom line, as Far puts its totals there: so many cells of it, on
+        // what the frame stands on
+        private void Footer(Rect r, string rich, int cells, Color ground)
         {
-            float g = Thin * 2f, w = (text.Length + 2) * _cw, x = Px(r.x + (r.width - w) * 0.5f);
-            Fill(new Rect(x, r.yMax - _ch * 0.5f - g, w, _ch * 0.5f + g), Back);   // over the frame only: below it is the ground
-            Label(new Rect(x + _cw, r.yMax - _ch * 0.5f - g * 0.5f - Thin, w, _ch), "<color=" + Dim + ">" + Esc(text) + "</color>", _st);
+            float g = Thin * 2f, w = (cells + 2f * FrameRoom) * _cw, x = Px(r.x + (r.width - w) * 0.5f);
+            Fill(new Rect(x, r.yMax - 2f * g, w, 2f * g), ground);   // over the frame's two lines only: a picture may end right above them
+            Label(new Rect(x + FrameRoom * _cw, r.yMax - _ch * 0.5f - g * 0.5f - Thin, w, _ch), rich, _st);
         }
 
         // A long page has a scroll bar inside its right frame, as Far draws one beside text in a panel: ▲ on the first
@@ -423,24 +467,36 @@ namespace Monolith
         private void ScrollBar(int top, int shown, int count) { ScrollBar(BarX(_pageR.xMax), _rowY0, top, shown, count, Back); }
 
         // where a scroll bar goes, in a frame whose outer edge is at right: the same gap (Gap) between the frame's inner
-        // line and the bar, and between the bar and the rows. Gap is also what a pop-up has above its first row and
-        // below its last, so its rows have the same room on all four sides.
+        // line and the bar, and between the bar and the rows.
         private const float BarW = 0.8f;
         private float Gap { get { return Px(_ch * 0.5f - Thin * 3f); } }
         private float BarX(float right) { return Px(right - Thin * 3f - Gap - _cw * BarW); }
-        private bool Scrolls { get { return _vis.Count > _visRows; } }
+        private bool Scrolls { get { return _vis.Count > VisRows; } }
 
-        // a page's scroll bar, held with the mouse: the cursor goes to the row at that height of the bar
+        // a page's scroll bar, held with the mouse: the rows scroll to that height of the bar
         private bool _barHeld;
-        private Rect PageBar() { return Scrolls ? new Rect(BarX(_pageR.xMax), _rowY0, _cw * BarW, _visRows * _ch) : new Rect(); }
+        private Rect PageBar() { return Scrolls ? new Rect(BarX(_pageR.xMax), _rowY0, _cw * BarW, VisRows * _ch) : new Rect(); }
         private void BarTo(MenuPage page, int ci, float y)
         {
             Rect b = PageBar();
             float f = Mathf.Clamp01((y - b.y - _ch) / Mathf.Max(1f, b.height - 2f * _ch));
-            Move(page, ci, Mathf.RoundToInt(f * (_vis.Count - 1)) - Mathf.Max(ci, 0));
+            ScrollTo(page, ci, Mathf.RoundToInt(f * (_vis.Count - VisRows)));
         }
 
-        // a scroll bar one cell wide at x, over the rows from y0 down (a page's, or a list's in a pop-up)
+        // the rows scroll, by the wheel or the scroll bar; the cursor, hidden while the mouse is in use, is kept on a
+        // row in view
+        private void ScrollTo(MenuPage page, int ci, int top)
+        {
+            int n = _vis.Count; if (n == 0) return;
+            page.Top = Mathf.Clamp(top, 0, Mathf.Max(0, n - VisRows));
+            int c = Mathf.Clamp(Mathf.Max(ci, 0), page.Top, Mathf.Min(n - 1, page.Top + VisRows - 1)), pick = -1;
+            for (int i = c; pick < 0 && i < n && i < page.Top + VisRows; i++) if (Picks(_vis[i])) pick = i;
+            for (int i = c - 1; pick < 0 && i >= page.Top; i--) if (Picks(_vis[i])) pick = i;
+            if (pick >= 0) { page.Cur = _vis[pick]; page.Last = pick; }
+            _armed = null; _say = null;
+        }
+
+        // a scroll bar one cell wide at x, over the rows from y0 down (a page's, or a dropdown list's)
         private void ScrollBar(float x, float y0, int top, int shown, int count, Color under)
         {
             float h = shown * _ch, w = Px(_cw * BarW), ax = Px(x + (w - _cw) * 0.5f);
@@ -465,25 +521,12 @@ namespace Monolith
             Fill(new Rect(x, Px(by), w, Px(bh)), Frame);
         }
 
-        // a part of a dialog starts at a line across it joined to its frame, its name in the middle of the line, as
-        // modern Far splits its dialogs (╟──── Markers ────╢)
-        private void Divider(float y, string title)
+        // A section heading: its name on the column the rows start on, in the color of a column title. The blank row
+        // above it and its color set it apart; a line after it would be one more thing on the page.
+        private void Heading(Rect row, string title, int cols)
         {
-            Rect f = DialogFrame(); float t = Thin, lineY = Px(y + _ch * 0.5f - t * 0.5f);
-            Fill(new Rect(f.x + 2f * t, lineY, f.width - 4f * t, t), Frame);
-            title = " " + Fit(title, (int)(f.width / _cw) - 6) + " ";
-            float w = title.Length * _cw, x = Px(f.x + (f.width - w) * 0.5f);
-            Fill(new Rect(x, y, w, _ch), Panel);
-            Label(new Rect(x, y, w + 2f, _ch), "<color=" + Txt + ">" + Esc(title) + "</color>", _st);
-        }
-
-        // A section heading as Far heads a column: its name alone, in the middle, in the color of a column title.
-        private void Heading(Rect row, string title)
-        {
-            float x0 = _pageR.x + _cw, x1 = _pageR.xMax - _cw;
-            title = Fit(title, (int)((x1 - x0) / _cw) - 2);
-            float w = title.Length * _cw, x = Px((x0 + x1 - w) * 0.5f);
-            Label(new Rect(x, row.y, w + 2f, _ch), "<b><color=" + Hot + ">" + Esc(title) + "</color></b>", _st);
+            title = Fit(title, cols);
+            Label(new Rect(row.x + _cw * 0.5f, row.y, title.Length * _cw + 2f, _ch), Rich(Hot, title, true), _st);
         }
 
         // long enough for a join message with color tags in it
@@ -492,11 +535,15 @@ namespace Monolith
         private static string Esc(string s) { return s == null ? "" : s.Replace('<', '‹').Replace('>', '›'); }
         private static string Fit(string s, int n) { if (n <= 0) return ""; return s.Length <= n ? s : (n == 1 ? "…" : s.Substring(0, n - 1) + "…"); }
         private static string Pad(string s, int n) { s = Fit(s, n); return s.Length >= n ? s : s + new string(' ', n - s.Length); }
+        // ends on the last of n cells
+        private static string Right(string s, int n) { return Fit(s, n).PadLeft(n); }
 
         private void OnGUI()
         {
             Style();
             Event ev = Event.current;
+            // whatever is pressed, clicked or scrolled may change what a row reads
+            if (ev.type != EventType.Repaint) _stamp++;
             MenuPage page = Current(); int ci = Lay(page);
             float w = Cols * _cw;
             float h = Px(WindowRows * _ch);
@@ -508,64 +555,31 @@ namespace Monolith
             _pageR = new Rect(pageX, _navR.y, _win.xMax - _cw * SideMargin - pageX, _navR.height);
             // the first row of a panel is one cell under its frame
             _navY0 = _navR.y + _ch;
-            _navStep = _ch;
             _rowY0 = _pageR.y + _ch;
             _rowStep = _ch;
-            _visRows = PanelRows - 2;
-            _behindR = _pageR;
-            if (page != null && page.Dialog && !_searching)
-            {
-                // a box over the menu, its rows one under the other and the samples above them
-                // the frame takes a row above the rows and one under them; samples take their rows and a line more
-                float samples = page.Draw != null ? page.SampleRows() : 0f;
-                // as tall as its rows need, up to the screen's height: no scroll bar in a dialog
-                int rows = Mathf.Min(_vis.Count, Mathf.FloorToInt(Screen.height / _ch) - 3 - Mathf.CeilToInt(samples));
-                // a first part's name sits on the line under the samples, so that line takes no row of its own
-                _dlgHeadFirst = samples > 0f && _vis.Count > 0 && _vis[0].Kind == RowKind.Header;
-                float dh = Mathf.Min((rows + (_dlgHeadFirst ? 1 : 2) + samples) * _ch, Screen.height), dw = Mathf.Min(DialogCols * _cw, _behindR.width - 4f * _cw);
-                if (_dlgFor != page) { _dlgFor = page; _dlgMoved = Vector2.zero; _dlgDrag = false; _dlgOpenH = dh; _dlgOpenSamples = samples; }
-                // where it was dragged to, anywhere on the screen as long as it stays whole on it
-                float mx = Px(_dlgMoved.x), my = Px(_dlgMoved.y);
-                // in the middle of the whole menu window, as Far centers a dialog on the whole screen, on the page's grid
-                float x = _behindR.x + Px((_win.center.x - dw * 0.5f - _behindR.x) / _cw) * _cw + mx;
-                // centered at the height it opened with: a row that comes or goes makes it longer or shorter at the bottom,
-                // so the row under the mouse stays put
-                // samples that get taller (Kill hitmarker on adds a row of them) grow it upward, so the rows under them stay put too
-                float y = _behindR.y + Px((_win.center.y - _dlgOpenH * 0.5f - _behindR.y) / _ch) * _ch + my - (samples - _dlgOpenSamples) * _ch;
-                // on whole pixels, so its text does not shimmer while it is dragged
-                _dlgR = new Rect(Px(Mathf.Clamp(x, 0f, Screen.width - dw)), Px(Mathf.Clamp(y, 0f, Screen.height - dh)), dw, dh);
-                // the rows a cell further in than on a page: Far keeps a cell and a half between a dialog's frame and
-                // what is in it, so the cursor bar and the pop-ups stay inside the frame
-                // the samples on top, the rows under them: a dropdown hangs down over the rows below its own and never
-                // over the samples, so what a choice looks like stays in view while you go through a list
-                _dlgSamples = Mathf.Max(0f, samples);
-                float rowsTop = _dlgR.y + (_dlgSamples - (_dlgHeadFirst ? 1f : 0f)) * _ch;
-                _pageR = new Rect(_dlgR.x + _cw, rowsTop, _dlgR.width - 2f * _cw, _dlgR.yMax - rowsTop);
-                _rowY0 = _pageR.y + _ch;
-                _visRows = rows;
-            }
 
             // the mouse in use: the page shows no cursor, only the row under the mouse; a key brings the cursor back
             bool wasMouse = _byMouse;
             if (ev.type == EventType.MouseDown || ev.type == EventType.ScrollWheel) _byMouse = true;
-            else if (ev.type == EventType.KeyDown && ev.keyCode != KeyCode.None) _byMouse = false;
-            if (_bindRow != null) PollBind();
-            bool binding = _bindRow != null || Time.frameCount - _bindEnd <= 1;
-            // Reset under the page works in every state: it ends whatever is being edited, then resets
-            if (ev.type == EventType.MouseDown && ev.button == 0 && _resetRow != null && _resetRect.Contains(ev.mousePosition))
+            else if (ev.type == EventType.KeyDown && ev.keyCode != KeyCode.None)
             {
-                MenuRow r = _resetRow;
-                if (_pop != null) PopClose(false);
-                if (_bindRow != null) { _bindRow = null; _bindEnd = Time.frameCount; }
-                _editRow = null; _capture = false; _dragRow = null;
-                Default(r);
-                ev.Use(); return;
+                _byMouse = false;
+                // the keys take over what is heard, from where the bar is before this key moves it
+                if (_litMouse) { _litMouse = false; _litRow = BarOn(ci); }
             }
+            bool polled = _bindRow != null;
+            if (polled) PollBind();
+            bool binding = _bindRow != null || Time.frameCount - _bindEnd <= 1;
             if (_pop != null)
             {
-                // a pop-up is open: everything goes to it
+                // a list or the colors are open: everything goes to them
                 if (ev.type == EventType.KeyDown) PopKeys(ev);
-                else if (ev.type == EventType.ScrollWheel || ev.type == EventType.MouseDown || ev.type == EventType.MouseDrag || ev.type == EventType.MouseUp) { PopMouse(ev); ev.Use(); }
+                else if (ev.type == EventType.ScrollWheel || ev.type == EventType.MouseDown || ev.type == EventType.MouseDrag || ev.type == EventType.MouseUp)
+                {
+                    // let go over a dropdown that a key opened: a slider or the scroll bar is no longer held
+                    if (ev.type == EventType.MouseUp) { _dragRow = null; _barHeld = false; }
+                    PopMouse(ev); ev.Use();
+                }
             }
             else if (ev.type == EventType.KeyDown)
             {
@@ -574,147 +588,200 @@ namespace Monolith
                 {
                     // the first key after the mouse acts on the row under the mouse, the one that was shaded, not on a hidden cursor
                     int at = wasMouse && !_inNav && ev.keyCode != KeyCode.None ? RowAt(_lastMouse, page) : -1;
-                    if (at >= 0) { if (page.Cur != _vis[at]) { _armed = null; _say = null; } page.Cur = _vis[at]; page.Last = at; ci = at; }
+                    if (at >= 0) { if (page.Cur != _vis[at]) { _armed = null; _say = null; } page.Cur = _vis[at]; page.Last = at; ci = at; _litRow = _vis[at]; }
                     Keys(ev, page, ci);
                 }
                 if (!Opened) return;
             }
             else if (ev.type == EventType.ScrollWheel) { if (!binding) Wheel(page, ci, ev.delta.y > 0 ? 3 : -3, ev.mousePosition); ev.Use(); }
-            else if (ev.type == EventType.MouseDown && ev.button == 0 && !binding && page.Dialog && !_searching && DialogGrip().Contains(ev.mousePosition)) { _dlgDrag = true; _dlgGrab = ev.mousePosition - _dlgMoved; ev.Use(); }
             else if (ev.type == EventType.MouseDown && ev.button == 0 && !binding && PageBar().Contains(ev.mousePosition)) { _barHeld = true; BarTo(page, ci, ev.mousePosition.y); ev.Use(); }
             else if (ev.type == EventType.MouseDown) { if (!binding) Click(ev.mousePosition, page, ev.button); ev.Use(); if (!Opened) return; }
-            else if (ev.type == EventType.MouseDrag && _dlgDrag) { _dlgMoved = ev.mousePosition - _dlgGrab; ev.Use(); }
             else if (ev.type == EventType.MouseDrag) { if (_barHeld) BarTo(page, ci, ev.mousePosition.y); else if (_dragRow != null) Slide(_dragRow, ev.mousePosition.x, page); ev.Use(); }
-            else if (ev.type == EventType.MouseUp) { _dragRow = null; _barHeld = false; _dlgDrag = false; }
+            else if (ev.type == EventType.MouseUp) { _dragRow = null; _barHeld = false; }
             if (ev.type != EventType.Repaint) return;
-            page = Current(); ci = Lay(page);
+            // a key that was being set may just have been set: the rows are laid out again
+            if (polled) { page = Current(); ci = Lay(page); }
             // As in Far Manager, the mouse moves the cursor only with a click, never by passing over a row.
-            // The pop-up lists do follow it, as Far's menus do.
+            // The lists do follow it, as Far's menus do.
             Vector2 mouse = ev.mousePosition; bool mouseMoved = mouse != _lastMouse; _lastMouse = mouse;
-            // what the mouse is over is described in the box below, while the bar stays where it is
-            int over = _pop == null && _editRow == null && _dragRow == null ? RowAt(mouse, page) : -1, overCat = -1;
-            if (_pop == null && _editRow == null && _dragRow == null && _navR.Contains(mouse)) { int i = Mathf.FloorToInt((mouse.y - _navY0) / _navStep); if (i >= 0 && i < _cats.Count) overCat = i; }
+            // what the mouse is over is described under the panels, while the bar stays where it is
+            bool free = _pop == null && _editRow == null && _dragRow == null;
+            // a grey row under the mouse is described too, but it is not lit and takes no click
+            int under = free ? RowUnder(mouse, page) : -1, over = under >= 0 && Picks(_vis[under]) ? under : -1, overCat = free ? NavAt(mouse) : -1;
             bool pageOn = !_inNav || _searching;
+            // What is lit, for the sound: what the mouse is over from when it moves, clicks or scrolls, what the bar
+            // is on from a key. Where the mouse is when it takes over is not heard, only where it goes from there.
+            object hover = over >= 0 ? (object)_vis[over] : overCat >= 0 ? _cats[overCat] : null;
+            if ((mouseMoved || _byMouse) && !_litMouse) { _litMouse = true; if (hover != null) _litRow = hover; }
+            Lit(_litMouse ? hover : BarOn(ci));
             // the cursor's row is kept in view
             if (ci >= 0 && ci < page.Top) page.Top = ci;
-            if (ci >= page.Top + _visRows) page.Top = ci - _visRows + 1;
-            page.Top = Mathf.Clamp(page.Top, 0, Mathf.Max(0, _vis.Count - _visRows));
+            if (ci >= page.Top + VisRows) page.Top = ci - VisRows + 1;
+            page.Top = Mathf.Clamp(page.Top, 0, Mathf.Max(0, _vis.Count - VisRows));
             // a heading just above the first row shown is shown with it
             if (page.Top == 1 && _vis.Count > 0 && _vis[0].Kind == RowKind.Header) page.Top = 0;
 
             // one ground for the whole menu, the panels included: no darker fill inside their frames
             Fill(_win, Back);
-            Fill(_navR, Back); Fill(_behindR, Back);
-            // the box under the panels and the key bar: drawn first while a dialog is open, so it goes over them
-            bool dlgOpen = page.Dialog && !_searching;
-            void Foot()
-            {
-                // what the row under the cursor is
-                Rect info = new Rect(_navR.x, _navR.yMax + _ch * BoxGap, _win.width - 2 * _cw * SideMargin, _ch * InfoRows);
-                Fill(info, Back);
-                Box(info, null, false);
-                bool said = _say != null && Time.unscaledTime < _sayUntil;
-                MenuRow told = said ? null : over >= 0 && over < _vis.Count ? _vis[over] : overCat >= 0 || !pageOn ? null : ci >= 0 && ci < _vis.Count ? _vis[ci] : null;
-                string text = said ? _say : InfoText(over, overCat, pageOn, ci);
-                // the mouse went from a row down to this box (to click Reset): the box keeps telling about that row
-                if (!said && info.Contains(mouse) && _told != null && _vis.Contains(_told)) { told = _told; text = Describe(told); }
-                else _told = told;
-                // a changed setting: "Reset" at the end of the box, where its default is read (R does the same)
-                // a weapon in Per weapon is taken out with R only: the box keeps telling what the row is
-                _resetRow = told != null && Changed(told) && !Removable(told) ? told : null;
-                string reset = Lang.T("Reset");
-                string[] lines = Wrap(_resetRow != null ? text + " " + reset : text, (int)(info.width / _cw) - 4, 3);
-                int last = lines.Length - 1;
-                bool link = _resetRow != null && last >= 0 && lines[last].EndsWith(reset, StringComparison.Ordinal);
-                if (!link) _resetRow = null;
-                for (int i = 0; i < lines.Length; i++)
-                {
-                    float y = info.y + _ch * 0.3f + i * _ch;
-                    string l = link && i == last ? lines[i].Substring(0, lines[i].Length - reset.Length) : lines[i];
-                    Line(info.x + _cw * 1.5f, y, "<color=" + (said ? Mint : Txt) + ">" + Esc(l) + "</color>");
-                    if (link && i == last)
-                    {
-                        _resetRect = new Rect(info.x + _cw * (1.5f + l.Length) - _cw * 0.5f, y, (reset.Length + 1) * _cw, _ch);
-                        if (_resetRect.Contains(mouse)) Fill(_resetRect, Hover);
-                        Line(info.x + _cw * (1.5f + l.Length), y, "<color=" + Hot + ">" + reset + "</color>");
-                    }
-                }
-
-                // the key bar
-                Rect kb = new Rect(_win.x, _win.yMax - _ch, _win.width, _ch);
-                Fill(kb, KeyBar);
-                string keys = _pop != null ? (_pop.Palette ? K("WASD", "move") : K("WS", "move")) + K("E", "take") + K("Q", "cancel") + (_pop.Palette ? K("R", "reset") + K("0-9", "hex value") : K("A-Z", "jump to a name"))
-                    : _bindRow != null ? K("Key", "press one") + K("Enter", "none") + K("Esc", "cancel")
-                    : _capture ? K("Key", "press one") + K("Esc", "cancel")
-                    : _editRow != null ? K("Enter", "ok") + K("Backspace", "delete") + K("Esc", "cancel")
-                    : _searching ? K("type", "to search") + K("Enter", "open") + K("Esc", "leave search")
-                    : _inNav ? K("WS", "move") + K("E", "open") + K("Tab", "switch panel") + K("/", "search") + K("Esc", "close")
-                    : K("WS", "move") + K("AD", "set") + K("E", "open") + K("Q", "back") + K("/", "search") + K("Esc", "close")
-                        // last, so the keys before it stay put when it comes and goes
-                        + RKey(over >= 0 && over < _vis.Count ? _vis[over] : pageOn && ci >= 0 && ci < _vis.Count ? _vis[ci] : null);
-                Line(kb.x + _cw * 2f, kb.y, keys);   // on the same column as the text of the panels and of the box above it
-            }
-            if (dlgOpen) Foot();
+            // the help in its frame: its text from the column the lists start on to the one the values end on
+            Rect helpBox = new Rect(_navR.x, Px(_navR.yMax + _ch * BoxGap), _pageR.xMax - _navR.x, Px(_ch * (InfoRows + 2f * InfoPad)));
+            Box(helpBox, null, false);
+            Rect info = new Rect(helpBox.x + _cw * 1.5f, helpBox.y + _ch * InfoPad, helpBox.width - 3f * _cw, _ch * InfoRows);
+            Foot(info, under, overCat, pageOn, ci);
             // the categories
             Box(_navR, "MONOLITH", !pageOn);
             for (int i = 0; i < _cats.Count; i++)
             {
-                // the settings of other mods are faint, as Far shows hidden files
-                Rect r = new Rect(_navR.x + _cw, _navR.y + (i + 1) * _ch, _navR.width - 2 * _cw, _ch);
-                bool cur = i == _cat;
-                if (cur) Fill(r, pageOn ? BarDim : Bar); else if (i == overCat) Fill(r, Hover);
-                Line(r.x + _cw * 0.5f, r.y, "<color=" + (cur ? Val : _cats[i].Outside ? Faint : Txt) + ">" + Pad(Lang.T(_cats[i].Path[0]), NavCols - 3) + "</color>");
+                Rect r = new Rect(_navR.x + _cw, NavY(i), _navR.width - 2 * _cw, _ch);
+                if (i == _cat) Fill(r, pageOn ? BarDim : Bar); else if (i == overCat) Fill(r, Hover);
+                Line(r.x + _cw * 0.5f, r.y, NavText(i));
             }
-            Footer(_navR, BundlePlugin.Version);
-            bool dialog = page.Dialog && !_searching;
-            Rect pageR = _pageR; _pageR = _behindR;
-            string title = _searching ? Lang.T("search: ") + _query + "_" : PathText(dialog ? Root(page) : page);
-            Box(_pageR, Fit(title, (int)(_pageR.width / _cw) - 24), pageOn);   // room on the right for the clock
-            // the clock on the top frame, as Far shows it: over the corner, its last letter on the frame's outer edge
-            string clock = DateTime.Now.ToShortTimeString();
-            float cx = _pageR.xMax - (clock.Length + 1) * _cw;
-            Fill(new Rect(cx, _pageR.y, (clock.Length + 1) * _cw, _ch * 0.5f + Thin * 2f), Back);   // over the frame only: above it is the ground
-            Label(new Rect(cx + _cw, _pageR.y - _ch * 0.5f + Thin, (clock.Length + 1) * _cw, _ch), "<b><color=" + Hot + ">" + Esc(clock) + "</color></b>", _st);
-            if (dialog)
-            {
-                // a dialog opened from a dialog takes its place, over the page they both came from
-                Behind(Root(page));
-                _pageR = pageR;
-                Fill(ShadowOf(_dlgR), Shadow);
-                Fill(_dlgR, Panel);
-                Box(DialogFrame(), Lang.T(page.Path[page.Path.Length - 1]), false, Panel);
-            }
-            _pageR = pageR;
-            int cols = ColsFor(), vis = _visRows;
-            for (int i = 0; i < vis && page.Top + i < _vis.Count; i++)
+            Footer(_navR, Rich(Dim, BundlePlugin.Version), BundlePlugin.Version.Length, Back);
+            Box(_pageR, Title(page), pageOn);
+            int cols = ColsFor();
+            // with the mouse in use the cursor shows only while the mouse is on the help, which is then about the
+            // cursor's row, and while a list or the colors are open, which belong to that row
+            bool showCur = pageOn && (!_byMouse || _pop != null || helpBox.Contains(mouse));
+            for (int i = 0; i < VisRows && page.Top + i < _vis.Count; i++)
             {
                 int idx = page.Top + i; MenuRow row = _vis[idx];
-                Rect r = new Rect(_pageR.x + _cw, _pageR.y + (i + 1) * _ch, Scrolls ? BarX(_pageR.xMax) - Gap - _pageR.x - _cw : _pageR.width - 2 * _cw, _ch);
-                bool cur = idx == ci && pageOn && !_byMouse;
-                // stays lit under an open pop-up, as a Far combobox keeps its focus while its list is open
-                if (cur) Fill(r, Bar); else if (idx == over && row.Kind != RowKind.Header) Fill(r, Hover);
-                if (row.Kind == RowKind.Header && dialog) Divider(r.y, Lang.T(row.Label));
-                else if (row.Kind == RowKind.Header) Heading(r, Lang.T(row.Label));
-                else Line(r.x + _cw * 0.5f, r.y, RowText(row, cols, cur));
+                Rect r = new Rect(_pageR.x + _cw, _rowY0 + i * _ch, Scrolls ? BarX(_pageR.xMax) - Gap - _pageR.x - _cw : _pageR.width - 2 * _cw, _ch);
+                if (row.Kind == RowKind.Header) { if (row != GapRow) Heading(r, Lang.T(row.Label), cols); continue; }
+                bool cur = idx == ci && showCur;
+                if (cur) Fill(r, Bar); else if (idx == over) Fill(r, Hover);
+                Line(r.x + _cw * 0.5f, r.y, Text(i, row, cols, cur));
                 Knob(row, r.y, cols, cur);
             }
-            if (_vis.Count > vis) ScrollBar(page.Top, vis, _vis.Count);
-
-            // a dialog's samples, in named groups
-            if (page.Dialog && page.Draw != null && !_searching)
-            {
-                // the samples above the rows, split from them by a line joined to the frame, as Far's Color dialog
-                // splits its parts
-                float t = Thin;
-                Rect frame = DialogFrame();
-                float lineY = Px(frame.y + _dlgSamples * _ch - t * 0.5f);
-                if (!_dlgHeadFirst || page.Top > 0) Fill(new Rect(frame.x + 2f * t, lineY, frame.width - 4f * t, t), Frame);
-                page.Draw(new Rect(frame.x, frame.y, frame.width, lineY - frame.y));
-            }
-
-            // under an open dialog, so the dialog can be dragged over them
-            if (!dlgOpen) Foot();
+            if (Scrolls) ScrollBar(page.Top, VisRows, _vis.Count);
+            // what the row in hand sets, shown on the screen: the row under the mouse first, else the cursor's
+            MenuRow hand = under >= 0 ? _vis[under] : overCat < 0 && pageOn && ci >= 0 && ci < _vis.Count ? _vis[ci] : null;
+            if (hand != null && hand.Show != null && Needs(hand) == null) hand.Show();
+            // a list or the colors, open: over everything else
             if (_pop != null) PopDraw(mouse, mouseMoved);
+        }
+
+        // ---- text that is put together only when something may have changed it
+
+        // Counts up with every key, click and wheel step, and with every change of a setting in a file the menu shows a
+        // row of. A text kept under the count it was made at is still right while the count is the same.
+        private static int _stamp;
+        private static readonly HashSet<ConfigFile> Watched = new HashSet<ConfigFile>();
+        private static void Touched(object sender, SettingChangedEventArgs e) { _stamp++; }
+        private static void Watch(ConfigEntryBase e) { if (e != null && e.ConfigFile != null && Watched.Add(e.ConfigFile)) e.ConfigFile.SettingChanged += Touched; }
+        private static void Watch(MenuRow row)
+        {
+            Watch(row.Entry);
+            if (row.Parts != null) foreach (ConfigEntryBase e in row.Parts) Watch(e);
+        }
+
+        // A row's line, kept by where the row is on the page. A row whose text follows the clock (one being typed in)
+        // or a mod's own code (Dyn) is put together every time.
+        private struct Kept { public MenuRow Row; public bool Cur; public int Cols, Stamp; public string Text; }
+        private readonly Kept[] _kept = new Kept[PanelRows];
+
+        private string Text(int slot, MenuRow row, int cols, bool cur)
+        {
+            if (row.Dyn != null || row == _editRow || row == _bindRow) return RowText(row, cols, cur);
+            if (_kept[slot].Row == row && _kept[slot].Cur == cur && _kept[slot].Cols == cols && _kept[slot].Stamp == _stamp) return _kept[slot].Text;
+            Watch(row);
+            int stamp = _stamp;
+            string text = RowText(row, cols, cur);
+            _kept[slot] = new Kept { Row = row, Cur = cur, Cols = cols, Stamp = stamp, Text = text };
+            return text;
+        }
+
+        private string[] _navText; private int _navStamp = -1;
+        private string NavText(int i)
+        {
+            if (_navText == null || _navText.Length != _cats.Count) { _navText = new string[_cats.Count]; _navStamp = -1; }
+            if (_navStamp != _stamp)
+            {
+                _navStamp = _stamp;
+                for (int k = 0; k < _cats.Count; k++)
+                    _navText[k] = "<color=" + (k == _cat ? Val : Txt) + ">" + Pad(Lang.T(_cats[k].Path[0]), NavCols - 3) + "</color>";
+            }
+            return _navText[i];
+        }
+
+        private string _title; private MenuPage _titleFor; private int _titleStamp = -1;
+        // the page's path in its frame; the search says what is typed
+        private string Title(MenuPage page)
+        {
+            if (page == _titleFor && _titleStamp == _stamp) return _title;
+            _titleFor = page; _titleStamp = _stamp;
+            return _title = Fit(_searching ? Lang.T("search: ") + _query + "_" : PathText(page), (int)(_pageR.width / _cw) - 4);
+        }
+
+        // ---- under the panels
+
+        // the help is 75 cells wide, as lang/make.py checks every text against
+        private const int InfoCols = 75;
+        private string _infoOf; private bool _infoSaid; private string[] _infoLines = new string[0];
+        private string[] InfoLines(string text, bool said)
+        {
+            if (text == _infoOf && said == _infoSaid) return _infoLines;
+            _infoOf = text; _infoSaid = said;
+            string[] lines = Wrap(text, InfoCols, InfoRows);
+            for (int i = 0; i < lines.Length; i++) lines[i] = "<color=" + (said ? Mint : Txt) + ">" + Esc(lines[i]) + "</color>";
+            return _infoLines = lines;
+        }
+
+        // "Default: 1" for the row the help is about: a row's default stays what it is
+        private MenuRow _defFor; private bool _defRu; private string _defText = "";
+        private string DefaultText(MenuRow row)
+        {
+            if (row == _defFor && Lang.Ru == _defRu) return _defText;
+            _defFor = row; _defRu = Lang.Ru;
+            ConfigEntryBase e = row.Entry;
+            return _defText = Fit(Lang.T("Default: ") + (row.Bind && e.SettingType == typeof(string) ? Lang.T(Monolith.Keys.Name((string)e.DefaultValue, row.Empty)) : ShowDefault(e)), 30);
+        }
+
+        private MenuRow _descFor; private int _descStamp = -1; private string _desc;
+
+        // What the row in hand does, and as its last sentence what its default is (R goes back to it). The key bar.
+        // The text starts on the column the lists start on.
+        private void Foot(Rect info, int under, int overCat, bool pageOn, int ci)
+        {
+            bool said = _say != null && Time.unscaledTime < _sayUntil;
+            // the row under the mouse first, else the cursor's
+            MenuRow told = said ? null : under >= 0 && under < _vis.Count ? _vis[under] : overCat >= 0 || !pageOn ? null : ci >= 0 && ci < _vis.Count ? _vis[ci] : null;
+            // a grey row: what is in the way comes first, and it has no default to go back to while it is
+            string needs = told != null ? Needs(told) : null;
+            // a row's help is read again only when something may have changed it; a mod that writes its own (Says) every time
+            string text;
+            if (said) text = _say;
+            else if (told == null) text = InfoText(overCat, pageOn);
+            else if (told.Says == null && told == _descFor && _descStamp == _stamp) text = _desc;
+            else
+            {
+                text = Describe(told);
+                if (needs != null) text = Lang.T(needs) + (string.IsNullOrEmpty(text) ? "" : " " + text);
+                else if (told.Kind == RowKind.Entry && told.Entry != null) text = (string.IsNullOrEmpty(text) ? "" : text + " ") + DefaultText(told) + ".";
+                _descFor = told; _descStamp = _stamp; _desc = text;
+            }
+            string[] lines = InfoLines(text ?? "", said);
+            for (int i = 0; i < lines.Length; i++) Line(info.x, info.y + i * _ch, lines[i]);
+
+            Rect kb = new Rect(_win.x, _win.yMax - _ch, _win.width, _ch);
+            Fill(kb, KeyBar);
+            MenuRow at = under >= 0 && under < _vis.Count ? _vis[under] : pageOn && ci >= 0 && ci < _vis.Count ? _vis[ci] : null;
+            Line(kb.x + _cw * 2f, kb.y, KeyBarText(at != null && Removable(at)));   // on the same column as the text of the panels and of the help
+        }
+
+        private string _bar; private int _barFor = -1;
+        // The keys. One bar for the list and for a page, so each key stays where it is; another only while a list
+        // or the colors are open, a key is being set or something is being typed.
+        private string KeyBarText(bool remove)
+        {
+            int state = (_pop != null ? (_pop.Palette ? 1 : _pop.Grid ? 9 : 2) : _bindRow != null ? 3 : _capture ? 4 : _editRow != null ? 5 : _searching ? 6 : remove ? 7 : 8) + (Lang.Ru ? 16 : 0);
+            if (state == _barFor) return _bar;
+            _barFor = state;
+            return _bar = _pop != null ? (_pop.Palette || _pop.Grid ? K("WASD", "move") : K("WS", "move")) + K("E", "select") + K("Q", "cancel") + (_pop.Palette ? K("R", "reset") + K("0-9", "hex value") : "")
+                : _bindRow != null ? K("Key", "press one") + K("Enter", "none") + K("Esc", "cancel")
+                : _capture ? K("Key", "press one") + K("Esc", "cancel")
+                : _editRow != null ? K("Enter", "ok") + K("Backspace", "delete") + K("Esc", "cancel")
+                : _searching ? K("type", "to search") + K("Enter", "open") + K("Esc", "leave search")
+                : K("WS", "move") + K("AD", "set") + K("E", "open") + K("Q", "back") + K("R", remove ? "remove" : "reset") + K("/", "search") + K("Esc", "close");
         }
 
         // while a key is being set: the first thing pressed is it. Escape leaves it as it was; Enter (or Backspace) sets "none".
@@ -727,41 +794,10 @@ namespace Monolith
             if (!_bindEnterUp) { if (Monolith.Keys.EnterHeld()) { if (none) return; } else _bindEnterUp = true; }
             if (got == null) return;
             MenuRow row = _bindRow;
-            _bindRow = null; _bindEnd = Time.frameCount;
+            _bindRow = null; _bindEnd = Time.frameCount; _stamp++;
             if (got == "<Keyboard>/escape") return;
             try { row.Entry.BoxedValue = none ? Monolith.Keys.NoKey(row.Entry) : Monolith.Keys.Taken(row.Entry, got); } catch (Exception e) { Warn("setting a keybind", e); }
         }
-
-        // the page a dialog was opened from, as it was: its rows under the dialog, the one that opened it still lit
-        private void Behind(MenuPage parent)
-        {
-            int cols = Mathf.RoundToInt((_behindR.width - 2 * _cw) / _cw) - 1, i = 0;
-            foreach (MenuRow row in parent.Rows)
-            {
-                if (!Shows(row) || i >= PanelRows - 2) continue;
-                Rect r = new Rect(_behindR.x + _cw, _behindR.y + (i + 1) * _ch, _behindR.width - 2 * _cw, _ch);
-                if (row == parent.Cur) Fill(r, Bar);
-                if (row.Kind == RowKind.Header) Heading(r, Lang.T(row.Label));
-                else Line(r.x + _cw * 0.5f, r.y, RowText(row, cols, row == parent.Cur));
-                Knob(row, r.y, cols, row == parent.Cur);
-                i++;
-            }
-        }
-
-        // where a dialog is held to drag it: its top line, as Far's dialogs move by their frame
-        private Rect DialogGrip() { return new Rect(_dlgR.x, _dlgR.y, _dlgR.width, _ch); }
-
-        // Far's shadow: two cells to the right and one row down, over which what is under it stays readable but dark
-        private Rect ShadowOf(Rect r) { return new Rect(r.x + 2f * _cw, r.y + _ch, r.width, r.height); }
-
-        // the page a dialog (or a dialog opened from one) was opened from
-        private static MenuPage Root(MenuPage page) { while (page.Dialog && page.Parent != null) page = page.Parent; return page; }
-
-        // a dialog's double frame: half a cell in from its filled ground, as Far draws one
-        private Rect DialogFrame() { return new Rect(_dlgR.x + _cw * 0.5f, _dlgR.y + _ch * 0.5f, _dlgR.width - _cw, _dlgR.height - _ch); }
-
-        // R on the key bar while it does something: reset a changed setting, or remove a weapon from Per weapon
-        private static string RKey(MenuRow row) { return row == null || !Changed(row) ? "" : K("R", Removable(row) ? "remove" : "reset"); }
 
         private static string K(string key, string what) { return "<color=" + Hot + ">" + Lang.T(key) + "</color><color=" + Txt + "> " + Lang.T(what) + "</color>  "; }
 
@@ -775,6 +811,25 @@ namespace Monolith
         }
 
         private string RowText(MenuRow row, int cols, bool cur)
+        {
+            string rich = RowRich(row, cols, cur);
+            return Needs(row) == null ? rich : Flat(rich);
+        }
+
+        // a row's line with its colors taken out, in grey: a row that cannot be set right now
+        private static string Flat(string rich)
+        {
+            var sb = new System.Text.StringBuilder(rich.Length + 24).Append("<color=").Append(Grey).Append('>');
+            for (int i = 0; i < rich.Length; i++)
+            {
+                // every < is a tag: a text's own are written as another character (Esc)
+                if (rich[i] == '<') { int end = rich.IndexOf('>', i); if (end > 0) { i = end; continue; } }
+                sb.Append(rich[i]);
+            }
+            return sb.Append("</color>").ToString();
+        }
+
+        private string RowRich(MenuRow row, int cols, bool cur)
         {
             string name = cur ? Val : Txt;
             switch (row.Kind)
@@ -808,7 +863,7 @@ namespace Monolith
                 {
                     int on = 0; foreach (ConfigEntryBase e in row.Parts) if ((bool)e.BoxedValue) on++;
                     string v = on == row.Parts.Length ? "[x]" : on == 0 ? "[ ]" : "[-]";
-                    return "<color=" + name + ">" + Esc(Pad(Lang.T(row.Label), cols - 4)) + "</color> <color=" + Val + ">" + v + "</color>";
+                    return "<color=" + name + ">" + Esc(Pad(Lang.T(row.Label), cols - ControlCells - 1)) + "</color> <color=" + Val + ">" + Right(v, ControlCells) + "</color>";
                 }
                 default:
                 {
@@ -822,8 +877,11 @@ namespace Monolith
             }
         }
 
-        private const int BarCells = 10, NumberCells = 6;
+        // Every control has the same room, and ends on its last cell: a switch, a name, a key, a color, the ▼ of a
+        // list, a slider's number. So the values of a page end on one column. A slider's bar starts on the first cell.
+        private const int ControlCells = 20, NumberCells = 6, BarCells = ControlCells - NumberCells - 1;
         private static readonly string BarGap = new string(' ', BarCells + 1);
+        private static readonly Color GreyFill = new Color32(0x64, 0x6A, 0x64, 0xFF);
         private static readonly Color LineRest = new Color32(0x6F, 0x85, 0x7B, 0xFF), KnobCur = new Color32(0xF0, 0xFC, 0x9D, 0xFF), KnobRest = new Color32(0xAD, 0xB3, 0xAC, 0xFF), Tick = new Color32(0x8F, 0xA5, 0x9B, 0xFF);
 
         // what a setting is set to, drawn as what it is: a switch, a key, a color, one of a list (▼ opens the list),
@@ -832,32 +890,32 @@ namespace Monolith
         {
             ConfigEntryBase e = row.Entry; Type t = e.SettingType;
             string v;
-            int room = Mathf.Clamp(cols - Lang.T(row.Label).Length - 3, 4, cols / 2);   // cells a list or text value may take
-            if (row == _bindRow) { v = Lang.T("press a key…"); used = v.Length; return "<color=" + Hot + ">" + v + "</color>"; }
-            if (row == _editRow && _capture) { v = Lang.T("press a key…"); used = v.Length; return "<color=" + Hot + ">" + Esc(v) + "</color>"; }
-            if (row == _editRow) { v = Fit(_edit, room + 1); used = v.Length + 1; return Typing(v, _editFresh); }
-            if (row.Bind) { v = Lang.T(Monolith.Keys.Name(e.GetSerializedValue(), row.Empty)); used = v.Length; return "<color=" + Val + ">" + Esc(v) + "</color>"; }
+            used = ControlCells;
+            if (row == _bindRow || (row == _editRow && _capture)) return "<color=" + Hot + ">" + Esc(Right(Lang.T("press a key…"), ControlCells)) + "</color>";
+            if (row == _editRow)
+            {
+                // text being typed has its cursor in the last cell, and takes room from the name once it is longer
+                v = Fit(_edit, Mathf.Clamp(cols - Lang.T(row.Label).Length - 2, ControlCells - 1, cols / 2));
+                used = Mathf.Max(ControlCells, v.Length + 1);
+                return new string(' ', used - v.Length - 1) + Typing(v, _editFresh);
+            }
+            if (row.Bind) return "<color=" + Val + ">" + Esc(Right(Lang.T(Monolith.Keys.Name(e.GetSerializedValue(), row.Empty)), ControlCells)) + "</color>";
             if (t == typeof(Color))
             {
-                Color c = (Color)e.BoxedValue;
-                v = "#" + e.GetSerializedValue(); used = v.Length + 4;
-                return "<color=#" + ColorUtility.ToHtmlStringRGB(c) + ">■</color> <color=" + Val + ">" + v + " ▼</color>";
+                v = Fit(Hex(e.GetSerializedValue()), ControlCells - 2);
+                return new string(' ', ControlCells - 2 - v.Length) + "<color=#" + ColorUtility.ToHtmlStringRGB((Color)e.BoxedValue) + ">■</color> <color=" + Val + ">" + v + "</color>";
             }
-            if (t != typeof(bool) && IsPick(row))
-            {
-                v = Fit(LabelOf(row, e.BoxedValue), room); used = v.Length + 2;
-                // the ▼ in the value's color: yellow is for keys, titles and headings
-                return "<color=" + Val + ">" + Esc(v) + " ▼</color>";
-            }
+            if (t == typeof(bool)) return "<color=" + Val + ">" + Right(row.Covered && Needs(row) != null ? "[x]" : Show(e), ControlCells) + "</color>";
+            // The ▼ is for a list that drops down under its row, in the value's color: yellow is for keys, titles
+            // and headings. Pictures open as a window of their own, as the colors do, so their row has the name alone.
+            if (IsPick(row)) return "<color=" + Val + ">" + (Pictures(row) ? Esc(Right(LabelOf(row, e.BoxedValue), ControlCells)) : Esc(Right(LabelOf(row, e.BoxedValue), ControlCells - 2)) + " ▼") + "</color>";
             if (Range(e, out _, out _))
             {
                 // the slider itself is drawn over these cells (Knob)
                 v = Show(e); if (v.Length > NumberCells) v = v.Substring(0, NumberCells);
-                used = BarCells + 1 + NumberCells;
                 return BarGap + "<color=" + Val + ">" + v.PadLeft(NumberCells) + "</color>";
             }
-            v = Fit(row.Empty != null && e.GetSerializedValue().Length == 0 ? Lang.T(row.Empty) : Show(e), room + 2); used = v.Length;
-            return "<color=" + Val + ">" + Esc(v) + "</color>";
+            return "<color=" + Val + ">" + Esc(Right(row.Empty != null && e.GetSerializedValue().Length == 0 ? Lang.T(row.Empty) : Show(e), ControlCells)) + "</color>";
         }
 
         // Some mods keep a key as text ("L", "Semicolon"): a text box made you type the name. A text setting called a key,
@@ -894,8 +952,16 @@ namespace Monolith
             ConfigEntryBase e = row.Entry; Type t = e.SettingType;
             if (t.IsEnum && t != typeof(KeyCode)) return true;
             AcceptableValueBase av = e.Description != null ? e.Description.AcceptableValues : null;
-            return av != null && av.GetType().GetProperty("AcceptableValues") != null;
+            if (av == null) return false;
+            // a list of values to pick from: asked of the type once, a slider is asked every frame
+            bool list; Type at = av.GetType();
+            if (!ListTypes.TryGetValue(at, out list)) ListTypes[at] = list = at.GetProperty("AcceptableValues") != null;
+            return list;
         }
+
+        private static readonly Dictionary<Type, bool> ListTypes = new Dictionary<Type, bool>();
+        // a slider's value, read without the box BoxedValue makes each time
+        private static float Number(ConfigEntryBase e) { ConfigEntry<float> f = e as ConfigEntry<float>; return f != null ? f.Value : ((ConfigEntry<int>)e).Value; }
 
         private static readonly Dictionary<ConfigEntryBase, Vector2> Ranges = new Dictionary<ConfigEntryBase, Vector2>();
 
@@ -930,15 +996,23 @@ namespace Monolith
             return row.Entry.SettingType != typeof(Color) && !IsPick(row) && Range(row.Entry, out a, out b);
         }
 
-        private float SliderX(int cols) { return _pageR.x + _cw * 1.5f + (cols - BarCells - 1 - NumberCells) * _cw; }
+        // where the controls start: the first cell of their room
+        private float ControlX(int cols) { return _pageR.x + _cw * 1.5f + (cols - ControlCells) * _cw; }
 
         private void Knob(MenuRow row, float y, int cols, bool cur)
         {
             float a, b;
             if (!IsSlider(row, out a, out b)) return;
-            float x = SliderX(cols), travel = (BarCells - 1) * _cw, t = Mathf.Max(2f, Px(_ch / 12f)), mid = Px(y + _ch * 0.5f);
-            float f = Mathf.Clamp01((Convert.ToSingle(row.Entry.BoxedValue) - a) / (b - a)), df = Mathf.Clamp01((Convert.ToSingle(row.Entry.DefaultValue) - a) / (b - a));
+            float x = ControlX(cols), travel = (BarCells - 1) * _cw, t = Mathf.Max(2f, Px(_ch / 12f)), mid = Px(y + _ch * 0.5f);
+            float f = Mathf.Clamp01((Number(row.Entry) - a) / (b - a)), df = Mathf.Clamp01((Convert.ToSingle(row.Entry.DefaultValue) - a) / (b - a));
             float kx = Px(x + f * travel);
+            // grey with its row: the line and the knob, nothing lit
+            if (Needs(row) != null)
+            {
+                Fill(new Rect(x, mid - t * 0.5f, BarCells * _cw, t), GreyFill);
+                Fill(new Rect(kx, Px(y + _ch * 0.17f), _cw, Px(_ch * 0.66f)), GreyFill);
+                return;
+            }
             Fill(new Rect(x, mid - t * 0.5f, BarCells * _cw, t), LineRest);
             Fill(new Rect(x, mid - t * 0.5f, kx - x + _cw * 0.5f, t), Color.white);
             Fill(new Rect(Px(x + _cw * 0.5f + df * travel - t * 0.5f), mid + _ch * 0.2f, t, Px(_ch * 0.2f)), Tick);
@@ -951,7 +1025,7 @@ namespace Monolith
             float a, b;
             if (!IsSlider(row, out a, out b)) return;
             float travel = (BarCells - 1) * _cw;
-            float f = Mathf.Clamp01((mouseX - SliderX(ColsFor()) - _cw * 0.5f) / travel);
+            float f = Mathf.Clamp01((mouseX - ControlX(ColsFor()) - _cw * 0.5f) / travel);
             float df = Mathf.Clamp01((Convert.ToSingle(row.Entry.DefaultValue) - a) / (b - a));
             try
             {
@@ -966,17 +1040,24 @@ namespace Monolith
         private bool OnBar(MenuRow row, float mouseX, MenuPage page)
         {
             if (!IsSlider(row, out _, out _)) return false;
-            float x0 = SliderX(ColsFor());
+            float x0 = ControlX(ColsFor());
             return mouseX >= x0 - _cw * 0.5f && mouseX <= x0 + (BarCells + 0.5f) * _cw;
         }
 
-        // which row of the page the mouse is on (a row that can be picked), or -1
-        private int RowAt(Vector2 m, MenuPage page)
+        // which row of the page the mouse is on, a grey one too, or -1; never a heading
+        private int RowUnder(Vector2 m, MenuPage page)
         {
             if (!_pageR.Contains(m) || m.y < _rowY0) return -1;
             int i = page.Top + Mathf.FloorToInt((m.y - _rowY0) / _rowStep);
-            if (i < 0 || i >= _vis.Count || i >= page.Top + _visRows || _vis[i].Kind == RowKind.Header) return -1;
+            if (i < 0 || i >= _vis.Count || i >= page.Top + VisRows || _vis[i].Kind == RowKind.Header) return -1;
             return i;
+        }
+
+        // the same, when it is a row that can be picked
+        private int RowAt(Vector2 m, MenuPage page)
+        {
+            int i = RowUnder(m, page);
+            return i >= 0 && Picks(_vis[i]) ? i : -1;
         }
 
         private static string Side(MenuRow row)
@@ -993,10 +1074,13 @@ namespace Monolith
             // keys bare: [x] in brackets is a switch
             if (t == typeof(KeyCode)) return v.ToString();
             if (t == typeof(KeyboardShortcut)) return e.GetSerializedValue();
-            if (t == typeof(Color)) return "#" + e.GetSerializedValue();
+            if (t == typeof(Color)) return Hex(e.GetSerializedValue());
             string s = e.GetSerializedValue();
             return t == typeof(string) && s.Length == 0 ? Lang.T("(empty)") : s;
         }
+
+        // a color as text: RRGGBB, with its last two digits only when it is see-through
+        private static string Hex(string rgba) { return rgba.Length == 8 && rgba.EndsWith("FF", StringComparison.OrdinalIgnoreCase) ? rgba.Substring(0, 6) : rgba; }
 
         private static MenuRow _hovered;
 
@@ -1022,10 +1106,9 @@ namespace Monolith
                 case RowKind.Action: case RowKind.Group: return Lang.T(row.Info) ?? "";
                 case RowKind.Entry:
                 {
+                    // its default is on the right of the help, see Foot
                     ConfigEntryBase e = row.Entry;
-                    string d = row.Tip != null ? Lang.T(row.Tip) : Short(e.Description != null ? e.Description.Description ?? "" : "");
-                    string def = Lang.T("Default: ") + (row.Bind && e.SettingType == typeof(string) ? Lang.T(Monolith.Keys.Name((string)e.DefaultValue, row.Empty)) : ShowDefault(e)) + ".";
-                    return d.Length == 0 ? def : d + " " + def;
+                    return row.Tip != null ? Lang.T(row.Tip) : Short(e.Description != null ? e.Description.Description ?? "" : "");
                 }
                 default: return "";
             }
@@ -1046,20 +1129,21 @@ namespace Monolith
             object d = e.DefaultValue;
             if (d is bool) return Lang.T((bool)d ? "on" : "off");
             if (d is float) return ((float)d).ToString("0.###", CultureInfo.InvariantCulture);
-            if (d is Color) return "#" + ColorUtility.ToHtmlStringRGBA((Color)d);
+            if (d is Color) return Hex(ColorUtility.ToHtmlStringRGBA((Color)d));
             if (d is Lang.Language) return LabelOf(null, d);
             string s = d != null ? d.ToString() : "";
             return s.Length == 0 ? Lang.T("empty") : Lang.T(s);
         }
 
+        // lines of width cells
         private static string[] Wrap(string s, int width, int max)
         {
-            var lines = new List<string>(); if (string.IsNullOrEmpty(s) || width < 8) return lines.ToArray();
+            var lines = new List<string>(); if (string.IsNullOrEmpty(s)) return lines.ToArray();
             var sb = new StringBuilder();
             foreach (string part in s.Split(' '))
             {
                 string word = part.Length > width ? Fit(part, width) : part;   // a path with no space in it
-                if (sb.Length + word.Length + 1 > width)
+                if (sb.Length > 0 && sb.Length + word.Length + 1 > width)
                 {
                     lines.Add(sb.ToString()); sb.Length = 0;
                     if (lines.Count == max) { lines[max - 1] = Fit(lines[max - 1] + " " + word, width - 1) + "…"; return lines.ToArray(); }
@@ -1074,13 +1158,15 @@ namespace Monolith
         // ---- the search: every setting of every mod (also the ones no page has a row for) whose name or section holds what you typed
 
         // every row of every page, by its setting: the search shows a setting under the name its page gives it
-        private Dictionary<ConfigEntryBase, MenuRow> _rowOf; private Dictionary<MenuRow, MenuPage> _pageOf;
+        private Dictionary<ConfigEntryBase, MenuRow> _rowOf; private Dictionary<MenuRow, MenuPage> _pageOf; private Dictionary<MenuRow, string> _headOf;
 
         private void Index(MenuPage page)
         {
+            string head = null;
             foreach (MenuRow r in page.Rows)
             {
-                if (r.Kind == RowKind.Entry && r.Entry != null && !_rowOf.ContainsKey(r.Entry)) { _rowOf[r.Entry] = r; _pageOf[r] = page; }
+                if (r.Kind == RowKind.Header) head = r.Label;
+                else if (r.Kind == RowKind.Entry && r.Entry != null && !_rowOf.ContainsKey(r.Entry)) { _rowOf[r.Entry] = r; _pageOf[r] = page; if (!string.IsNullOrEmpty(head)) _headOf[r] = head; }
                 else if (r.Kind == RowKind.Link && r.To != null && r.To.Parent == page) Index(r.To);
             }
         }
@@ -1090,21 +1176,23 @@ namespace Monolith
         private MenuPage SearchPage()
         {
             if (_searchPage != null) return _searchPage;
-            var p = new MenuPage(null, "search");
+            var p = new MenuPage(null, "search"); _litQuiet = true;
             string q = _query.Trim();
             if (q.Length == 0) return _searchPage = p;
             if (_rowOf == null)
             {
-                _rowOf = new Dictionary<ConfigEntryBase, MenuRow>(); _pageOf = new Dictionary<MenuRow, MenuPage>();
+                _rowOf = new Dictionary<ConfigEntryBase, MenuRow>(); _pageOf = new Dictionary<MenuRow, MenuPage>(); _headOf = new Dictionary<MenuRow, string>();
                 foreach (MenuPage cat in _cats) Index(cat);
             }
-            // the settings that have a row: found by the row's name (in either language), its page or the setting's own name
+            // the settings that have a row: found by the row's name (in either language), its page, the heading it is
+            // under or the setting's own name
             foreach (var kv in _rowOf)
             {
                 MenuRow r = kv.Value; MenuPage on = _pageOf[r];
-                string label = r.Label.Trim(), where = on.Path[on.Path.Length - 1];
-                if (!Has(label, q) && !Has(Lang.T(label), q) && !Has(where, q) && !Has(Lang.T(where), q) && !Has(kv.Key.Definition.Key, q)) continue;
-                p.Rows.Add(new MenuRow { Kind = RowKind.Entry, Label = label, Info = where, Entry = r.Entry, Tip = r.Tip, Options = r.Options, Empty = r.Empty, Bind = r.Bind, Fixed = r.Fixed });
+                string label = r.Label.Trim(), where = on.Path[on.Path.Length - 1], head;
+                _headOf.TryGetValue(r, out head);
+                if (!Has(label, q) && !Has(Lang.T(label), q) && !Has(where, q) && !Has(Lang.T(where), q) && !Has(head, q) && !Has(Lang.T(head), q) && !Has(kv.Key.Definition.Key, q)) continue;
+                p.Rows.Add(new MenuRow { Kind = RowKind.Entry, Label = label, Info = where, Entry = r.Entry, Needs = r.Needs, Covered = r.Covered, Show = r.Show, Tip = r.Tip, Options = r.Options, Empty = r.Empty, Bind = r.Bind, Fixed = r.Fixed, Icon = r.Icon, IconReady = r.IconReady });
                 if (p.Rows.Count >= 200) return _searchPage = p;
             }
             // and the ones no page has, by their own name
@@ -1126,6 +1214,63 @@ namespace Monolith
             return _searchPage = p;
         }
 
+        // ---- sounds
+
+        // The menu's two sounds are the game's own: the hover and the press of its main menu, played lower and
+        // quieter. They go through a source of the menu's own, so the pitch of the game's sounds stays what it is,
+        // into the game's mixer at the game's volume. The clips are kept: a PauseManager may come without them.
+        private const float SoundPitch = 0.7f, HoverVolume = 0.5f;
+        private static AudioClip _hoverClip, _clickClip;
+        private AudioSource _sound;
+        private float _clickedAt = -1f;
+
+        private void Play(bool click)
+        {
+            try
+            {
+                PauseManager pm = PauseManager.Instance;
+                if (pm != null) { if (pm.genericMenuClip != null) _hoverClip = pm.genericMenuClip; if (pm.pressMenuClip != null) _clickClip = pm.pressMenuClip; }
+                SoundManager sm = SoundManager.Instance;
+                AudioClip clip = click ? _clickClip : _hoverClip;
+                if (clip == null || sm == null || sm._effectsSource == null) return;
+                if (_sound == null) { _sound = gameObject.AddComponent<AudioSource>(); _sound.playOnAwake = false; _sound.pitch = SoundPitch; }
+                _sound.outputAudioMixerGroup = sm._effectsSource.outputAudioMixerGroup; _sound.volume = sm._effectsSource.volume;
+                _sound.PlayOneShot(clip, click ? 1f : HoverVolume);
+            }
+            catch (Exception e) { Warn("a menu sound", e); }
+        }
+
+        // a press that does something; heard once a frame
+        private void Click()
+        {
+            if (_clickedAt == Time.unscaledTime) return;
+            _clickedAt = Time.unscaledTime; Play(true);
+        }
+
+        // The row, the page of the list or the item of an open list that is lit. Going onto another one is heard,
+        // except right after a press, which has its own sound, and when the menu itself put the bar there (quiet:
+        // the menu opened, the search found other rows).
+        private object _litRow, _litPop; private int _litAt; private bool _litQuiet, _litMouse;
+        // what the bar is on: a page of the list, or a row of the page
+        private object BarOn(int ci) { return _inNav && !_searching ? (object)_cats[_cat] : ci >= 0 && ci < _vis.Count ? _vis[ci] : null; }
+        private void Lit(object row)
+        {
+            bool heard = false;
+            if (_pop != null)
+            {
+                if (_pop != _litPop) { _litPop = _pop; _litAt = _pop.Cur; }
+                else if (_pop.Cur != _litAt) { _litAt = _pop.Cur; heard = true; }
+            }
+            else
+            {
+                _litPop = null;
+                // on nothing: there is nothing the menu put the bar on, so the next row is heard
+                if (row == null) _litQuiet = false;
+                else { heard = row != _litRow && !_litQuiet; _litRow = row; _litQuiet = false; }
+            }
+            if (heard && Time.unscaledTime - _clickedAt > 0.05f) Play(false);
+        }
+
         // ---- input
 
         private void Move(MenuPage p, int ci, int d)
@@ -1136,24 +1281,18 @@ namespace Monolith
             {
                 i += step;
                 if (i < 0 || i >= n) break;
-                if (_vis[i].Kind == RowKind.Header) continue;
+                if (!Picks(_vis[i])) continue;
                 last = i; left--;
             }
             if (last >= 0) { p.Cur = _vis[last]; p.Last = last; }
             _armed = null; _say = null;
         }
 
-        // the wheel acts on the panel under the mouse: over the categories it changes category, over the page it scrolls the
-        // rows (the cursor, hidden while the mouse is in use, kept on a row in view)
+        // the wheel acts on the panel under the mouse: over the categories it changes category, over the page it scrolls the rows
         private void Wheel(MenuPage page, int ci, int d, Vector2 m)
         {
-            if (_navR.Contains(m) && !_searching) { SetCat(_cat + (d > 0 ? 1 : -1)); return; }
-            int n = _vis.Count; if (n == 0) return;
-            page.Top = Mathf.Clamp(page.Top + d, 0, Mathf.Max(0, n - _visRows));
-            int c = Mathf.Clamp(Mathf.Max(ci, 0), page.Top, Mathf.Min(n - 1, page.Top + _visRows - 1));
-            if (_vis[c].Kind == RowKind.Header) c = c + 1 < n && c + 1 < page.Top + _visRows ? c + 1 : c - 1;
-            if (c >= 0) { page.Cur = _vis[c]; page.Last = c; }
-            _armed = null; _say = null;
+            if (_navR.Contains(m) && !_searching) SetCat(_cat + (d > 0 ? 1 : -1));
+            else ScrollTo(page, ci, page.Top + d);
         }
 
         private void SetCat(int i)
@@ -1171,8 +1310,10 @@ namespace Monolith
         // press does not always carry where it is.
         private MenuRow ResetTarget(Vector2 mouse, MenuPage page, MenuRow cursor)
         {
-            int at = RowAt(mouse, page);
-            return at >= 0 ? _vis[at] : cursor;
+            int at = RowUnder(mouse, page);
+            // a grey row under the mouse: nothing to reset, and not the cursor's row either, which the help is not about
+            if (at >= 0) return Picks(_vis[at]) ? _vis[at] : null;
+            return cursor;
         }
 
         /// <summary>A setting that is not at its default (for a group: one of its parts is not).</summary>
@@ -1194,6 +1335,15 @@ namespace Monolith
         }
 
         private static bool Removable(MenuRow row) { return row.Remove != null && (row.CanRemove == null || row.CanRemove()); }
+
+        // R on a row; heard only when it changes something
+        private void ResetRow(MenuRow r)
+        {
+            if (r == null) return;
+            bool does = Changed(r);
+            Default(r);
+            if (does) Click();
+        }
 
         private static void Default(MenuRow row)
         {
@@ -1243,7 +1393,7 @@ namespace Monolith
                 else if (k == KeyCode.Return || k == KeyCode.KeypadEnter)
                 {
                     MenuRow done = _editRow;
-                    _editRow = null; _modeFrame = Time.frameCount;
+                    _editRow = null; _modeFrame = Time.frameCount; Click();
                     if (done.Take != null) Took(done, _edit);
                     else SetTyped(done.Entry, _edit);
                 }
@@ -1253,20 +1403,19 @@ namespace Monolith
             }
             if (_searching)
             {
-                if (k == KeyCode.Escape) { _searching = false; _searchPage = null; }
+                if (k == KeyCode.Escape) { _searching = false; _searchPage = null; _litQuiet = true; }
                 else if (k == KeyCode.UpArrow) Move(page, ci, -1);
                 else if (k == KeyCode.DownArrow) Move(page, ci, 1);
                 else if (k == KeyCode.LeftArrow || k == KeyCode.RightArrow) Nudge(row, k == KeyCode.RightArrow ? 1 : -1, ev.shift);
                 else if (k == KeyCode.Return || k == KeyCode.KeypadEnter) { if (row != null) Activate(row); }
-                else if (k == KeyCode.Delete) { MenuRow r = ResetTarget(_lastMouse, page, row); if (r != null) Default(r); }
+                else if (k == KeyCode.Delete) ResetRow(ResetTarget(_lastMouse, page, row));
                 else if (k == KeyCode.Backspace) { if (_query.Length > 0) { _query = _query.Substring(0, _query.Length - 1); _searchPage = null; } }
                 else if (_query.Length == 0 && (ch == '/' || ch == '.') && Time.frameCount - _modeFrame <= 1) { }   // the character of the key that opened the search
                 else if (ch >= ' ' && ch != 127 && _query.Length < 40) { _query += ch; _searchPage = null; }
                 ev.Use(); return;
             }
-            // Esc closes a dialog, as in Far, and only the menu itself when no dialog is open; held until let go either
-            // way, so the game never sees it
-            if (k == KeyCode.Escape) { EscHeld = true; _escFrame = Time.frameCount; if (page.Dialog) GoBack(); else Close(); ev.Use(); return; }
+            // Esc closes the menu; held until let go, so the game never sees it
+            if (k == KeyCode.Escape) { EscHeld = true; _escFrame = Time.frameCount; Close(); ev.Use(); return; }
             // the menu's own key is read by the key watcher (once per press, not once per key repeat)
             if (k == Key.Value && k != KeyCode.None) { ev.Use(); return; }
             if (k == KeyCode.Tab) { _inNav = !_inNav; ev.Use(); return; }
@@ -1279,32 +1428,28 @@ namespace Monolith
             // reset: the row under the mouse, wherever the keys are; without one, the cursor's row on the page
             if (k == KeyCode.Delete)
             {
-                MenuRow r = ResetTarget(_lastMouse, page, _inNav ? null : row);
-                if (r != null) Default(r);
+                ResetRow(ResetTarget(_lastMouse, page, _inNav ? null : row));
                 ev.Use(); return;
             }
             if (_inNav)
             {
                 if (k == KeyCode.UpArrow) SetCat(_cat - 1);
                 else if (k == KeyCode.DownArrow) SetCat(_cat + 1);
-                else if (k == KeyCode.E || k == KeyCode.Space) _inNav = false;
+                else if (k == KeyCode.E || k == KeyCode.Space) { _inNav = false; Click(); }
                 else return;
                 ev.Use(); return;
             }
             if (k == KeyCode.UpArrow) Move(page, ci, -1);
             else if (k == KeyCode.DownArrow) Move(page, ci, 1);
-            else if (k == KeyCode.PageUp) Move(page, ci, -Mathf.Max(1, _visRows - 1));
-            else if (k == KeyCode.PageDown) Move(page, ci, Mathf.Max(1, _visRows - 1));
-            else if (k == KeyCode.Q) GoBack();
+            else if (k == KeyCode.PageUp) Move(page, ci, -Mathf.Max(1, VisRows - 1));
+            else if (k == KeyCode.PageDown) Move(page, ci, Mathf.Max(1, VisRows - 1));
+            else if (k == KeyCode.Q) { GoBack(); Click(); }
             else if (k == KeyCode.LeftArrow) Nudge(row, -1, ev.shift);
             else if (k == KeyCode.RightArrow) Nudge(row, 1, ev.shift);
             else if (k == KeyCode.E || k == KeyCode.Space) { if (row != null) Activate(row); }
             else return;
             ev.Use();
         }
-
-        private MenuRow _resetRow, _told;
-        private Rect _resetRect;
 
         private void Click(Vector2 m, MenuPage page, int button)
         {
@@ -1317,17 +1462,14 @@ namespace Monolith
             }
             if (_navR.Contains(m))
             {
-                int i = Mathf.FloorToInt((m.y - _navY0) / _navStep);
-                if (button == 0 && i >= 0 && i < _cats.Count) { _searching = false; _searchPage = null; SetCat(i); _inNav = true; }   // a click in a panel makes it the active one, as in Far
-                return;
-            }
-            // a click beside a dialog closes it and goes to the page under it, so a row there is one click away
-            if (page.Dialog && !_searching && !_dlgR.Contains(m))
-            {
-                MenuPage under = Root(page);
-                _page = under; Lay(under);
-                _pageR = _behindR; _rowY0 = _pageR.y + _ch; _visRows = PanelRows - 2;
-                Click(m, under, button);
+                int i = NavAt(m);
+                // a click in a panel makes it the active one, as in Far; heard unless that page is open and active already
+                if (button == 0 && i >= 0 && i < _cats.Count)
+                {
+                    bool goes = _searching || !_inNav || _page != _cats[i];
+                    _searching = false; _searchPage = null; SetCat(i); _inNav = true;
+                    if (goes) Click();
+                }
                 return;
             }
             int at = RowAt(m, page);
@@ -1340,7 +1482,7 @@ namespace Monolith
             page.Cur = row; page.Last = at;
             // On a number's bar: the value goes to the mouse, and follows it while held.
             if (button != 0) return;
-            if (OnBar(row, m.x, page)) { _dragRow = row; Slide(row, m.x, page); return; }
+            if (OnBar(row, m.x, page)) { _dragRow = row; Slide(row, m.x, page); Click(); return; }
             _clicking = true;
             try { Activate(row); } finally { _clicking = false; }
         }
@@ -1355,6 +1497,7 @@ namespace Monolith
 
         private void Activate(MenuRow row)
         {
+            if (row.Kind != RowKind.Action || row.Take != null) Click();   // a line of text does nothing
             switch (row.Kind)
             {
                 case RowKind.Up: GoBack(); return;
@@ -1388,11 +1531,10 @@ namespace Monolith
             if (row.Bind && t == typeof(string)) { _bindRow = row; _bindEnterUp = false; _modeFrame = Time.frameCount; return; }
             if (t == typeof(bool)) { e.BoxedValue = !(bool)e.BoxedValue; return; }
             if (t == typeof(KeyCode) || t == typeof(KeyboardShortcut) || TextKey(e)) { _editRow = row; _capture = true; _modeFrame = Time.frameCount; return; }
-            // one of several, or a color: a list or a palette opens over the page
+            // one of several, or a color: a list or the colors open
             if (t == typeof(Color) || IsPick(row))
             {
-                MenuPage page = Current(); int ci = _vis.IndexOf(row);
-                if (t == typeof(Color)) OpenPalette(row, page, ci); else OpenList(row, page, ci);
+                if (t == typeof(Color)) OpenPalette(row); else OpenList(row);
                 _modeFrame = Time.frameCount;
                 return;
             }

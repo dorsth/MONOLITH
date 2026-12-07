@@ -31,8 +31,8 @@ using PlanarReflection = UnityStandardAssets.Water.PlanarReflection;
 
 [assembly: AssemblyTitle("DorsthTweaks")]
 [assembly: AssemblyDescription("Small client-side tweaks for STRAFTAT: bullet trails, HUD, prompts, menus and performance.")]
-[assembly: AssemblyVersion("1.5.4.0")]
-[assembly: AssemblyFileVersion("1.5.4.0")]
+[assembly: AssemblyVersion("1.5.5.0")]
+[assembly: AssemblyFileVersion("1.5.5.0")]
 
 // Only changes what you see on your own screen, so matchmaking with unmodded players still works.
 [assembly: StraftatMod(isVanillaCompatible: true)]
@@ -45,7 +45,7 @@ namespace DorsthTweaks
     {
         public const string Guid = "dorsth.straftat.dorsthtweaks";
         public const string Name = "DorsthTweaks";
-        public const string Version = "1.5.4";
+        public const string Version = "1.5.5";
 
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> Detail;
@@ -53,7 +53,7 @@ namespace DorsthTweaks
         internal static void Note(string s) { if (Detail != null && Detail.Value) Log.LogInfo(s); }
         internal static Harmony Harmony;
 
-        internal static ConfigEntry<bool> StaticHitmarkers, HideHitmarkers, HeadPopLikeBody;
+        internal static ConfigEntry<bool> HideHitmarkers, HeadPopLikeBody;
         internal static ConfigEntry<float> HitmarkerGap, HitmarkerLength, HitmarkerWidth, HitmarkerPop;
         internal enum LineEnds { Default, Squared, Rounded, Spiked }
         internal static ConfigEntry<LineEnds> HitmarkerEnds;
@@ -218,16 +218,14 @@ namespace DorsthTweaks
                 if (was <= 0.001f) HideHitmarkers.Value = true;
                 else { HitmarkerLength.Value = Mathf.Clamp(was, 0.1f, 3f); HitmarkerWidth.Value = Mathf.Clamp(was, 0.2f, 3f); }
             }
-            StaticHitmarkers = Config.Bind(Hud, "Static Hitmarkers", false, "No animation: hitmarkers stay still and fade out.");
-            // a pop of (nearly) 0 was "no animation": that's Static Hitmarkers
-            string oldPop = Old(Hud, "Hitmarker Animation") ?? Old(Hud, "Hitmarker Pop");
+            // 0 is no animation: hitmarkers stay still and fade out. Before 1.5.5 that was the Static Hitmarkers switch,
+            // and before that a Hitmarker Pop of (nearly) 0.
+            string oldPop = Old(Hud, "Hitmarker Pop");
             HitmarkerPop = Config.Bind(Hud, "Hitmarker Animation", 1f,
-                new ConfigDescription("How far hitmarkers pop. 1 is the game's.", new AcceptableValueRange<float>(0.1f, 1f)));
-            if (oldPop != null && float.TryParse(oldPop, NumberStyles.Float, CultureInfo.InvariantCulture, out float pop) && !float.IsNaN(pop))
-            {
-                if (pop < 0.05f) { StaticHitmarkers.Value = true; HitmarkerPop.Value = 1f; }
-                else HitmarkerPop.Value = Mathf.Clamp(pop, 0.1f, 1f);
-            }
+                new ConfigDescription("How far hitmarkers pop. 1 is the game's. At 0 they stay still and fade out.", new AcceptableValueRange<float>(0f, 1f)));
+            if (string.Equals(Old(Hud, "Static Hitmarkers"), "true", StringComparison.OrdinalIgnoreCase)) HitmarkerPop.Value = 0f;
+            else if (oldPop != null && float.TryParse(oldPop, NumberStyles.Float, CultureInfo.InvariantCulture, out float pop) && !float.IsNaN(pop))
+                HitmarkerPop.Value = pop < 0.05f ? 0f : Mathf.Clamp(pop, 0.1f, 1f);
             HeadPopLikeBody = Config.Bind(Hud, "Same Headshot Animation", false, "Headshots animate like bodyshots (a smaller pop).");
             Carry(HeadPopLikeBody, Hud, "Small Headshot Pop");
             BodyshotColor = new ColorSetting(Config, Hud, "Hitmarker Bodyshot Color", new Color32(255, 255, 255, 255), "Bodyshot hitmarkers, on every gun.");
@@ -799,22 +797,24 @@ namespace DorsthTweaks
             ConfigEntryBase[] hitmarkers =
             {
                 DorsthTweaksPlugin.HitmarkerEnds, DorsthTweaksPlugin.HitmarkerLength, DorsthTweaksPlugin.HitmarkerWidth,
-                DorsthTweaksPlugin.HitmarkerGap, DorsthTweaksPlugin.StaticHitmarkers, DorsthTweaksPlugin.HitmarkerPop,
+                DorsthTweaksPlugin.HitmarkerGap, DorsthTweaksPlugin.HitmarkerPop,
                 DorsthTweaksPlugin.HeadPopLikeBody, DorsthTweaksPlugin.BodyshotColor.Entry, DorsthTweaksPlugin.HeadshotColor.Entry,
             };
             Add(() => DorsthTweaksPlugin.HideHitmarkers.Value, hitmarkers);
-            Add(() => DorsthTweaksPlugin.StaticHitmarkers.Value, DorsthTweaksPlugin.HitmarkerPop, DorsthTweaksPlugin.HeadPopLikeBody);
+            Add(() => Hitmarkers.Still, DorsthTweaksPlugin.HeadPopLikeBody);
             Add(() => DorsthTweaksPlugin.HideMyTrails.Value && DorsthTweaksPlugin.HideOthersTrails.Value,
                 DorsthTweaksPlugin.BulletTrailColor.Entry, DorsthTweaksPlugin.TrailWidth, DorsthTweaksPlugin.TrailOpacity);
 
             // the list is filtered again when one of the settings that hide others changes
             ConfigEntryBase[] switches =
             {
-                DorsthTweaksPlugin.HideHitmarkers, DorsthTweaksPlugin.StaticHitmarkers,
-                DorsthTweaksPlugin.HideMyTrails, DorsthTweaksPlugin.HideOthersTrails,
+                DorsthTweaksPlugin.HideHitmarkers, DorsthTweaksPlugin.HideMyTrails, DorsthTweaksPlugin.HideOthersTrails,
             };
             foreach (ConfigEntryBase e in switches)
                 e.ConfigFile.SettingChanged += (sender, args) => { if (args.ChangedSetting == e) Refresh(); };
+            // and when the animation becomes 0 or stops being 0
+            bool still = Hitmarkers.Still;
+            DorsthTweaksPlugin.HitmarkerPop.SettingChanged += (sender, args) => { if (still != Hitmarkers.Still) { still = !still; Refresh(); } };
 
             HarmonyMethod shown = DorsthTweaksPlugin.Patch(typeof(MenuLinks), nameof(ShownPostfix));
             DorsthTweaksPlugin.Harmony.Patch(AccessTools.Method(_panel, "ShowListFor"), postfix: shown);
@@ -912,7 +912,6 @@ namespace DorsthTweaks
                 e.ConfigFile.SettingChanged += (sender, args) => { if (args.ChangedSetting == e) _prepareAt = Time.unscaledTime + 0.3f; };
             Host.Add<PrepareClock>();
             DorsthTweaksPlugin.HitmarkerPop.SettingChanged += (sender, args) => GameHook.RefreshAll();
-            DorsthTweaksPlugin.StaticHitmarkers.SettingChanged += (sender, args) => GameHook.RefreshAll();
             DorsthTweaksPlugin.HeadPopLikeBody.SettingChanged += (sender, args) => GameHook.RefreshAll();
             DorsthTweaksPlugin.HideHitmarkers.SettingChanged += (sender, args) => GameHook.RefreshAll();
             DorsthTweaksPlugin.HitmarkerGap.SettingChanged += (sender, args) => GameHook.RefreshAll();
@@ -1178,10 +1177,10 @@ namespace DorsthTweaks
         internal static float Gap { get { return Mathf.Clamp(DorsthTweaksPlugin.HitmarkerGap.Value, 0f, 3f); } }
 
         /// <summary>How far hitmarkers pop, times the game's own (the Hitmarker Animation setting).</summary>
-        private static float Pop { get { return Mathf.Clamp(DorsthTweaksPlugin.HitmarkerPop.Value, 0.1f, 1f); } }
+        private static float Pop { get { return Mathf.Clamp01(DorsthTweaksPlugin.HitmarkerPop.Value); } }
 
-        /// <summary>Static Hitmarkers: no pop, they stay still and fade out.</summary>
-        internal static bool Still { get { return DorsthTweaksPlugin.StaticHitmarkers.Value; } }
+        /// <summary>Hitmarker Animation at 0: no pop, they stay still and fade out.</summary>
+        internal static bool Still { get { return Pop <= 0f; } }
 
         /// <summary>Each line's length, times the game's own (the Hitmarker Length setting).</summary>
         internal static float Length { get { return Mathf.Clamp(DorsthTweaksPlugin.HitmarkerLength.Value, 0.1f, 3f); } }
@@ -1278,7 +1277,7 @@ namespace DorsthTweaks
                 else if (Mathf.Abs(was.Px - px) <= 0.5f) made = was;
             }
             if (made != null) return made;
-            try { made = Make(src, width, gap, length, px); }
+            try { made = Make(src, width, gap, length, px, ends); }
             catch (Exception e)
             {
                 Failed.Add(src);
@@ -1292,6 +1291,38 @@ namespace DorsthTweaks
                 kept.RemoveAt(0);
             }
             return made;
+        }
+
+        // The picture with each kind of line ends, for the menu, which shows them side by side to pick one from: one
+        // per kind, kept until a size changes.
+        private static readonly Made[] Samples = new Made[4];
+        private static Sprite _samplesOf, _sampleFailed;
+
+        /// <summary>Whether Sample can draw from this picture now: its pixels are in, and making one has not failed.</summary>
+        internal static bool CanSample(Sprite src) { return src != null && src != _sampleFailed && Ready(src); }
+
+        /// <summary>The redrawn picture with these line ends, made now if it isn't yet. Null when it can't be made.</summary>
+        internal static Made Sample(Sprite src, DorsthTweaksPlugin.LineEnds ends, float width, float gap, float length, float px)
+        {
+            int i = (int)ends;
+            if (!CanSample(src) || i < 0 || i >= Samples.Length) return null;
+            if (src != _samplesOf)
+            {
+                for (int k = 0; k < Samples.Length; k++) Retire(k);
+                _samplesOf = src;
+            }
+            Made was = Samples[i];
+            if (was != null && was.Sprite != null && Mathf.Abs(was.Width - width) < 0.0001f && Mathf.Abs(was.Gap - gap) < 0.0001f
+                && Mathf.Abs(was.Length - length) < 0.0001f && Mathf.Abs(was.Px - px) <= 0.5f) return was;
+            Retire(i);
+            try { return Samples[i] = Make(src, width, gap, length, px, ends); }
+            catch (Exception) { _sampleFailed = src; return null; }
+        }
+
+        private static void Retire(int i)
+        {
+            if (Samples[i] != null) Doomed.Add(new KeyValuePair<float, Made>(Time.unscaledTime + 1f, Samples[i]));
+            Samples[i] = null;
         }
 
         // drawn at twice the screen's resolution for the hitmarker's size on screen: each 2 by 2 pixels make one on
@@ -1323,10 +1354,10 @@ namespace DorsthTweaks
 
         private static readonly Dictionary<Sprite, Measured> Measures = new Dictionary<Sprite, Measured>();
 
-        private static Made Make(Sprite src, float width, float gap, float length, float px)
+        private static Made Make(Sprite src, float width, float gap, float length, float px, DorsthTweaksPlugin.LineEnds ends)
         {
             if (!Measures.TryGetValue(src, out Measured m)) Measures[src] = m = Measure(src);
-            return Draw(src, m, width, gap, length, px);
+            return Draw(src, m, width, gap, length, px, ends);
         }
 
         private static Measured Measure(Sprite src)
@@ -1405,7 +1436,7 @@ namespace DorsthTweaks
             return new Measured { W = w, H = h, Lines = lines, Fill = fillColor, Alpha = ca };
         }
 
-        private static Made Draw(Sprite src, Measured m, float width, float gap, float length, float px)
+        private static Made Draw(Sprite src, Measured m, float width, float gap, float length, float px, DorsthTweaksPlugin.LineEnds ends)
         {
             int w = m.W, h = m.H;
             Line[] lines = m.Lines;
@@ -1420,7 +1451,6 @@ namespace DorsthTweaks
             float normal = ri + len / 2f, now = ri * gap + len * length / 2f;
             float pop = now > 0.01f ? Mathf.Clamp(normal / now, 0.2f, 5f) : 1f;
 
-            DorsthTweaksPlugin.LineEnds ends = DorsthTweaksPlugin.HitmarkerEnds.Value;
             float grow = Mathf.Max(1f, Mathf.Max(length, gap)) * (1f + 0.15f * Mathf.Max(0f, width - 1f));
             // screen pixels per pixel of the game's picture, and the new picture's size: a whole, even number of
             // screen pixels (centered on the screen, its pixels line up with the screen's)
