@@ -1,5 +1,8 @@
 # MONOLITH changelog
 
+## 2.7.6
+- Per weapon: a slot goes by its weapon's name in the search's headings and in its page's title, and the search finds it by that name. An empty slot is still "Weapon 3".
+
 ## 2.7.5
 - Search: results stand under the name of their page, in the menu's order.
 - Search: it looks through what the menu shows and finds a setting by what you can read: its name, its heading and its page. Before, "viewmodel" listed the FOV and position of all 32 weapon slots, and the list stopped at 200 rows.

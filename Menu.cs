@@ -806,13 +806,21 @@ namespace Monolith
 
         private static string K(string key, string what) { return "<color=" + Hot + ">" + Lang.T(key) + "</color><color=" + Txt + "> " + Lang.T(what) + "</color>  "; }
 
-        // "HUD \ Hitmarkers", each part in the menu's language (a profile's own name stays as it is)
+        // "HUD \ Hitmarkers", each part in the menu's language (a profile's own name stays as it is); a weapon slot
+        // goes by its weapon
         private static string PathText(MenuPage page)
         {
-            if (!Lang.Ru) return string.Join(" \\ ", page.Path);
             var parts = new string[page.Path.Length];
             for (int i = 0; i < parts.Length; i++) parts[i] = Lang.T(page.Path[i]);
+            string own = Own(page);
+            if (own != null) parts[parts.Length - 1] = own;
             return string.Join(" \\ ", parts);
+        }
+
+        private static string Own(MenuPage page)
+        {
+            if (page.Name == null) return null;
+            try { string n = page.Name(); return string.IsNullOrEmpty(n) ? null : n; } catch { return null; }
         }
 
         private string RowText(MenuRow row, int cols, bool cur)
@@ -1213,7 +1221,7 @@ namespace Monolith
                 MenuPage on = _pageOf[r];
                 string label = r.Label.Trim(), where = on.Path[on.Path.Length - 1], head;
                 _headOf.TryGetValue(r, out head);
-                if (!Has(label, q) && !Has(Lang.T(label), q) && !Has(where, q) && !Has(Lang.T(where), q) && !Has(head, q) && !Has(Lang.T(head), q)) continue;
+                if (!Has(label, q) && !Has(Lang.T(label), q) && !Has(where, q) && !Has(Lang.T(where), q) && !Has(Own(on), q) && !Has(head, q) && !Has(Lang.T(head), q)) continue;
                 if (!Reached(on)) continue;
                 if (on != under) { p.Head(PathText(on)); under = on; }
                 p.Rows.Add(new MenuRow { Kind = RowKind.Entry, Label = label, Entry = r.Entry, If = r.If, Needs = r.Needs, Covered = r.Covered, Show = r.Show, Tip = r.Tip, Options = r.Options, Empty = r.Empty, Bind = r.Bind, Fixed = r.Fixed, Icon = r.Icon, IconReady = r.IconReady });

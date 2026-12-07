@@ -57,6 +57,7 @@ namespace Monolith
         public string[] Path;
         public MenuPage Parent;
         public string Info;                 // what is in it (shown while it is picked in the list, or its link is)
+        public Func<string> Name;           // what it goes by on screen when it has something better than its own name: a weapon slot its weapon
         public readonly List<MenuRow> Rows = new List<MenuRow>();
         public MenuRow Cur; public int Last, Top;
 
@@ -504,6 +505,7 @@ namespace Monolith
                     Func<bool> used = () => !Is(pick, "None");
                     Func<string> picked = Unless(used, "No weapon is picked.");
                     var slot = new MenuPage(per, s, "Pick a weapon, then its own FOV and position.");
+                    slot.Name = () => used() ? pick.GetSerializedValue() : null;
                     slot.Set("Weapon", pick, null, "None leaves this slot empty.")
                         .Set("FOV", E(View, s, "Viewmodel FOV"), picked, "")
                         .Set("Left / right", E(View, s, "Viewmodel X Offset"), picked, "")
