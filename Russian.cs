@@ -132,7 +132,7 @@ namespace Monolith
             { "Hide ping", "Скрыть пинг" },
             { "Slide cooldown timer", "Таймер подката" },
             { "Shows the time until you can slide again under the crosshair, as text or a bar.", "Показывает под прицелом время до следующего подката, текстом или полоской." },
-            { "Minimalist HUD color", "Цвет минималистичного HUD" },
+            { "Minimal HUD color", "Цвет минималистичного HUD" },
             { "Color of the game's Minimalist HUD, the speedometer and the slide cooldown timer.", "Цвет минималистичного HUD игры, спидометра и таймера подката." },
             { "Fewer UI animations", "Меньше анимаций интерфейса" },
             { "No animations in menus and on the HUD.", "Без анимаций в меню и на HUD." },

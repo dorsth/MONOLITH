@@ -571,7 +571,7 @@ namespace Monolith
                  .Set("Hide FPS", E(Tweaks, "HUD", "Hide FPS"), null, "")
                  .Set("Hide ping", E(Tweaks, "HUD", "Hide Ping"), null, "")
                  .Set("Slide cooldown timer", E(Tweaks, "HUD", "Slide Cooldown Timer"), null, "Shows the time until you can slide again under the crosshair, as text or a bar.")
-                 .Set("Minimalist HUD color", E(Tweaks, "HUD", "Minimal HUD Color"), null, "Color of the game's Minimalist HUD, the speedometer and the slide cooldown timer.")
+                 .Set("Minimal HUD color", E(Tweaks, "HUD", "Minimal HUD Color"), null, "Color of the game's Minimalist HUD, the speedometer and the slide cooldown timer.")
                  .Head("Prompts")
                  .All("Hide prompts", "On weapons, doors and buttons.", null, noPick, noUse)
                  .Part("Hide the key in a prompt", E(Tweaks, "Interaction", "Hide Key Prompt"), some, "Hides the [F] after a prompt.")

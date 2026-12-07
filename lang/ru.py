@@ -86,7 +86,7 @@ T = [
 ('Hide FPS', 'Скрыть FPS', 'L35'), ('Hide ping', 'Скрыть пинг', 'L35'),
 ('Slide cooldown timer', 'Таймер подката', 'L35'),
 ('Shows the time until you can slide again under the crosshair, as text or a bar.', 'Показывает под прицелом время до следующего подката, текстом или полоской.', 'tip'),
-('Minimalist HUD color', 'Цвет минималистичного HUD', 'L35'),
+('Minimal HUD color', 'Цвет минималистичного HUD', 'L35'),
 ("Color of the game's Minimalist HUD, the speedometer and the slide cooldown timer.", 'Цвет минималистичного HUD игры, спидометра и таймера подката.', 'tip'),
 ('Fewer UI animations', 'Меньше анимаций интерфейса', 'L35'),
 ('No animations in menus and on the HUD.', 'Без анимаций в меню и на HUD.', 'tip'),

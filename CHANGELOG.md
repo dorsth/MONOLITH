@@ -1,5 +1,8 @@
 # MONOLITH changelog
 
+## 2.8.2
+- HUD: Minimalist HUD color goes by its old name again, Minimal HUD color.
+
 ## 2.8.1
 - STREPLAY: what shows your viewmodel, crosshair, hitmarkers and bullet trails in its replays is in ViewmodelTweaks, ezCrosshair and DorsthTweaks themselves now, so each of those mods has its part on its own too. MONOLITH only switches MONOLITH-STREPLAY off if it is still installed.
 - STREPLAY: the crosshair is set up for a replay without a search for it. Unity says that search skips hidden objects, and the crosshair is on one.
