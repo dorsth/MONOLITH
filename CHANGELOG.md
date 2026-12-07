@@ -1,5 +1,9 @@
 # MONOLITH changelog
 
+## 2.8.6
+- Configs: the preset Dorsth no longer sets the game's volumes or its music switch. Your game stays as loud as you had it. The hit, kill and gun sound settings of MONOLITH are still in it.
+- Holds: CameraTweaks 1.2.6, CombatSounds 1.2.1, DorsthTweaks 1.5.7, MatchStats 1.0.9, NoGore 1.3.8, TrueSens 1.2.9, ViewmodelTweaks 2.1.0, ezCrosshair 1.3.9.
+
 ## 2.8.5
 - README: with Mod Menu installed too, only one of the two loads. Before, it said the two can't be installed together.
 - Holds: CameraTweaks 1.2.6, CombatSounds 1.2.1, DorsthTweaks 1.5.7, MatchStats 1.0.9, NoGore 1.3.8, TrueSens 1.2.9, ViewmodelTweaks 2.1.0, ezCrosshair 1.3.9.

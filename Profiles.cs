@@ -334,7 +334,7 @@ namespace Monolith
             { "dorsth.straftat.monolith", "Players", "Team Outline Color", "000000FF" },
             { "dorsth.straftat.monolith", "Players", "Enemy Outlines In My Lobbies", "true" },
             { "dorsth.straftat.monolith", "Frame Cap", "FPS", "390" },
-            // the game's own settings. Not the controls: sensitivity, keybinds and the hold or toggle switches stay yours
+            // the game's own settings. Not the controls (sensitivity, keybinds, the hold or toggle switches) and not its volumes or music: those stay yours
             { GameConfig.Mod, GameConfig.Settings, "fovValue", "100" },
             { GameConfig.Mod, GameConfig.Settings, "brightness", "1.19838715" },
             { GameConfig.Mod, GameConfig.Settings, "damageIntensity", "0" },
@@ -343,14 +343,8 @@ namespace Monolith
             { GameConfig.Mod, GameConfig.Settings, "motionBlur", "0" },
             { GameConfig.Mod, GameConfig.Settings, "minimalistUi", "1" },
             { GameConfig.Mod, GameConfig.Settings, "showSpeedometer", "0" },
-            { GameConfig.Mod, GameConfig.Settings, "inGameMusic", "0" },
             { GameConfig.Mod, GameConfig.Settings, "enableFixedCrosshair", "1" },
             { GameConfig.Mod, GameConfig.Settings, "disableCrosshair", "0" },
-            { GameConfig.Mod, GameConfig.Settings, "masterVolume", "0.028454" },
-            { GameConfig.Mod, GameConfig.Settings, "effectsVolume", "1" },
-            { GameConfig.Mod, GameConfig.Settings, "musicVolume", "0" },
-            { GameConfig.Mod, GameConfig.Settings, "ambientVolume", "0" },
-            { GameConfig.Mod, GameConfig.Settings, "menuMusicVolume", "0" },
             { GameConfig.Mod, GameConfig.Settings, "CrosshairSize", "0.6" },
             { GameConfig.Mod, GameConfig.Settings, "CrosshairTintColor", "FF0000FF" },
             { GameConfig.Mod, GameConfig.Settings, "CrosshairFilteringDisabled", "1" }
