@@ -9,8 +9,8 @@
 // or a link to a page below it; the page's path is in the frame's title; back goes one page up; a search reads
 // every setting. What is on which page is in Layout.cs.
 //
-// Keys: up/down move, left/right change a value (shift: ten steps), enter opens, flips or edits, del puts the default
-// back, backspace goes back, tab switches panel, / searches, escape leaves an edit, the search, then the menu.
+// Keys: W/S (or up/down) move, A/D (or left/right) change a value (shift: ten steps), E opens, flips or edits, R (or
+// del) puts the default back, Q goes back, tab switches panel, / searches, escape leaves an edit, the search, then the menu.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -53,7 +53,6 @@ namespace Monolith
         internal static ConfigEntry<KeyCode> Key;
         /// <summary>Open or not, kept here so nothing has to ask the engine.</summary>
         internal static bool Opened;
-        internal static bool IsOpen { get { return Opened; } }
         internal bool Busy { get { return _capture || _editRow != null || _searching || _bindRow != null || _pop != null; } }
 
         /// <summary>Settings that have no use in this menu (a mod's own menu key, where its window was).</summary>
@@ -249,7 +248,6 @@ namespace Monolith
         }
 
         /// <summary>The escape press that closed the menu does not also open the game's own menu.</summary>
-        internal static bool SwallowEscape { get { return EscHeld; } }
 
         internal static bool GameTyping()
         {
@@ -307,7 +305,7 @@ namespace Monolith
         private static readonly MenuRow UpRow = new MenuRow { Kind = RowKind.Up, Label = ".." };
         private MenuRow _dragRow; private Vector2 _lastMouse;
         // a long page gives its scroll bar a cell
-        private int ColsFor(MenuPage page) { return Mathf.RoundToInt((_pageR.width - 2 * _cw) / _cw) - 1 - (Scrolls ? 2 : 0); }
+        private int ColsFor() { return Mathf.RoundToInt((_pageR.width - 2 * _cw) / _cw) - 1 - (Scrolls ? 2 : 0); }
 
         // ---- drawing
 
@@ -401,7 +399,6 @@ namespace Monolith
             return "<color=" + (fresh ? Unchanged : Val) + ">" + Esc(text) + "</color>" + cursor;
         }
 
-        // a line of text, as far right as the screen goes: a dialog can be dragged out of the menu's window
         // to the nearest whole pixel, a half always up: Mathf.Round takes a half to the even number, so a box whose middle
         // falls on a half pixel jumped a pixel back and forth with every pixel the dialog moved
         private static float Px(float v) { return Mathf.Floor(v + 0.5f); }
@@ -410,6 +407,7 @@ namespace Monolith
         // the letters keep their shape instead of shimmering
         private static void Label(Rect r, string rich, GUIStyle st) { GUI.Label(new Rect(Px(r.x), Px(r.y), r.width, r.height), rich, st); }
 
+        // a line of text, as far right as the screen goes: a dialog can be dragged out of the menu's window
         private void Line(float x, float y, string rich) { Label(new Rect(x, y, Mathf.Max(_win.xMax, Screen.width) - x, _ch), rich, _st); }
 
         // a word in the middle of a panel's bottom line, as Far puts its totals there
@@ -434,10 +432,10 @@ namespace Monolith
 
         // a page's scroll bar, held with the mouse: the cursor goes to the row at that height of the bar
         private bool _barHeld;
-        private Rect PageBar(MenuPage page) { return Scrolls ? new Rect(BarX(_pageR.xMax), _rowY0, _cw * BarW, _visRows * _ch) : new Rect(); }
+        private Rect PageBar() { return Scrolls ? new Rect(BarX(_pageR.xMax), _rowY0, _cw * BarW, _visRows * _ch) : new Rect(); }
         private void BarTo(MenuPage page, int ci, float y)
         {
-            Rect b = PageBar(page);
+            Rect b = PageBar();
             float f = Mathf.Clamp01((y - b.y - _ch) / Mathf.Max(1f, b.height - 2f * _ch));
             Move(page, ci, Mathf.RoundToInt(f * (_vis.Count - 1)) - Mathf.Max(ci, 0));
         }
@@ -467,7 +465,6 @@ namespace Monolith
             Fill(new Rect(x, Px(by), w, Px(bh)), Frame);
         }
 
-        // A section heading as Far heads a column: its name alone, in the middle, in the color of a column title.
         // a part of a dialog starts at a line across it joined to its frame, its name in the middle of the line, as
         // modern Far splits its dialogs (╟──── Markers ────╢)
         private void Divider(float y, string title)
@@ -480,6 +477,7 @@ namespace Monolith
             Label(new Rect(x, y, w + 2f, _ch), "<color=" + Txt + ">" + Esc(title) + "</color>", _st);
         }
 
+        // A section heading as Far heads a column: its name alone, in the middle, in the color of a column title.
         private void Heading(Rect row, string title)
         {
             float x0 = _pageR.x + _cw, x1 = _pageR.xMax - _cw;
@@ -517,7 +515,7 @@ namespace Monolith
             _behindR = _pageR;
             if (page != null && page.Dialog && !_searching)
             {
-                // a box over the menu, its rows one under the other and the samples under them
+                // a box over the menu, its rows one under the other and the samples above them
                 // the frame takes a row above the rows and one under them; samples take their rows and a line more
                 float samples = page.Draw != null ? page.SampleRows() : 0f;
                 // as tall as its rows need, up to the screen's height: no scroll bar in a dialog
@@ -583,7 +581,7 @@ namespace Monolith
             }
             else if (ev.type == EventType.ScrollWheel) { if (!binding) Wheel(page, ci, ev.delta.y > 0 ? 3 : -3, ev.mousePosition); ev.Use(); }
             else if (ev.type == EventType.MouseDown && ev.button == 0 && !binding && page.Dialog && !_searching && DialogGrip().Contains(ev.mousePosition)) { _dlgDrag = true; _dlgGrab = ev.mousePosition - _dlgMoved; ev.Use(); }
-            else if (ev.type == EventType.MouseDown && ev.button == 0 && !binding && PageBar(page).Contains(ev.mousePosition)) { _barHeld = true; BarTo(page, ci, ev.mousePosition.y); ev.Use(); }
+            else if (ev.type == EventType.MouseDown && ev.button == 0 && !binding && PageBar().Contains(ev.mousePosition)) { _barHeld = true; BarTo(page, ci, ev.mousePosition.y); ev.Use(); }
             else if (ev.type == EventType.MouseDown) { if (!binding) Click(ev.mousePosition, page, ev.button); ev.Use(); if (!Opened) return; }
             else if (ev.type == EventType.MouseDrag && _dlgDrag) { _dlgMoved = ev.mousePosition - _dlgGrab; ev.Use(); }
             else if (ev.type == EventType.MouseDrag) { if (_barHeld) BarTo(page, ci, ev.mousePosition.y); else if (_dragRow != null) Slide(_dragRow, ev.mousePosition.x, page); ev.Use(); }
@@ -687,7 +685,7 @@ namespace Monolith
                 Box(DialogFrame(), Lang.T(page.Path[page.Path.Length - 1]), false, Panel);
             }
             _pageR = pageR;
-            int cols = ColsFor(page), vis = _visRows;
+            int cols = ColsFor(), vis = _visRows;
             for (int i = 0; i < vis && page.Top + i < _vis.Count; i++)
             {
                 int idx = page.Top + i; MenuRow row = _vis[idx];
@@ -797,17 +795,12 @@ namespace Monolith
                     string act = Lang.T(row.Label);
                     if (row == _editRow) return "<color=" + Mint + ">" + Esc(act) + ": </color>" + Typing(Fit(_edit, cols - act.Length - 4), false);
                     if (row == _armed) return "<color=" + Hot + ">" + Esc(Pad(act + Lang.T(_armedByClick ? ": click again" : ": E again"), cols)) + "</color>";
-                    if (row.Take == null && row.Dyn != null)   // a line to read (credits): the text, its value on the right, nothing to press
-                    {
-                        string v = ""; try { v = row.Dyn() ?? ""; } catch (Exception e) { Warn("a row's value", e); }
-                        return "<color=" + Mint + ">" + Esc(Pad(act, cols - v.Length)) + "</color><color=" + Dim + ">" + Esc(v) + "</color>";
-                    }
-                    if (row.Take == null) return "<color=" + Dim + ">" + Esc(Fit(act, cols)) + "</color>";   // a line of text a mod put on its page
-                    if (row.Dyn != null)
+                    if (row.Dyn != null)   // its value on the right, with or without something to press (credits: nothing)
                     {
                         string b = ""; try { b = row.Dyn() ?? ""; } catch (Exception e) { Warn("a row's value", e); }
                         return "<color=" + Mint + ">" + Esc(Pad(act, cols - b.Length)) + "</color><color=" + Dim + ">" + Esc(b) + "</color>";
                     }
+                    if (row.Take == null) return "<color=" + Dim + ">" + Esc(Fit(act, cols)) + "</color>";   // a line of text a mod put on its page
                     // done on the spot: no ►, which means a page opens
                     return "<color=" + Mint + ">" + Esc(act) + "</color>";
                 }
@@ -958,7 +951,7 @@ namespace Monolith
             float a, b;
             if (!IsSlider(row, out a, out b)) return;
             float travel = (BarCells - 1) * _cw;
-            float f = Mathf.Clamp01((mouseX - SliderX(ColsFor(page)) - _cw * 0.5f) / travel);
+            float f = Mathf.Clamp01((mouseX - SliderX(ColsFor()) - _cw * 0.5f) / travel);
             float df = Mathf.Clamp01((Convert.ToSingle(row.Entry.DefaultValue) - a) / (b - a));
             try
             {
@@ -973,7 +966,7 @@ namespace Monolith
         private bool OnBar(MenuRow row, float mouseX, MenuPage page)
         {
             if (!IsSlider(row, out _, out _)) return false;
-            float x0 = SliderX(ColsFor(page));
+            float x0 = SliderX(ColsFor());
             return mouseX >= x0 - _cw * 0.5f && mouseX <= x0 + (BarCells + 0.5f) * _cw;
         }
 
@@ -1174,9 +1167,8 @@ namespace Monolith
             if (_page != null && _page.Parent != null) _page = _page.Parent; else _inNav = true;
         }
 
-        // R resets the row under the mouse when there is one, else the row the cursor is on
-        // the row under the mouse as last drawn: a key press does not always carry where the mouse is, and then R reset the
-        // row the keyboard cursor was on instead of the one you pointed at
+        // R resets the row under the mouse when there is one, else the row the cursor is on. The mouse as last drawn: a key
+        // press does not always carry where it is.
         private MenuRow ResetTarget(Vector2 mouse, MenuPage page, MenuRow cursor)
         {
             int at = RowAt(mouse, page);
@@ -1221,7 +1213,7 @@ namespace Monolith
             // a key comes as two events, the key and then the character it types: the character of the key that just
             // started or ended an edit is not typed into anything
             if (k == KeyCode.None && Time.frameCount == _modeFrame) { ev.Use(); return; }
-            // the escape that closed a menu opened from here (and brought this one back) is not for this one too
+            // the menu's own key set to Escape: the press that opened it does not close it again
             if (k == KeyCode.Escape && Time.frameCount - _openFrame <= 1) { ev.Use(); return; }
             // a key being picked
             if (_capture)
@@ -1287,8 +1279,7 @@ namespace Monolith
             // reset: the row under the mouse, wherever the keys are; without one, the cursor's row on the page
             if (k == KeyCode.Delete)
             {
-                int at = RowAt(_lastMouse, page);
-                MenuRow r = at >= 0 ? _vis[at] : _inNav ? null : row;
+                MenuRow r = ResetTarget(_lastMouse, page, _inNav ? null : row);
                 if (r != null) Default(r);
                 ev.Use(); return;
             }
@@ -1529,7 +1520,7 @@ namespace Monolith
             if (chat != null) h.Patch(chat, new HarmonyMethod(me, nameof(ChatPrefix)));
         }
 
-        private static bool ChatPrefix() { return !BundleMenu.IsOpen; }
+        private static bool ChatPrefix() { return !BundleMenu.Opened; }
 
         // Other mods' prefixes on the chat's Update still run when ours skips it: ChatCommands opens the chat on "/", which is
         // the menu's search key. The first time the menu opens, each of those prefixes gets this one
@@ -1557,11 +1548,11 @@ namespace Monolith
 
         private static bool PausePrefix(PauseManager __instance)
         {
-            if (!BundleMenu.IsOpen) return true;
+            if (!BundleMenu.Opened) return true;
             __instance.pause = true;
             return false;
         }
 
-        private static bool EscapePrefix() { return !BundleMenu.IsOpen && !BundleMenu.SwallowEscape; }
+        private static bool EscapePrefix() { return !BundleMenu.Opened && !BundleMenu.EscHeld; }
     }
 }

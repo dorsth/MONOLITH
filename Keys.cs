@@ -20,7 +20,6 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
-using System.Reflection.Emit;
 using BepInEx.Configuration;
 using HarmonyLib;
 using UnityEngine;
@@ -195,16 +194,16 @@ namespace Monolith
                 if (a == null) return;
                 if (string.IsNullOrEmpty(path) || path == a.bindings[i].path) a.RemoveBindingOverride(i);
                 else a.ApplyBindingOverride(i, path);
-                PlayerPrefs.SetString((a.actionMap != null ? a.actionMap.ToString() : null) + a.name + i, a.bindings[i].overridePath ?? "");
+                PlayerPrefs.SetString(GameConfig.BindKey(a, i), a.bindings[i].overridePath ?? "");
                 PlayerPrefs.Save();
             }
             catch (Exception x) { BundlePlugin.Log.LogWarning("Keys: Swap weapons could not be set to " + path + ": " + x.Message); }
         }
 
-        /// <summary>The value a key just pressed gives a row. On Swap weapons either wheel direction means the whole wheel.</summary>
         // "no key": an extra jump with no key is simply not set; a taunt or swap set to none turns the game's own key off
         internal static string NoKey(ConfigEntryBase row) { return row == Jump1 || row == Jump2 ? "" : Off; }
 
+        /// <summary>The value a key just pressed gives a row. On Swap weapons either wheel direction means the whole wheel.</summary>
         internal static string Taken(ConfigEntryBase row, string got)
         {
             if (row != Swap || got == null || !got.StartsWith(Wheel, StringComparison.Ordinal)) return got;

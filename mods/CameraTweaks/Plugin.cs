@@ -128,7 +128,7 @@ namespace CameraTweaks
         }
     }
 
-    // The four parts of the camera roll the game adds up in HandleCameraController and SideTilt: set to nothing when off.
+    // The four parts of the camera roll the game adds up in HandleCameraController and SideTilt: set to nothing while No Tilt is on.
     internal static class Roll
     {
         private static readonly AccessTools.FieldRef<FirstPersonController, float> Tilt = AccessTools.FieldRefAccess<FirstPersonController, float>("tiltAmount");
@@ -150,7 +150,7 @@ namespace CameraTweaks
     }
 
     // Each camera shake in the movement code is a call to DOPunchRotation (and the hard landing a DOLocalRotate). Those
-    // calls are swapped for ones that only shake when that setting is on, by where they are in the game's code.
+    // calls are swapped for ones that only shake while that setting is off, by where they are in the game's code.
     internal static class Shakes
     {
         private static readonly MethodInfo Punch = AccessTools.Method(typeof(ShortcutExtensions), "DOPunchRotation", new[] { typeof(Transform), typeof(Vector3), typeof(float), typeof(int), typeof(float) });

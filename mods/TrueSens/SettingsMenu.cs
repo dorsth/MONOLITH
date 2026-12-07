@@ -148,7 +148,7 @@ namespace TrueSens
         private SettingsMenu.Kind kind;
         private Slider slider;
         private TextMeshProUGUI label, value;
-        private Behaviour gameText;
+        private ChangeTextValue gameText;
         private string labelBefore;
         private float minBefore, maxBefore;
         private bool wholeBefore, applied, ready, busy;
@@ -313,7 +313,7 @@ namespace TrueSens
             if (gameText != null)
             {
                 gameText.enabled = true;
-                ((ChangeTextValue)gameText).ChangeIntValue(slider);
+                gameText.ChangeIntValue(slider);
             }
         }
 
@@ -336,7 +336,6 @@ namespace TrueSens
                 case SettingsMenu.Kind.Cm: return Plugin.Cm360.Value;
                 case SettingsMenu.Kind.Ads: return Plugin.AdsMult.Value;
                 case SettingsMenu.Kind.Scoped: return Plugin.ScopedMult.Value;
-                case SettingsMenu.Kind.Dpi: return Plugin.Dpi.Value;
                 default: return Plugin.HipSens();
             }
         }

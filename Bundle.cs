@@ -21,18 +21,17 @@ namespace Monolith
     [BepInDependency(ModMenuGuid, BepInDependency.DependencyFlags.SoftDependency)]
     public sealed class BundlePlugin : BaseUnityPlugin
     {
-        public const string Guid = "dorsth.straftat.monolith", Name = "MONOLITH", Version = "2.6.9";
+        public const string Guid = "dorsth.straftat.monolith", Name = "MONOLITH", Version = "2.7.0";
         // filled in by build.sh: the mods and versions this file was built from
         internal const string Contents = "@CONTENTS@";
 
         // the stand-in for Mod Menu in modmenu/: loaded first, so the mods in here that talk to Mod Menu find it
         internal const string ModMenuGuid = "kestrel.straftat.modmenu";
         internal static BepInEx.Logging.ManualLogSource Log;
-        internal static BundlePlugin I;   // runs the update check, which waits on the web
 
         private void Awake()
         {
-            Log = Logger; I = this;
+            Log = Logger;
             Logger.LogInfo(Name + " " + Version + " loaded. Dorsth was here.");
             Logger.LogInfo("It holds: " + Contents);
             // as the mods in here do: the object BepInEx keeps its plugins on is hidden, so the game does not destroy it

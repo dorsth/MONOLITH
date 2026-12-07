@@ -49,7 +49,7 @@ namespace Monolith
             foreach (InputAction a in pc.asset) yield return a;
         }
 
-        private static string BindKey(InputAction a, int i) { return (a.actionMap != null ? a.actionMap.ToString() : null) + a.name + i; }
+        internal static string BindKey(InputAction a, int i) { return (a.actionMap != null ? a.actionMap.ToString() : null) + a.name + i; }
 
         /// <summary>The game's settings and keybinds as they are now, into a config.</summary>
         internal static void Capture(Dictionary<uint, string> into)
@@ -130,6 +130,7 @@ namespace Monolith
             foreach (DisplayLoadValues d in Resources.FindObjectsOfTypeAll<DisplayLoadValues>())
             {
                 if (d == null || !d.gameObject.scene.IsValid()) continue;
+                // TrueSens holds the sensitivity sliders while it is on: the game's values would go into its settings
                 try
                 {
                     System.Collections.IEnumerator e = Traverse.Create(d).Method("LoadValues").GetValue<System.Collections.IEnumerator>();

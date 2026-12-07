@@ -18,16 +18,12 @@ using BepInEx.Configuration;
 using BepInEx.Logging;
 using ComputerysModdingUtilities;
 using DG.Tweening;
-using FishNet.Object;
 using HarmonyLib;
 using TMPro;
 using UnityEngine;
-using UnityEngine.Experimental.Rendering;
 using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
-using UnityStandardAssets.Effects;
-using VLB;
 using Water = UnityStandardAssets.Water.Water;
 using PP = UnityEngine.Rendering.PostProcessing;
 using WaterBasic = UnityStandardAssets.Water.WaterBasic;
@@ -35,8 +31,8 @@ using PlanarReflection = UnityStandardAssets.Water.PlanarReflection;
 
 [assembly: AssemblyTitle("DorsthTweaks")]
 [assembly: AssemblyDescription("Small client-side tweaks for STRAFTAT: bullet trails, HUD, prompts, menus and performance.")]
-[assembly: AssemblyVersion("1.5.3.0")]
-[assembly: AssemblyFileVersion("1.3.7.0")]
+[assembly: AssemblyVersion("1.5.4.0")]
+[assembly: AssemblyFileVersion("1.5.4.0")]
 
 // Only changes what you see on your own screen, so matchmaking with unmodded players still works.
 [assembly: StraftatMod(isVanillaCompatible: true)]
@@ -49,7 +45,7 @@ namespace DorsthTweaks
     {
         public const string Guid = "dorsth.straftat.dorsthtweaks";
         public const string Name = "DorsthTweaks";
-        public const string Version = "1.5.3";
+        public const string Version = "1.5.4";
 
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> Detail;
@@ -271,10 +267,10 @@ namespace DorsthTweaks
             // and are set from Reduce VFX+.
             FewerEffects = Config.Bind(Map, "Reduce VFX+", false,
                 "More FPS. No shadows, rain, light rays, anti-aliasing, screen effects (color grading stays) or kill grey-out. Fewer lights and particles, still water, simpler far models, no stutter on your first hit.");
-            // forward rendering and the soft fill light come with this setting (Ultimate Tweaks' Visual part)
+            // forward rendering and the soft fill light come with this setting
             NoPostProcessing = Config.Bind(Map, "No Post-Processing", false,
                 "More FPS. Every screen effect is off (color grading, bloom, ambient occlusion, vignette, anti-aliasing), the menus' blur too, rendering is plainer, and a soft light takes the place of the brightness they gave. The game's brightness slider does nothing then.");
-            // Ultimate Tweaks: every fix in it is this one setting
+            // Ultimate Tweaks: every fix in it is this one setting, except its three lobby fixes, which are always on
             UltimateTweaksOn = Config.Bind(Map, "Ultimate Tweaks", true,
                 "More FPS and fewer stutters: about 30 fixes to the game's own code (garbage, needless work every frame, the voice key freeze, code compiled at start, fewer worker threads). Nothing you see, hear or send changes.");
             if (IsTrue(Old(Map, "Reduce Effects")) || IsTrue(Old(Map, "Performance Mode"))
@@ -502,11 +498,6 @@ namespace DorsthTweaks
         }
     }
 
-    /// <summary>
-    /// A weapon that starts with no parent, like one lying loose when you join mid-match, made the game's
-    /// ItemBehaviour.Start throw on transform.parent.up and skip the rest of its setup. Its floating bob is skipped
-    /// for the moment Start runs and started here instead, with the world's up.
-    /// </summary>
     /// <summary>Mutes other players: their voice, their chat messages and their taunts. Only what reaches you changes.</summary>
     internal static class Mute
     {
@@ -552,6 +543,11 @@ namespace DorsthTweaks
         }
     }
 
+    /// <summary>
+    /// A weapon that starts with no parent, like one lying loose when you join mid-match, made the game's
+    /// ItemBehaviour.Start throw on transform.parent.up and skip the rest of its setup. Its floating bob is skipped
+    /// for the moment Start runs and started here instead, with the world's up.
+    /// </summary>
     internal static class LooseItems
     {
         internal static void Install()
@@ -905,10 +901,11 @@ namespace DorsthTweaks
 
         internal static void Install()
         {
-            // only hooked while a hitmarker setting is changed from its default
+            // The shotgun (and any other gun with a black hitmarker) shows the same hitmarker and colors as every other gun,
+            // so this hook is on even with every setting at its default.
             GameHook.Add(typeof(ShortcutExtensions), "DOPunchScale",
                 new[] { typeof(Transform), typeof(Vector3), typeof(float), typeof(int), typeof(float) },
-                typeof(Hitmarkers), null, "PunchPostfix", Needed);
+                typeof(Hitmarkers), null, "PunchPostfix", () => true);
             DorsthTweaksPlugin.HitmarkerWidth.SettingChanged += (sender, args) => GameHook.RefreshAll();
             // a new look is drawn a moment after the sliders stop moving, not on the next hit
             foreach (ConfigEntryBase e in new ConfigEntryBase[] { DorsthTweaksPlugin.HitmarkerWidth, DorsthTweaksPlugin.HitmarkerLength, DorsthTweaksPlugin.HitmarkerGap, DorsthTweaksPlugin.HitmarkerEnds })
@@ -933,10 +930,6 @@ namespace DorsthTweaks
             Canvas.preWillRenderCanvases += PaintNow;
             _listening = true;
         }
-
-        // The shotgun (and any other gun with a black hitmarker) shows the same hitmarker and colors as every other gun,
-        // so this hook is on even with every setting at its default.
-        private static bool Needed() { return true; }
 
         private static float _prepareAt = -1f;
 
@@ -1112,7 +1105,7 @@ namespace DorsthTweaks
         /// </summary>
         internal static int Prepare()
         {
-            if (!Needed() || Hidden) return 0;
+            if (Hidden) return 0;
             bool resize = Resized();
             float gap = Gap;
             Common();
@@ -1602,7 +1595,6 @@ namespace DorsthTweaks
             return c;
         }
 
-        /// <summary>The picture's pixels. Game pictures usually can't be read directly, so it's drawn into a copy first.</summary>
         private static readonly Dictionary<Sprite, Color[]> Pixels = new Dictionary<Sprite, Color[]>();
 
         internal static bool AnyDoomed { get { return Doomed.Count > 0; } }
@@ -2002,7 +1994,7 @@ namespace DorsthTweaks
         // the same frame (a fast gun at a low frame rate, a laggy player) each keep their own: a hit nearer than the
         // trail's end starts no new trail and doesn't shorten it. Trail Width and Trail Opacity are applied here too
         // (at 1 the trail is the game's). Always on.
-        private struct Last { public float At; public Vector3 From, End; public LineRenderer Line; }
+        private struct Last { public Vector3 From, End; public LineRenderer Line; }
         // this frame's trails by gun, emptied when a new frame starts
         private static readonly Dictionary<int, Last> LastTrail = new Dictionary<int, Last>();
         private static int _trailFrame = -1;
@@ -2035,7 +2027,6 @@ namespace DorsthTweaks
                             last.Line.SetPosition(1, hitPoint);
                             last.End = hitPoint;
                         }
-                        last.At = Time.unscaledTime;
                         LastTrail[key] = last;
                         return false;
                     }
@@ -2058,7 +2049,7 @@ namespace DorsthTweaks
                     if (fade != null) { Color f = fade.color; f.a *= opacity; fade.color = f; }
                 }
                 UnityEngine.Object.Destroy(obj, __instance is BeamGun ? 1.2f : 0.4f);
-                LastTrail[key] = new Last { At = Time.unscaledTime, From = from, End = hitPoint, Line = line };
+                LastTrail[key] = new Last { From = from, End = hitPoint, Line = line };
                 return false;
             }
             catch (Exception e) { DorsthTweaksPlugin.LogErrorOnce(e); return true; }
@@ -2427,8 +2418,7 @@ namespace DorsthTweaks
             if (!Originals.TryGetValue(text, out face)) Originals[text] = face = text.color;
             Color glowNow = setting.IsDefault ? game.GetColor(ShaderUtilities.ID_OutlineColor) : setting.Like(game.GetColor(ShaderUtilities.ID_OutlineColor));
             text.color = Color.Lerp(face, new Color(glowNow.r, glowNow.g, glowNow.b, face.a), tint);
-            float thicker = 1f;
-            if (setting.IsDefault && thicker == 1f)
+            if (setting.IsDefault)
             {
                 if (!changedBefore) return;
                 Material copy = Copies[text];
@@ -2445,8 +2435,7 @@ namespace DorsthTweaks
                 GameMaterials[text] = game;
                 Copies[text] = mine;
             }
-            Color glow = game.GetColor(ShaderUtilities.ID_OutlineColor);
-            mine.SetColor(ShaderUtilities.ID_OutlineColor, setting.IsDefault ? glow : setting.Like(glow));
+            mine.SetColor(ShaderUtilities.ID_OutlineColor, glowNow);
             mine.SetFloat(ShaderUtilities.ID_OutlineWidth, game.GetFloat(ShaderUtilities.ID_OutlineWidth));
             if (text.fontSharedMaterial != mine) text.fontSharedMaterial = mine;
             text.UpdateMeshPadding();
@@ -4086,7 +4075,7 @@ namespace DorsthTweaks
             typeof(PP.MotionBlur), typeof(PP.DepthOfField), typeof(PP.ChromaticAberration), typeof(PP.Grain) };
         private static readonly string[] EffectWords = { "fx", "vfx", "flash", "explosion", "impact", "particle", "spark", "smoke" };
 
-        // what was switched off and how it was before (Perf's No Post-Processing reads these to know what's the game's own)
+        // what was switched off and how it was before
         internal static readonly Dictionary<PP.PostProcessEffectSettings, bool> Switched = new Dictionary<PP.PostProcessEffectSettings, bool>();
         internal static readonly Dictionary<PP.PostProcessLayer, PP.PostProcessLayer.Antialiasing> AaModes = new Dictionary<PP.PostProcessLayer, PP.PostProcessLayer.Antialiasing>();
         private static readonly List<FirstPersonController> Players = new List<FirstPersonController>();
@@ -4170,10 +4159,6 @@ namespace DorsthTweaks
             };
         }
 
-        /// <summary>
-        /// Before the last map is freed: the prefab lights that were switched off are let go of, so a gone map's
-        /// effects aren't kept in memory by this list. AfterLoad switches the ones still there off again right after.
-        /// </summary>
         // Shot glass: the pieces on the ground halve the frame rate (1200 to about 600 FPS). The game's ShatterableGlass
         // cuts a pane into up to 36 pieces, each a new object with its own mesh (never freed), two materials, a box
         // collider and a rigidbody with ContinuousDynamic collision. The pieces don't block bullets. Here the pane
@@ -4235,6 +4220,10 @@ namespace DorsthTweaks
             catch (Exception e) { DorsthTweaksPlugin.LogErrorOnce(e); return true; }
         }
 
+        /// <summary>
+        /// Before the last map is freed: the prefab lights that were switched off are let go of, so a gone map's
+        /// effects aren't kept in memory by this list. AfterLoad switches the ones still there off again right after.
+        /// </summary>
         internal static void ReleasePrefabLights()
         {
             foreach (Light l in Darkened) if (l != null) l.enabled = true;
@@ -4586,12 +4575,6 @@ namespace DorsthTweaks
 
     // ==================================================================== quality settings
 
-    /// <summary>
-    /// Unity's quality settings on top of the game's own: Reduce Effects turns off real time shadows, MSAA and
-    /// the reflection probes that redraw while you play.
-    /// The game's values are kept and put back when a setting goes off. When the game
-    /// sets a new quality level (its own setting), those are its values now and these go on top again.
-    /// </summary>
     // Reduce VFX+ (and No Post-Processing, its own setting), what PerfLog's benchmark found costs frames and PerfTest tried in matches (more FPS each, in
     // brackets the average over 5 maps):
     //   every post-processing effect but color grading off, auto exposure too (Effects; color grading carries the
@@ -4763,6 +4746,12 @@ namespace DorsthTweaks
         }
     }
 
+    /// <summary>
+    /// Unity's quality settings on top of the game's own: Reduce Effects turns off real time shadows, MSAA and
+    /// the reflection probes that redraw while you play.
+    /// The game's values are kept and put back when a setting goes off. When the game
+    /// sets a new quality level (its own setting), those are its values now and these go on top again.
+    /// </summary>
     internal static class Quality
     {
         private static bool _saved;
@@ -5013,17 +5002,8 @@ namespace DorsthTweaks
             foreach (int id in Drop)
             {
                 Texture2D c = Copies[id];
-                if ((object)c != null)
-                {
-                    int cid = c.GetInstanceID();
-                    CopyIds.Remove(cid);
-                    OwnIdOf.Remove(cid);
-                    Originals.Remove(cid);
-                    if (c) UnityEngine.Object.Destroy(c);
-                    dropped++;
-                }
-                Copies.Remove(id);
-                ShapeOf.Remove(id);
+                if ((object)c != null) dropped++;
+                Forget(id, c);
             }
             Drop.Clear();
             foreach (Texture2D c in Copies.Values) if (c) kept++;

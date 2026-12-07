@@ -52,18 +52,17 @@ namespace CombatSounds
 
             // the sound folders sit next to the mod (in its own folder, not loose in plugins)
             string root = Path.GetDirectoryName(Info.Location);
-            if (string.Equals(Path.GetFullPath(root).TrimEnd('\\', '/'), Path.GetFullPath(Paths.PluginPath).TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase))
-                root = Path.Combine(root, Name);
+            bool loose = string.Equals(Path.GetFullPath(root).TrimEnd('\\', '/'), Path.GetFullPath(Paths.PluginPath).TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase);
 #if DORSTH_BUNDLE
             // built into the bundle. The folder CombatSounds had on its own comes first: it is where your own sounds are, and
             // a sound you picked that is not found would be forgotten. Without it: the folder the bundle came with.
-            string here = Path.GetDirectoryName(Info.Location);
-            bool loose = string.Equals(Path.GetFullPath(here).TrimEnd('\\', '/'), Path.GetFullPath(Paths.PluginPath).TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase);
-            string own = Path.Combine(Paths.PluginPath, Name), with = loose ? Path.Combine(here, Path.GetFileNameWithoutExtension(Info.Location)) : here;
+            string own = Path.Combine(Paths.PluginPath, Name), with = loose ? Path.Combine(root, Path.GetFileNameWithoutExtension(Info.Location)) : root;
             root = with;
             foreach (string c in new[] { own, with, Path.Combine(Paths.PluginPath, "MONOLITH"), Path.Combine(Paths.PluginPath, "DorsthBundle") })
                 if (Directory.Exists(Path.Combine(c, "HitSounds")) && Directory.GetFiles(Path.Combine(c, "HitSounds")).Length > 0) { root = c; break; }
             Log.LogInfo("Sounds from " + root);
+#else
+            if (loose) root = Path.Combine(root, Name);
 #endif
 
             string kills = Path.Combine(root, "KillSounds");

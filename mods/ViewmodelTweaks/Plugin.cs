@@ -106,7 +106,7 @@ namespace ViewmodelTweaks
         // Your arms hang under that object too (BobPosition/FPArms), and a mesh with bones takes its bones' places once a
         // frame, before any camera starts drawing. A move made only while the main camera draws leaves the arms at their
         // real size. So the move is made one step earlier: after every script of the frame has run and just before the
-        // engine takes the bones' places. Unity's own frame loop gets two steps of this mod: one there, one right after
+        // engine takes the bones' places. Unity's own frame loop gets steps of this mod: one there, one right after
         // the frame is drawn.
         private sealed class PoseStep { }
         private sealed class UnposeStep { }
@@ -114,7 +114,7 @@ namespace ViewmodelTweaks
         private static int _poseFrame = -1, _loopTries;
         private static bool _loopIn, _loopBroken;
 
-        /// <summary>Puts this mod's two steps into Unity's frame loop (or takes them out). False when the loop is not built as expected.</summary>
+        /// <summary>Puts this mod's steps into Unity's frame loop (or takes them out). False when the loop is not built as expected.</summary>
         private static bool LoopSet(bool on)
         {
             try
@@ -659,7 +659,7 @@ namespace ViewmodelTweaks
         }
 
         // Everything this mod needs the first time you hold a weapon is made at game start instead: the weapon name tables
-        // (51 names worked out from the list of weapons) and the machine code of its own methods. Measured before: 2.2 ms in
+        // (the names worked out from the list of weapons) and the machine code of its own methods. Measured before: 2.2 ms in
         // the frame of the first weapon of a session, in the middle of a take.
         private static void Ready()
         {

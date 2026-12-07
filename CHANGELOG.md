@@ -1,5 +1,10 @@
 # MONOLITH changelog
 
+## 2.7.0
+- Code cleanup in the menu, configs, keys and the mods inside: code that could not run, code that was there twice and comments that no longer fit are gone. Nothing works differently.
+- DorsthTweaks 1.5.4, MatchStats 1.0.8, TrueSens 1.2.7: code cleanup.
+- Holds: CameraTweaks 1.2.4, CombatSounds 1.1.9, DorsthTweaks 1.5.4, MatchStats 1.0.8, NoGore 1.3.7, TrueSens 1.2.7, ViewmodelTweaks 2.0.8, ezCrosshair 1.3.7.
+
 ## 2.6.9
 - DorsthTweaks 1.5.3: Ultimate Tweaks has a fix for the kill camera. When you are dead and nobody is left alive, a mouse click or the free cam key no longer writes an error to the log. The camera stays on the player it was watching, as before.
 - Holds: CameraTweaks 1.2.4, CombatSounds 1.1.9, DorsthTweaks 1.5.3, MatchStats 1.0.7, NoGore 1.3.7, TrueSens 1.2.6, ViewmodelTweaks 2.0.8, ezCrosshair 1.3.7.

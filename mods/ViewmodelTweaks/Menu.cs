@@ -6,7 +6,6 @@ using System.Collections.Generic;
 using System.Linq;
 using BepInEx.Configuration;
 using ModMenu.Api;
-using ModMenu.Behaviours.OptionList;
 using ModMenu.Behaviours.OptionList.Dummies;
 using ModMenu.Behaviours.OptionList.ValueControllers;
 using UnityEngine;

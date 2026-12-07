@@ -1,4 +1,4 @@
-// MONOLITH - the pictures beside a page: what a setting will look like. Dorsth was here.
+// MONOLITH - the pictures in a dialog, above its rows: what a setting will look like. Dorsth was here.
 //
 // Drawn only while the menu is open on that page. Each one uses what the game or the mod itself uses, not a copy made
 // for the menu: the crosshair's own picture and size, the hitmarker picture the mod makes for the current settings,

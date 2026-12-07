@@ -1,6 +1,7 @@
 // Ultimate Tweaks - performance fixes to the game's code. Dorsth was here.
-// Part of DorsthTweaks. One setting, "Ultimate Tweaks", switches every tweak here on or off. None of them changes what
-// you see or hear, hit registration, damage, or what is sent to other players.
+// Part of DorsthTweaks. One setting, "Ultimate Tweaks", switches every tweak here on or off, except the three lobby
+// fixes (LobbyLeaveFix, LobbyStaleIds, LobbyStaleRows), which are always on. None of the others changes what you see or
+// hear, hit registration, damage, or what is sent to other players.
 // Forward rendering (with the depth picture kept) and the soft fill light come with DorsthTweaks' No Post-Processing;
 // switching the post-processing layers off is DorsthTweaks' own code.
 // Every tweak has a name, so a benchmark (Ultimate Diag) can run them one by one through Test(); that is never saved.
@@ -20,12 +21,12 @@ namespace UltimateTweaks
 {
     internal sealed class TweaksPlugin : MonoBehaviour
     {
-        public const string Guid = "dorsth.straftat.ultimatetweaks";   // the Harmony id, as before
+        public const string Guid = "dorsth.straftat.ultimatetweaks";   // the Harmony id: other mods may know it
         internal static ManualLogSource L; internal static TweaksPlugin I;
         /// DorsthTweaks' "Ultimate Tweaks" setting.
         internal static ConfigEntry<bool> Master;
         /// Benchmarks only (Ultimate Diag, by reflection through Test). Empty = normal; "none" = every tweak off; tweak names
-        /// joined with '+' = only those; "tier:Safe" / "tier:Experimental" / "tier:All" as before. Never saved.
+        /// joined with '+' = only those; "tier:Safe" / "tier:Experimental" / "tier:All". Never saved.
         internal static string Solo = "";
         static readonly Dictionary<string, string> tierOf = new Dictionary<string, string>();
 
@@ -154,7 +155,7 @@ namespace UltimateTweaks
             }
             if (camDepth.Count > 32) camDepth.RemoveAll(c => c == null);   // cameras of players long gone
         }
-        // The Visual tweaks are meant for the map. Cameras and lights that belong to menus, the HUD or a render-to-texture view are left as the game made them,
+        // Forward rendering and the fill light are meant for the map. Cameras and lights that belong to menus, the HUD or a render-to-texture view are left as the game made them,
         // because menu and HUD parts can depend on their lighting and post-processing.
         internal static bool WorldCamera(Camera c)
         {
@@ -171,7 +172,7 @@ namespace UltimateTweaks
             Fullbright.Tick();
             // once more a few seconds after a scene loaded: by then the scene before it is gone and its objects are destroyed
             if (deadAgainAt > 0f && t >= deadAgainAt) { deadAgainAt = 0f; DeadInput(); DeadNet(); }
-            if (Dirty || t >= next || Camera.allCamerasCount != lastCamCount)   // a camera that came or went (respawn, kill cam) gets the light pass at once
+            if (Dirty || t >= next || Camera.allCamerasCount != lastCamCount)   // a camera that came or went (respawn, kill cam) gets forward rendering at once
             {
                 lastCamCount = Camera.allCamerasCount;
                 // A "full" pass re-reads settings and scene-wide state. It runs after a scene load, a settings change or
@@ -195,7 +196,6 @@ namespace UltimateTweaks
             // ---- forward rendering: comes with DorsthTweaks' No Post-Processing
             if (TweaksPlugin.Forward) { foreach (var c in Camera.allCameras) if (WorldCamera(c) && c.actualRenderingPath == RenderingPath.DeferredShading) { camPaths.Add(new KeyValuePair<Camera, RenderingPath>(c, c.renderingPath)); c.renderingPath = RenderingPath.Forward; } }
             else if (camPaths.Count > 0) { foreach (var kv in camPaths) if (kv.Key) kv.Key.renderingPath = kv.Value; camPaths.Clear(); }
-            // the depth picture for the cameras moved to the forward path (see ForwardRenderingKeepsDepth)
             if (camPaths.Count > 32) camPaths.RemoveAll(kv => kv.Key == null);   // cameras of players long gone (one more at every spawn)
             Depth();
             Doll(full);
@@ -342,7 +342,6 @@ namespace UltimateTweaks
         }
         static FieldInfo pendingField; static readonly List<int> goneIds = new List<int>();
         static readonly Dictionary<Type, FieldInfo[]> eventsOf = new Dictionary<Type, FieldInfo[]>();
-        // the library's table of spawned objects by id: entries whose object was destroyed with its scene (no despawn ever came for them)
         // every list, set and id table of networked objects an object manager of the library keeps (spawned, spawned locally, pending ...):
         // destroyed objects are taken out. Tables keyed by scene id are left alone.
         static readonly Dictionary<Type, FieldInfo[]> listsOf = new Dictionary<Type, FieldInfo[]>();
@@ -1408,7 +1407,7 @@ namespace UltimateTweaks
         // with a weapon type runs a lot of code for the first time, and the frame waits for the compiler (13 to 30 ms measured).
         // A helper thread compiles everything shortly after the game starts instead. Nothing is run, only compiled.
         static readonly string[] PreAssemblies = { "Assembly-CSharp", "Assembly-CSharp-firstpass", "FishNet.Runtime", "Heathen.Steamworks", "Heathen.Core", "DOTween", "ch.sycoforge.Decal", "LambdaTheDev.NetworkAudioSync", "LambdaTheDev.NetworkAudioSync.FishNet",
-            /* added in 0.8.19: the grenade and launcher physics, and the network library's helpers */ "Heathen.PhysKit", "GameKit.Dependencies", "GameKit.Utilities" };
+            /* the grenade and launcher physics, and the network library's helpers */ "Heathen.PhysKit", "GameKit.Dependencies", "GameKit.Utilities" };
         static bool preStarted;
         // Is a class's static start-up code harmless to run early and on another thread? Yes if every method it calls and every
         // constructor it runs belongs to the base library (mscorlib, System, System.Core, netstandard), and every static field it

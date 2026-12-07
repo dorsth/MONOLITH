@@ -8,7 +8,7 @@
 // Sensitivity and keybinds (the controls) are only loaded when "Include controls" is on; undoing a load always brings yours back.
 //
 // To pass one on it becomes one line of text on the clipboard: MONOLITH:<name>:<code>. The code is letters and digits
-// only, so a chat program cannot mangle it. Importing reads the clipboard, keeps what you had as "previous setup",
+// only, so a chat program cannot mangle it. Importing reads the clipboard, keeps what you had as "previous config",
 // and loads the new one.
 //
 // Saved profiles are lines of the same kind in BepInEx/config/dorsth.straftat.monolith.profiles.txt.
@@ -61,7 +61,7 @@ namespace Monolith
                 foreach (ConfigDefinition d in f.Keys)
                 {
                     ConfigEntryBase e = f[d];
-                    if (e == null || d.Section == "Internal" || d.Section == "Configs" || (kv.Key == BundlePlugin.Guid && d.Section == "Menu") || BundleMenu.Hidden.Contains(e) || e == BundleMenu.Key || e == Keys.Swap) continue;
+                    if (e == null || d.Section == "Internal" || d.Section == "Configs" || (kv.Key == BundlePlugin.Guid && d.Section == "Menu") || BundleMenu.Hidden.Contains(e) || e == BundleMenu.Key) continue;
                     if (d.Key == "Join Message") continue;
                     string desc = e.Description != null ? e.Description.Description : null;
                     if (desc != null && desc.IndexOf("Not used since", StringComparison.Ordinal) >= 0) continue;
@@ -286,7 +286,6 @@ namespace Monolith
             { "dorsth.straftat.dorsthtweaks", "Bullet Trails", "Hide My Trails", "true" },
             { "dorsth.straftat.dorsthtweaks", "HUD", "Static Hitmarkers", "true" },
             { "dorsth.straftat.dorsthtweaks", "HUD", "Same Headshot Animation", "true" },
-            { "dorsth.straftat.dorsthtweaks", "HUD", "Hitmarker Shotgun Color", "FFFFFFFF" },
             { "dorsth.straftat.dorsthtweaks", "HUD", "Hide Near Miss Vignette", "true" },
             { "dorsth.straftat.dorsthtweaks", "Interaction", "Hide Key Prompt", "true" },
             { "dorsth.straftat.dorsthtweaks", "Interaction", "Prompt Scale", "0.8" },
@@ -320,10 +319,7 @@ namespace Monolith
 
         private static string LoadMade(string name, string[,] rows)
         {
-            Profile p = Made(name, rows);
-            Put(Capture(Before)); Write(); _undone = false;
-            int n = Apply(p);
-            return Loaded(name, n) + Lang.T(WhatYouHad);
+            return Load(Made(name, rows));
         }
 
         /// <summary>Your setup as it is now, under your Steam name, as text on the clipboard.</summary>

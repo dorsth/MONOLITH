@@ -12,10 +12,9 @@
 //    death), a trade (killing the enemy who killed your teammate in the 3 seconds before), two or more kills in one take,
 //    a clutch (your team wins the take after you were the last one alive on it while two enemies were alive), and who
 //    was still alive at the end.
-// What is shown, only between rounds and after the match, never while anyone can play (no live health or damage of
-// others): a small board on the round-end screen (kills, deaths, damage in that round, that map, only), each name on
-// the game's own round-end screen with its kills this match next to it (as Kill Tracker did), and a full board on the
-// victory screen. The full one also goes to the BepInEx log.
+// What is shown: a small board on the round-end screen (kills, deaths, damage in that round, that map, only), a line
+// over each name on the Tab screen (kills, deaths and damage this match, counted live), and a full board on the
+// victory screen. The teams of the match go to the BepInEx log.
 // Cost: one dictionary write per health change; nothing per frame while you play; the boards draw only while shown.
 using System;
 using System.Collections.Generic;
@@ -38,7 +37,7 @@ namespace MatchStats
         internal sealed class P
         {
             public string Name = ""; public ulong Steam;
-            public int Kills, Deaths, Takes, Survived, OpenK, OpenD, Trades, Multi, Clutch;
+            public int Kills, Deaths, Survived, OpenK, OpenD, Trades, Multi, Clutch;
             public float Dmg;
             public int RoundKills; public bool Alive = true, LastAlive;
             public int RK, RD; public float RDmg;   // this round (this map) only: the round-end board
@@ -59,11 +58,11 @@ namespace MatchStats
         internal static void Bind(ConfigFile c, Harmony h)
         {
             On = c.Bind("Match Stats", "Enabled", true, "Count kills, deaths, damage and more for every player; show them between rounds and after the match.");
-            Type ph = AccessTools.TypeByName("PlayerHealth");
+            Type ph = typeof(PlayerHealth);
             h.Patch(AccessTools.Method(ph, "sync___set_value_health"), postfix: new HarmonyMethod(typeof(Stats), nameof(HealthPost)));
             h.Patch(AccessTools.Method(ph, "sync___set_value_killer"), postfix: new HarmonyMethod(typeof(Stats), nameof(KillerPost)));
             h.Patch(AccessTools.Method(typeof(RoundManager), "NextRoundCall"), prefix: new HarmonyMethod(typeof(Stats), nameof(RoundEnd)), postfix: new HarmonyMethod(typeof(Stats), nameof(RoundNames)));
-            // the Tab screen: the same label over each player's name
+            // the Tab screen: a kills, deaths and damage label over each player's name
             MethodInfo shown = AccessTools.Method(typeof(PlayerListItem), "SetPlayerValues");
             if (shown != null) h.Patch(shown, postfix: new HarmonyMethod(typeof(Stats), nameof(TabTag)));
             // a new take: the game tells every player to spawn again (an observers RPC: it runs on every client)
@@ -189,7 +188,6 @@ namespace MatchStats
                 {
                     P p = kv.Value;
                     if (!ClientInstance.playerInstances.ContainsKey(kv.Key) || !Playing(kv.Key)) continue;
-                    p.Takes++;
                     if (p.Alive) p.Survived++;
                     if (p.LastAlive && TeamAlive(Team(kv.Key))) p.Clutch++;
                 }
@@ -272,7 +270,7 @@ namespace MatchStats
             internal static void Put(TMP_Text name, int id)
             {
                 if (name == null) return;
-                // the color of the Tab screen's "current map" line, for both screens
+                // the color of the Tab screen's "current map" line
                 TabScreen ts = name.GetComponentInParent<TabScreen>(true);
                 if (ts != null && MapText(ts) != null) _mint = MapText(ts).color;
                 KillTag tag = name.GetComponentInChildren<KillTag>(true);
@@ -411,9 +409,8 @@ namespace MatchStats
 
         internal static string Num(float f) { return Mathf.RoundToInt(f).ToString(CultureInfo.InvariantCulture); }
 
-        // A spectator of Straftat Tournaments is not on the boards and not counted in takes. Any id can be one: the ids go
-        // by when someone joined, so with a spectator in early a player can have id 4 or 5: every id from 4 up is not a
-        // spectator.
+        // A spectator of Straftat Tournaments is not on the boards and not counted in takes. They are told by Steam ID, not
+        // by player id: the ids go by when someone joined, so with a spectator in early a player can have id 4 or 5.
         private static bool Playing(int id)
         {
             if (id < 0) return false;
@@ -512,7 +509,7 @@ namespace MatchStats
                     foreach (var kv in rows) sb.Append(", ").Append(Drawable(kv.Value.Name)).Append(" ").Append(Team(kv.Key));
                     MatchStatsPlugin.Log.LogInfo(sb.ToString() + (solo ? " (no teams)" : ""));
                 }
-                float size = full ? 22f : 20f, rowH = full ? 32f : 22f, pad = 0f;
+                float size = full ? 22f : 20f, rowH = full ? 32f : 22f;
                 if (!full) rows.Sort((a, b) => !solo && Team(a.Key) != Team(b.Key) ? Team(a.Key).CompareTo(Team(b.Key)) : b.Value.RK != a.Value.RK ? b.Value.RK.CompareTo(a.Value.RK) : b.Value.RDmg.CompareTo(a.Value.RDmg));
                 var lines = new List<string[]> { head }; var names = new List<Color> { Mint };
                 foreach (var kv in rows)
@@ -543,7 +540,7 @@ namespace MatchStats
                     w[i] = widest + (i > 0 ? Gap : 0f);
                 }
                 _canvas.SetActive(true);
-                for (int r = 0; r < lines.Count; r++) Row(ref cell, r, lines[r], w, size, rowH, pad, names[r], r == 0 ? Mint : White);
+                for (int r = 0; r < lines.Count; r++) Row(ref cell, r, lines[r], w, size, rowH, names[r], r == 0 ? Mint : White);
                 for (int i = cell; i < _cells.Count; i++) _cells[i].gameObject.SetActive(false);
                 float right = 0f; foreach (float f in w) right += f;
                 float height = (rows.Count + 1) * (rowH + 4f) - 4f;
@@ -630,10 +627,10 @@ namespace MatchStats
             }
             private static readonly char[] Separators = { '-', '/' };
 
-            private void Row(ref int cell, int r, string[] v, float[] w, float size, float rowH, float pad, Color name, Color num)
+            private void Row(ref int cell, int r, string[] v, float[] w, float size, float rowH, Color name, Color num)
             {
                 float y = -r * (rowH + 4f);
-                float x = pad;
+                float x = 0f;
                 for (int i = 0; i < v.Length && i < w.Length; i++)
                 {
                     TextMeshProUGUI t = cell < _cells.Count ? _cells[cell] : NewCell(); cell++;

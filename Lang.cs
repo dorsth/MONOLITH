@@ -1,11 +1,10 @@
 // MONOLITH - the menu in another language. Dorsth was here.
 //
 // The menu is written in English (Layout.cs, Profiles.cs); this turns a text into the chosen language at the moment
-// it is drawn, by looking the English text up in a table (Russian.cs, made by lang/make.py from lang/ru.tsv, which
+// it is drawn, by looking the English text up in a table (Russian.cs, made by lang/make.py from lang/ru.py, which
 // also checks that every Russian text fits where its English one goes). A text that is not in the table stays
 // English: nothing breaks when a row is added. Settings files and profiles are the same in every language: only
 // what is drawn changes, never what is stored.
-using System.Collections.Generic;
 using BepInEx.Configuration;
 using UnityEngine;
 

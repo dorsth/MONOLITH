@@ -9,7 +9,7 @@ Forward rendering and the soft fill light are not in this list: they come with *
 ## The tweaks
 
 **PreCompile** (started as an experiment)  
-The game's code is compiled the first time each piece runs; the first shot with a weapon type waits 13 to 30 ms (measured in a match), and compiling is the likely reason. With this on, a helper thread compiles the game's code shortly after the game starts. Code is only compiled, never run; classes with start-up code of their own are left out. Takes effect at the next start of the game. Measured: the first grenade throw took 0.01 ms with it against 5.2 and 5.4 ms without (FINDINGS).
+The game's code is compiled the first time each piece runs; the first shot with a weapon type waits 13 to 30 ms (measured in a match), and compiling is the likely reason. With this on, a helper thread compiles the game's code shortly after the game starts. Code is only compiled, never run; classes with start-up code of their own are left out. Takes effect at the next start of the game. Measured: the first grenade throw took 0.01 ms with it against 5.2 and 5.4 ms without.
 
 **FadedLinesEndEarly**  
 The thin fragment lines of a frag grenade and a shrapnel shell fade out in about 0.7 seconds, but the game keeps every one of them for 2.5 seconds: an invisible object that is still updated and handed to the graphics card every frame (51 fading lines alive on average in a 4-player match, 16.5 microseconds a frame, 85 in the slowest frames; measured). With it on a line is removed when it has faded to nothing (at most 0.15% of its brightness left, under what a screen can show) instead of after 2.5 seconds. Nothing visible changes; the explosion itself, its damage and what other players get are not touched. Bullet trails are not touched.
@@ -66,7 +66,7 @@ When somebody joins the lobby during a take, the game builds that player's two r
 Only matters with Mycelium Networking installed (the library ChatCommands sends its commands through). It asks Steam for new mod messages every frame: 5 us a frame in a recorded match, the most of any plugin's own per-frame code. With it on it asks 60 times a second. Messages wait in Steam until asked for, so none is lost; a chat command can arrive up to 17 ms later. The game's own networking is not involved.
 
 **OtherArcsAtScreenRate**  
-Every launcher that somebody holds gets its aiming arc worked out on your PC every frame (sphere casts along the path). For your own launcher that result goes out with your shot, so it is left exactly as it is. For a launcher that is in another player's hands, nothing on your PC uses the result except the line that is drawn. Measured in a match: up to 67 us a frame for other players' launchers. With it on those arcs are worked out once per screen refresh (never less than 120 times a second) instead of once per frame. The line you see is the same; it changes as often as your screen can show. A launcher that lies on the ground, or that is in your own hands, is worked out every frame as the game does (since 0.8.26): you could pick one up and fire it within one frame, and then the game sends the arc of the frame before.
+Every launcher that somebody holds gets its aiming arc worked out on your PC every frame (sphere casts along the path). For your own launcher that result goes out with your shot, so it is left exactly as it is. For a launcher that is in another player's hands, nothing on your PC uses the result except the line that is drawn. Measured in a match: up to 67 us a frame for other players' launchers. With it on those arcs are worked out once per screen refresh (never less than 120 times a second) instead of once per frame. The line you see is the same; it changes as often as your screen can show. A launcher that lies on the ground, or that is in your own hands, is worked out every frame as the game does: you could pick one up and fire it within one frame, and then the game sends the arc of the frame before.
 
 **FovTweensNoPileUp**  
 While your field of view is changing (sprint, slide, aim: nearly always in play) the game starts a new field-of-view animation every frame and lets all the earlier ones run on: about 250 at once, all updated every frame (25 to 31 us a frame measured). Each frame only the newest two decide what you see: the newest sets the picture and takes its starting point from the one before; the older ones are overwritten before anything reads them. With this on, an older one is stopped as soon as a newer one will outlast it. Reasoned from how the animation library runs, NOT yet proven by measurement: if sprint, slide or aim zoom ever feels different, switch this off and tell me.
@@ -105,7 +105,20 @@ The game's garbage collector may stop a frame for up to 3 ms at a time. Give it 
 Pressing or releasing the voice key makes Steam open or close the microphone, and the game waits for that: 14 to 64 ms measured in a match. Let a helper thread do the waiting. The microphone opens and closes exactly as before.
 
 **JobWorkerLimit** (started as an experiment)  
-At this frame rate the engine's small per-frame jobs (changed transforms, animation, culling) cost more in waking worker threads and waiting for them than in the work itself: about a quarter of the main thread's frame in a sample profile. Limit the number of job worker threads to JobWorkerCount. Loading screens can get slower with few workers.
+At this frame rate the engine's small per-frame jobs (changed transforms, animation, culling) cost more in waking worker threads and waiting for them than in the work itself: about a quarter of the main thread's frame in a sample profile. Limit the number of job worker threads to 2. Loading screens can get slower with few workers.
+
+## Always on
+
+Three lobby fixes are not behind the setting. They only do something when the game's own lobby cleanup went wrong.
+
+**LobbyLeaveFix**
+When you leave or get kicked, the game redraws the lobby list before it takes the player out of its player list. That redraw can fail (the lobby is half gone), and then the player stays in the list. In the next lobby the same player number is "already added", and that player gets no name, picture or ready box. With the fix the rest of the cleanup is done when the redraw failed.
+
+**LobbyStaleIds**
+A player number still held by a player that is gone is freed for the new player, so joining never fails on "already added".
+
+**LobbyStaleRows**
+The lobby keeps its name rows by player number. A row left from the last lobby that is gone or belongs to another Steam account is dropped, and the game makes a new one in the same pass.
 
 ## Tried and removed
 

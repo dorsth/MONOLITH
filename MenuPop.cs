@@ -7,7 +7,6 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using BepInEx.Configuration;
 using UnityEngine;
 
 namespace Monolith
@@ -18,7 +17,7 @@ namespace Monolith
         {
             public MenuRow Row; public object Was;
             public object[] Values; public string[] Labels;
-            public bool Palette; public int Cols = 1, Cur, Top;
+            public bool Palette; public int Cur, Top;
             public string Typed = ""; public float TypedAt; public bool Editing;   // Editing: the hex field was clicked
             public float AnchorRight, AnchorY;
             public bool Free, Dragging;        // the view was scrolled away from the cursor (wheel, scroll bar); the scroll bar is held
@@ -72,7 +71,7 @@ namespace Monolith
             var values = new List<object>();
             foreach (Color32 c32 in Swatches) { Color c = c32; c.a = was.a; values.Add(c); }
             values.Add((Color)row.Entry.DefaultValue);
-            var p = new Pop { Row = row, Was = was, Values = values.ToArray(), Palette = true, Cols = PaletteCols, Cur = -1 };
+            var p = new Pop { Row = row, Was = was, Values = values.ToArray(), Palette = true, Cur = -1 };
             // the cursor starts on the color in use, if it is one of them; a color of your own has none
             for (int i = DefaultSlot - 1; i >= 0; i--) if (Same((Color)values[i], was)) { p.Cur = i; break; }
             Anchor(p, page, ci);
@@ -135,8 +134,8 @@ namespace Monolith
                 else if (k == KeyCode.RightArrow) { p.Typed = ""; PopMove(c < 0 ? 0 : c < DefaultSlot && c % PaletteCols < PaletteCols - 1 ? c + 1 : c); }
                 ev.Use(); return;
             }
-            else if (k == KeyCode.UpArrow) { p.Typed = ""; PopMove(p.Cur - p.Cols); }
-            else if (k == KeyCode.DownArrow) { p.Typed = ""; PopMove(p.Cur + p.Cols); }
+            else if (k == KeyCode.UpArrow) { p.Typed = ""; PopMove(p.Cur - 1); }
+            else if (k == KeyCode.DownArrow) { p.Typed = ""; PopMove(p.Cur + 1); }
             else if (k == KeyCode.LeftArrow) { p.Typed = ""; PopMove(p.Cur - 1); }
             else if (k == KeyCode.RightArrow) { p.Typed = ""; PopMove(p.Cur + 1); }
             else if (k == KeyCode.PageUp && !p.Palette) PopMove(p.Cur - (ListRows - 1));
@@ -226,7 +225,6 @@ namespace Monolith
             if (!p.Palette) PopClose(true);
         }
 
-        // The palette, laid out as Far's Color dialog: the colors at gx, sw wide each and touching, the hex value at hx. The colors take up to three cells each; the whole is centered in the frame.
         // room between the frame and the colors, above and below them
         private float PalTop { get { return 1.5f * _ch; } }
 
@@ -244,6 +242,7 @@ namespace Monolith
             return new Rect(hx, p.R.y + PalTop + 2f * _ch, (Lang.T("Default").Length + 4) * _cw, _ch);
         }
 
+        // The palette, laid out as Far's Color dialog: the colors at gx, sw wide each and touching, the hex value at hx. The colors take up to three cells each; the whole is centered in the frame.
         private void PalLayout(Pop p, out float gx, out float sw, out float hx)
         {
             float hexW = 14f * _cw, gap = 2f * _cw;
@@ -286,7 +285,7 @@ namespace Monolith
         }
 
         // the pop-up under its row, centered on it: its frame half a cell in from each end of the row, so its filled room
-        // ends on the row's ends and stops short of a preview beside the row
+        // ends on the row's ends
         private float Span(Pop p) { return p.AnchorRight - _pageR.x - _cw; }
 
         private void Clipped(Rect r, Rect room, Color c)

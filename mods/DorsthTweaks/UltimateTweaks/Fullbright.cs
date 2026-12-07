@@ -26,19 +26,19 @@ namespace UltimateTweaks
             float b = FillBrightness; int scene = SceneManager.GetActiveScene().handle; bool sceneChanged = scene != sceneHandle;
             string shine = want == "FillLight" ? "Matte" : "";
             // The fill light lives outside the maps and stays through round and map changes: nothing is rebuilt when only the active scene
-            // switches (the game does that twice at every round start). Flat and Ambient hang on the map's own lighting data and are redone per scene.
+            // switches (the game does that twice at every round start).
             if (want == "FillLight") sceneChanged = false;
-            if (want == applied && shine == appliedShine && Mathf.Approximately(appliedB, b) && !sceneChanged && StillOurs()) { if (want == "FillLight") { SunCheck(); if (shine != "Keep") QueueNewScenes(); } return; }
+            if (want == applied && shine == appliedShine && Mathf.Approximately(appliedB, b) && !sceneChanged && StillOurs()) { if (want == "FillLight") { SunCheck(); QueueNewScenes(); } return; }
             try
             {
                 Undo();
                 sceneHandle = scene; applied = want; appliedB = b; appliedShine = shine; sunSaid = null;
-                if (want == "FillLight") { Fill(b); sunScenes.Clear(); SunCheck(); if (shine != "Keep") QueueNewScenes(); }
+                if (want == "FillLight") { Fill(b); sunScenes.Clear(); SunCheck(); QueueNewScenes(); }
             }
             catch (Exception e) { TweaksPlugin.L.LogWarning("Fullbright could not be applied: " + e.Message); }
         }
 
-        // a map load replaces the lightmap list; if ours is no longer in place it has to be applied again
+        // the fill light is gone (destroyed with what it hung on): it has to be made again
         static bool StillOurs()
         {
             if (applied == "FillLight") return fill != null;
