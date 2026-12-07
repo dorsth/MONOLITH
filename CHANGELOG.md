@@ -1,5 +1,9 @@
 # MONOLITH changelog
 
+## 2.8.9
+- Source cleanup: `build.sh` has no paths of one build machine in it, and `manifest.json` in the source is the one the Thunderstore zip gets. Before, it was an old copy from 2.8.0. Nothing in the mod changed.
+- Holds: CameraTweaks 1.2.6, CombatSounds 1.2.1, DorsthTweaks 1.5.7, MatchStats 1.0.9, NoGore 1.3.8, TrueSens 1.2.9, ViewmodelTweaks 2.1.0, ezCrosshair 1.3.9.
+
 ## 2.8.8
 - README: the STREPLAY section is gone. Replays and renders of STREPLAY still show your MONOLITH viewmodel, crosshair, hitmarkers and bullet trails.
 - Holds: CameraTweaks 1.2.6, CombatSounds 1.2.1, DorsthTweaks 1.5.7, MatchStats 1.0.9, NoGore 1.3.8, TrueSens 1.2.9, ViewmodelTweaks 2.1.0, ezCrosshair 1.3.9.

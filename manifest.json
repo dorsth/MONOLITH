@@ -1,8 +1,8 @@
 {
     "name": "MONOLITH",
-    "version_number": "2.8.0",
+    "version_number": "2.8.9",
     "website_url": "",
-    "description": "A competitive mod bundle for STRAFTAT. Press F2 for the menu.",
+    "description": "A competitive mod bundle for STRAFTAT.",
     "dependencies": [
         "BepInEx-BepInExPack-5.4.2305"
     ]
