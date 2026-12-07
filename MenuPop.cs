@@ -187,7 +187,7 @@ namespace Monolith
         }
 
         // Where a dropdown is. Its frame is half a cell inside p.R and what it holds a cell inside the frame, from the
-        // row after p.R's first; the pictures are GridPad inside the frame. False when the row is no longer on the page.
+        // row after p.R's first; the pictures and the colors are GridPad inside the frame. False when the row is no longer on the page.
         private bool PopLay(Pop p)
         {
             MenuPage page = Current();
@@ -196,7 +196,8 @@ namespace Monolith
             float w, h, y = _rowY0 + at * _ch;
             if (p.Out)
             {
-                if (p.Palette) { p.Shown = PaletteRows + 1; w = PaletteCols * SwatchW + 3f * _cw; h = (p.Shown + 2) * _ch; }
+                // the hex row half a row under the colors
+                if (p.Palette) { p.Shown = PaletteRows + 1; w = PaletteCols * SwatchW + 2f * GridPad + _cw; h = (p.Shown + 1) * _ch + 2f * GridPad + Px(0.5f * _ch); }
                 else
                 {
                     p.Across = Mathf.Min(GridCols, p.Values.Length);
@@ -244,7 +245,7 @@ namespace Monolith
         // where the pictures start
         private float PopLeft(Pop p) { return Px(p.R.x + 0.5f * _cw) + GridPad; }
         // where what a dropdown holds starts
-        private float PopTop(Pop p) { return p.Grid ? Px(p.R.y + 0.5f * _ch) + GridPad : p.R.y + _ch; }
+        private float PopTop(Pop p) { return p.Out ?Px(p.R.y + 0.5f * _ch) + GridPad : p.R.y + _ch; }
 
         // one color of the dropdown: three cells, on whole pixels so the colors touch
         private float SwatchW { get { return Px(SwatchCols * _cw); } }
@@ -257,7 +258,8 @@ namespace Monolith
             int line = Mathf.FloorToInt((m.y - p.R.y - _ch) / _ch);
             if (p.Palette)
             {
-                int col = Mathf.FloorToInt((m.x - HexField(p).x) / SwatchW);
+                int col = Mathf.FloorToInt((m.x - PopLeft(p)) / SwatchW);
+                line = Mathf.FloorToInt((m.y - PopTop(p)) / _ch);
                 return col < 0 || col >= PaletteCols || line < 0 || line >= PaletteRows ? -1 : line * PaletteCols + col;
             }
             if (p.Grid)
@@ -298,7 +300,7 @@ namespace Monolith
             if (p.Palette) { p.Editing = false; p.Typed = ""; }
             int i = PopAt(m);
             // a click beside a list puts back what was there, since the mouse over it moved the cursor; beside the colors it
-            // keeps the color picked, which only a click or a key chose. A click on a list between its items does
+            // keeps the color picked, which only a key chose. A click on a list between its items does
             // nothing. The pictures and the colors are held by it: they go where the mouse goes until it is let go
             if (ev.button != 0 || i < 0)
             {
@@ -306,12 +308,13 @@ namespace Monolith
                 else if (p.Out) { p.Moving = true; p.Grab = m - p.R.position; }
                 return;
             }
+            // a click takes it and closes, a color too, as every list does
             PopMove(i); PopApply(); Click();
-            if (!p.Palette && !PopFolder()) PopClose(true);
+            if (!PopFolder()) PopClose(true);
         }
 
-        // the hex value: the row under the colors, as wide as they are
-        private Rect HexField(Pop p) { return new Rect(Px(p.R.x + 1.5f * _cw), p.R.y + (1 + PaletteRows) * _ch, PaletteCols * SwatchW, _ch); }
+        // the hex value: the row half a row under the colors, as wide as they are
+        private Rect HexField(Pop p) { return new Rect(PopLeft(p), PopTop(p) + PaletteRows * _ch + Px(0.5f * _ch), PaletteCols * SwatchW, _ch); }
 
         private string _hexName, _hexNow, _hexText; private int _hexStamp = -1;
 
@@ -320,7 +323,7 @@ namespace Monolith
         private void PaletteDraw(Pop p, Vector2 mouse)
         {
             Rect f = HexField(p);
-            float sw = SwatchW, y0 = p.R.y + _ch;
+            float sw = SwatchW, y0 = PopTop(p);
             for (int i = 0; i < DefaultSlot; i++)
             {
                 Rect s = new Rect(f.x + (i % PaletteCols) * sw, y0 + (i / PaletteCols) * _ch, sw, _ch);
@@ -388,12 +391,44 @@ namespace Monolith
             Footer(PopFrame(p), _gridName, _gridLen, Drop);
         }
 
-        // "Open folder" among the pictures: a folder, in the color of the rows that do something
+        // "Open folder" among the pictures: an open folder, in the color of the rows that do something. Its weight is
+        // on the left: centered by its edges it looked left of the middle, by its weight right of it, so across it
+        // stands halfway between the two.
         private void FolderIcon(Rect c)
         {
-            float w = Px(_ch * 1.5f), h = Px(_ch), tab = Px(h * 0.25f), x = Px(c.x + (c.width - w) * 0.5f), y = Px(c.y + (c.height - h) * 0.5f);
-            Fill(new Rect(x, y, Px(w * 0.4f), tab), Badge);
-            Outline(new Rect(x, y + tab - Thin, w, h - tab + Thin), Badge);
+            if (_folderCh != _ch) MakeFolder();
+            Rect r = new Rect(Px(c.x + c.width * 0.5f - (_folder.width * 0.5f + _folderMid) * 0.5f), Px(c.y + (c.height - _folder.height) * 0.5f), _folder.width, _folder.height);
+            Color o = GUI.color; GUI.color = Badge; GUI.DrawTexture(r, _folder); GUI.color = o;
+        }
+
+        // The folder as a picture, made again only when the size of a row changes. Filled pixel by pixel its slopes
+        // looked jagged, so each pixel takes how much of it the shape covers, from 4 by 4 points. The back has a tab
+        // with a sloped end; the front leans right, with a clear line over it and down its sloped side, so the cell
+        // shows between the two.
+        private Texture2D _folder; private float _folderCh, _folderMid;
+
+        private void MakeFolder()
+        {
+            float w = Px(_ch * 1.7f), h = Px(_ch * 1.25f), tab = Px(h * 0.2f), tw = Px(w * 0.42f), t = Thin, lean = Px(_ch * 0.4f), cut = Px(_ch * 0.3f), fy = tab + cut;
+            int W = (int)w + 1, H = (int)h;
+            if (_folder != null) Destroy(_folder);
+            _folder = new Texture2D(W, H, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave, filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+            var px = new Color32[W * H]; float sum = 0f, all = 0f;
+            for (int j = 0; j < H; j++)
+                for (int i = 0; i < W; i++)
+                {
+                    int n = 0;
+                    for (int s = 0; s < 16; s++)
+                    {
+                        float x = i + (s % 4 + 0.5f) / 4f, y = j + (s / 4 + 0.5f) / 4f, l = lean * (h - y) / (h - fy);
+                        bool front = y >= fy && x >= l && x < l + w + 1f - lean, gap = !front && y >= fy - t && x >= l - t;
+                        if (front || (x < w - cut && (y >= tab || x < tw + y) && !gap)) n++;
+                    }
+                    // y goes down from the top, a texture's rows go up
+                    px[(H - 1 - j) * W + i] = new Color32(255, 255, 255, (byte)(n * 255 / 16));
+                    sum += n * (i + 0.5f); all += n;
+                }
+            _folder.SetPixels32(px); _folder.Apply(); _folderCh = _ch; _folderMid = sum / all;
         }
 
         private void PopDraw(Vector2 mouse, bool mouseMoved)

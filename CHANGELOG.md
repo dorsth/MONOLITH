@@ -1,5 +1,10 @@
 # MONOLITH changelog
 
+## Unreleased
+- The color popout has room around the colors, like the picture popouts.
+- "Open folder" in the picture popouts shows an open folder.
+- A click on a color picks it and closes the color popout, as in the other popouts.
+
 ## 2.9.2 - 2026-12-07
 - The Thunderstore page links to the GitHub repo of MONOLITH.
 - Holds: CameraTweaks 1.2.6, CombatSounds 1.2.1, DorsthTweaks 1.5.7, MatchStats 1.0.9, NoGore 1.3.8, TrueSens 1.2.9, ViewmodelTweaks 2.1.0, ezCrosshair 1.3.9.
