@@ -1,5 +1,9 @@
 # MONOLITH changelog
 
+## 2.8.8
+- README: the STREPLAY section is gone. Replays and renders of STREPLAY still show your MONOLITH viewmodel, crosshair, hitmarkers and bullet trails.
+- Holds: CameraTweaks 1.2.6, CombatSounds 1.2.1, DorsthTweaks 1.5.7, MatchStats 1.0.9, NoGore 1.3.8, TrueSens 1.2.9, ViewmodelTweaks 2.1.0, ezCrosshair 1.3.9.
+
 ## 2.8.7
 - Icon: the panels in it have the background color of the menu, and the small white block at the lower left is grey like the frame. The drawing is the same.
 - Holds: CameraTweaks 1.2.6, CombatSounds 1.2.1, DorsthTweaks 1.5.7, MatchStats 1.0.9, NoGore 1.3.8, TrueSens 1.2.9, ViewmodelTweaks 2.1.0, ezCrosshair 1.3.9.

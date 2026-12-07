@@ -74,10 +74,6 @@ The menu is in English or Russian (General, Language).
 - **Undo load** brings back what you had.
 - Two presets come with it: **Dorsth**, the config Dorsth plays with, and **Defaults**.
 
-## STREPLAY
-
-With [STREPLAY](https://thunderstore.io/c/straftat/p/1nf/STREPLAY/) installed, its replays and renders show your MONOLITH viewmodel, crosshair, hitmarkers and bullet trails. In the settings of STREPLAY, set Viewmodel to Kestrel. The viewmodel settings of a single weapon are not used in replays: the main ones are.
-
 ## Updates
 
 When a new version is out, a line shows in the main menu. Update with your mod manager, or from Thunderstore, with the game closed.
