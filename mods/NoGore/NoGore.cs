@@ -25,7 +25,7 @@ using UnityEngine;
 
 [assembly: AssemblyTitle("NoGore")]
 [assembly: AssemblyDescription("Hides ragdolls, body pieces and hats that fall off players, and removes blood.")]
-[assembly: AssemblyVersion("1.3.7.0")]
+[assembly: AssemblyVersion("1.3.8.0")]
 
 // Only changes what you see on your own screen, so matchmaking with unmodded players still works.
 [assembly: StraftatMod(isVanillaCompatible: true)]
@@ -38,7 +38,7 @@ namespace NoGore
     {
         public const string Guid = "dorsth.straftat.nogore";
         public const string Name = "NoGore";
-        public const string Version = "1.3.7";
+        public const string Version = "1.3.8";
 
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> HideBodies, HideRagdolls, HideHats, NoBlood, NoHitBlood, NoDeathBlood, NoBloodStains;

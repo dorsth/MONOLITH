@@ -2,44 +2,81 @@
 
 A competitive mod bundle for STRAFTAT. Press F2 for the menu.
 
+Eight mods in one plugin, with one menu for all of their settings: crosshair, hitmarkers, viewmodel, camera, HUD, sounds, sensitivity and FPS cap. Every change shows at once.
+
 Only your own screen and sound change, so it works in any lobby, with players who don't have it.
 
-Weapon camera based on [Minimal Viewmodels Reborn](https://github.com/kestrel-straftat/minimal-viewmodels-reborn) by kestrel. Works with mods made for [Mod Menu](https://github.com/kestrel-straftat/mod-menu) by kestrel.
+![The menu on the Crosshair page](https://raw.githubusercontent.com/dorsth/MONOLITH/main/screenshots/menu.png)
+
+## Features
+
+- **Crosshair.** 12 crosshairs or your own PNGs, in any color and size. It can change color on a hit and stay on while scoped.
+- **Hitmarkers.** Length, thickness, gap, line ends, animation, and a color for bodyshots and one for headshots. Your hitmarker shows in the middle of the screen while you set it.
+- **Viewmodel.** FOV and position, weapon sway and bob, left-handed, hidden arms or a hidden weapon. Any weapon can have its own FOV and position (Per weapon).
+- **Camera.** No tilt and no landing, jump or vault shake. Your own FOV increase for sprint, slide and sprint slide. No recoil recovery: the AR, AK and warden kick your aim instead of the camera.
+- **HUD.** Match stats between rounds and after the match, a slide cooldown timer, hide FPS or ping, and the color, size and place of prompts.
+- **Effects.** Tracer color, width and opacity, or no tracers. No bodies, no blood, no bullet casings, no near miss vignette.
+- **Players.** One suit and hat for enemies and one for teammates, outline colors, and a mute for voice chat, text chat and taunts.
+- **Audio.** Your own hitsound, headshot hitsound, killsound and melee killsound, each with its volume, and a volume for gun sounds.
+- **Controls.** Sensitivity in cm/360 from your mouse DPI, with ADS and scoped multipliers. A second and third jump key, a swap weapons key and 10 taunt keys.
+- **Performance.** An FPS cap with even frame pacing, Engine tweaks (about 30 fixes to the game's own code), Single camera viewmodel, Reduce VFX+, no post-processing and lower textures.
+- **Configs.** Save, load and share your whole setup as one line of text.
+- **Other mods.** Mods made for Mod Menu show their settings in the same menu.
 
 ## Install
 
-1. Put the `MONOLITH` folder from the zip into `BepInEx/plugins`, or install it with a mod manager.
-2. Remove separate copies of my mods. Use either Minimal Viewmodels Reborn or MONOLITH, since both move the weapon camera. Mod Menu and MONOLITH can't be installed at the same time, since they share a plugin id.
-3. Start the game and press **F2**.
+Install with a mod manager, [r2modman](https://thunderstore.io/c/straftat/p/ebkr/r2modman/) or the Thunderstore Mod Manager, and start the game through it. BepInEx is installed for you.
 
-Your old settings come along.
+Manual: install [BepInExPack](https://thunderstore.io/c/straftat/p/BepInEx/BepInExPack/), then put the `MONOLITH` folder from the zip into `BepInEx/plugins`.
 
-## What it has
+- Remove separate copies of my mods. MONOLITH has them, and your old settings come along.
+- Use either Minimal Viewmodels Reborn or MONOLITH, since both move the weapon camera.
+- Mod Menu and MONOLITH can't be installed at the same time, since they share a plugin id. Mods made for Mod Menu work in the menu of MONOLITH.
 
-| Page | What you get |
+## The menu
+
+| Key | Action |
 |---|---|
-| Crosshair | style, color, size, hitmarkers; add your own PNGs in `plugins/MONOLITH/Crosshairs`, which the page opens for you |
-| Viewmodel | weapon FOV and position, per weapon if you want; sway, bob, left-handed, hide arms |
-| Camera | no tilt, no landing or jump shake, sprint and slide FOV, recoil that kicks your aim |
-| HUD | prompts, match stats, hide FPS or ping, slide cooldown timer |
-| Effects | tracers, casings, bodies, blood, vignette |
-| Players | one outfit and hat for enemies, one for teammates, outline colors, mutes |
+| F2 | Open or close the menu |
+| W / S | Move up and down |
+| A / D | Change a setting |
+| E | Open or select |
+| Q | Back |
+| R | Reset the setting |
+| / | Search every setting |
+| Esc | Close |
+
+The same keys work in lists and in the color picker. The mouse works too. Settings save at once.
+
+The menu is in English or Russian (General, Language).
+
+| Page | What is on it |
+|---|---|
+| Crosshair | crosshair and hitmarkers; your own PNGs go in `plugins/MONOLITH/Crosshairs`, which the last picture of Style opens |
+| Viewmodel | position, per weapon, motion, hide |
+| Camera | shake and FOV |
+| HUD | match stats, FPS, ping, slide cooldown timer, prompts |
+| Effects | tracers, bodies and blood, casings, vignette |
+| Players | suit, hat and outline color of enemies and teammates, mutes |
 | Audio | hit and kill sounds, gun volume |
-| Controls | sensitivity in cm/360, extra jump keybinds, swap and taunt keybinds |
-| Performance | FPS cap with even frame pacing, engine tweaks |
-| Configs | save, load and share every setting as one line of text |
+| Controls | sensitivity, keybinds, taunts |
+| Performance | graphics and engine |
+| Configs | save, load, share, presets |
 | General | language, menu key, lobby options, auto GG, join message |
 | Other mods | settings of the other mods you have installed |
 
-Match stats show kills, deaths and damage between rounds and after the match. They are also on their own as [MatchStats](https://thunderstore.io/c/straftat/p/Dorsth/MatchStats/).
+## Configs
 
-With STREPLAY installed, its replays and renders show your MONOLITH viewmodel, crosshair, hitmarkers and bullet trails. In STREPLAY's settings, set Viewmodel to Kestrel. A weapon's own viewmodel settings are not used in replays: the main ones are.
+**Export to clipboard** turns your setup into one line of text that starts with `MONOLITH:`. Paste it to a friend. They copy the line and press **Import from clipboard**.
 
-## Menu
+- A config holds every MONOLITH setting and the game's own settings.
+- Sensitivity and keybinds are only loaded with **Include controls** on.
+- **Undo load** brings back what you had.
+- Two presets come with it: **Dorsth**, the config Dorsth plays with, and **Defaults**.
 
-**F2** opens it. W and S move, A and D change a setting, E opens or picks, Q goes back, R resets, `/` searches every setting, Esc closes. The same keys work in lists and the color picker. The mouse works too. Settings save at once.
+## STREPLAY
 
-The menu is in English or Russian (General, Language).
+With [STREPLAY](https://thunderstore.io/c/straftat/p/1nf/STREPLAY/) installed, its replays and renders show your MONOLITH viewmodel, crosshair, hitmarkers and bullet trails. In the settings of STREPLAY, set Viewmodel to Kestrel. The viewmodel settings of a single weapon are not used in replays: the main ones are.
 
 ## Updates
 

@@ -1,5 +1,10 @@
 # MONOLITH changelog
 
+## 2.8.4
+- New README: a picture of the menu, each feature with a name, a table of the keys and one of the pages.
+- CameraTweaks 1.2.6, CombatSounds 1.2.1, DorsthTweaks 1.5.7, MatchStats 1.0.9, NoGore 1.3.8, TrueSens 1.2.9, ViewmodelTweaks 2.1.0, ezCrosshair 1.3.9: a new README each. Nothing in them changed.
+- Holds: CameraTweaks 1.2.6, CombatSounds 1.2.1, DorsthTweaks 1.5.7, MatchStats 1.0.9, NoGore 1.3.8, TrueSens 1.2.9, ViewmodelTweaks 2.1.0, ezCrosshair 1.3.9.
+
 ## 2.8.3
 - Configs: the preset Dorsth is the config Dorsth plays with now. It also sets the game's own settings: FOV, brightness, graphics quality, the HUD, the volumes and the game's crosshair. Melee killsound is the game's own in it. Your sensitivity, keybinds and hold or toggle switches stay as they are, also with Include controls on.
 
