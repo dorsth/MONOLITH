@@ -1,6 +1,6 @@
 # MONOLITH changelog
 
-## Unreleased
+## 2.9.3 - 2026-12-07
 - The color popout has room around the colors, like the picture popouts.
 - "Open folder" in the picture popouts shows an open folder.
 - A click on a color picks it and closes the color popout, as in the other popouts.
