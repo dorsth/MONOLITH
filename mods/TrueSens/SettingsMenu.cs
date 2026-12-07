@@ -212,17 +212,9 @@ namespace TrueSens
             }
         }
 
-        private string Title()
-        {
-            switch (kind)
-            {
-                case SettingsMenu.Kind.Cm: return "cm/360";
-                case SettingsMenu.Kind.Ads: return "ADS Multiplier";
-                case SettingsMenu.Kind.Scoped: return "Scoped Multiplier";
-                case SettingsMenu.Kind.Dpi: return "Mouse DPI";
-                default: return "Game Sensitivity";
-            }
-        }
+        // in the order of Kind
+        private static readonly string[] Titles = { "Game Sensitivity", "cm/360", "ADS Multiplier", "Scoped Multiplier", "Mouse DPI", "Game Sensitivity" };
+        private string Title() { return Titles[(int)kind]; }
 
         // Shows TrueSens' setting while it's on, the game's own while it's off.
         public void Refresh()
@@ -308,7 +300,7 @@ namespace TrueSens
             slider.minValue = minBefore;
             slider.maxValue = maxBefore;
             slider.wholeNumbers = wholeBefore;
-            slider.SetValueWithoutNotify(PlayerPrefs.GetFloat(PrefKey(), slider.value));
+            slider.SetValueWithoutNotify(PlayerPrefs.GetFloat(PrefKeys[(int)kind], slider.value));
             if (label != null && labelBefore != null) label.text = labelBefore;
             if (gameText != null)
             {
@@ -317,17 +309,8 @@ namespace TrueSens
             }
         }
 
-        private string PrefKey()
-        {
-            switch (kind)
-            {
-                case SettingsMenu.Kind.Cm: return "mouseSensitivity";
-                case SettingsMenu.Kind.Ads: return "mouseAimSensitivity";
-                case SettingsMenu.Kind.Scoped: return "mouseAimScopeSensitivity";
-                case SettingsMenu.Kind.Dpi: return "mouseXSensitivity";
-                default: return "mouseYSensitivity";
-            }
-        }
+        // where the game keeps the slider's own value, in the order of Kind
+        private static readonly string[] PrefKeys = { "mouseYSensitivity", "mouseSensitivity", "mouseAimSensitivity", "mouseAimScopeSensitivity", "mouseXSensitivity", "mouseYSensitivity" };
 
         private float Current()
         {

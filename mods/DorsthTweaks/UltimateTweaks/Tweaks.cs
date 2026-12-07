@@ -347,15 +347,8 @@ namespace UltimateTweaks
         static readonly Dictionary<Type, FieldInfo[]> listsOf = new Dictionary<Type, FieldInfo[]>();
         static void PruneLists(object objects)
         {
-            if (objects == null) return; Type t = objects.GetType(); FieldInfo[] fields;
-            if (!listsOf.TryGetValue(t, out fields))
-            {
-                var l = new List<FieldInfo>();
-                for (Type b = t; b != null && b != typeof(object); b = b.BaseType)
-                    foreach (FieldInfo f in b.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
-                        if (f.FieldType == typeof(List<FishNet.Object.NetworkObject>) || f.FieldType == typeof(HashSet<FishNet.Object.NetworkObject>) || f.FieldType == typeof(Dictionary<int, FishNet.Object.NetworkObject>)) l.Add(f);
-                listsOf[t] = fields = l.ToArray();
-            }
+            if (objects == null) return;
+            FieldInfo[] fields = DorsthTweaks.EffectPrefabs.Fields(listsOf, objects.GetType(), ft => ft == typeof(List<FishNet.Object.NetworkObject>) || ft == typeof(HashSet<FishNet.Object.NetworkObject>) || ft == typeof(Dictionary<int, FishNet.Object.NetworkObject>));
             foreach (FieldInfo f in fields)
             {
                 object v = f.GetValue(objects); if (v == null) continue;
@@ -379,14 +372,8 @@ namespace UltimateTweaks
         // events of one of the library's managers: subscribers whose script is destroyed are taken off (they were still called, and kept in memory)
         static void PruneEvents(object manager)
         {
-            if (manager == null) return; Type t = manager.GetType(); FieldInfo[] fields;
-            if (!eventsOf.TryGetValue(t, out fields))
-            {
-                var l = new List<FieldInfo>();
-                for (Type b = t; b != null && b != typeof(MonoBehaviour) && b != typeof(object); b = b.BaseType)
-                    foreach (FieldInfo f in b.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)) if (typeof(Delegate).IsAssignableFrom(f.FieldType)) l.Add(f);
-                eventsOf[t] = fields = l.ToArray();
-            }
+            if (manager == null) return;
+            FieldInfo[] fields = DorsthTweaks.EffectPrefabs.Fields(eventsOf, manager.GetType(), ft => typeof(Delegate).IsAssignableFrom(ft));
             foreach (FieldInfo f in fields)
             {
                 var d = f.GetValue(manager) as Delegate; if (d == null) continue;
@@ -1103,7 +1090,6 @@ namespace UltimateTweaks
         struct FovT { public DG.Tweening.Tween T; public float End; }
         static readonly Dictionary<int, List<FovT>> fovTweens = new Dictionary<int, List<FovT>>();
         const int FovMark = 0x464F5631;
-        internal static int fovStopped;
         static bool PlainTween(DG.Tweening.Tween t)
         {
             return t.onComplete == null && t.onKill == null && t.onUpdate == null && t.onStepComplete == null && t.onPlay == null && t.onPause == null && t.onRewind == null
@@ -1132,7 +1118,7 @@ namespace UltimateTweaks
                 for (int i = prev; i >= 0; i--)
                 {
                     var e = list[i];
-                    if (i != prev && e.End <= cover && PlainTween(e.T)) { DG.Tweening.TweenExtensions.Kill(e.T, false); list.RemoveAt(i); fovStopped++; }
+                    if (i != prev && e.End <= cover && PlainTween(e.T)) { DG.Tweening.TweenExtensions.Kill(e.T, false); list.RemoveAt(i); }
                     else if (e.End > cover) cover = e.End;
                 }
                 list.Add(new FovT { T = __result, End = end });

@@ -625,17 +625,6 @@ namespace DorsthTweaks
         }
 
         /// <summary>Every loaded script of this kind or a kind made from it, the same set Resources.FindObjectsOfTypeAll gives.</summary>
-        internal static List<T> Of<T>() where T : MonoBehaviour
-        {
-            var result = new List<T>();
-            foreach (var kv in ByType())
-            {
-                if (!typeof(T).IsAssignableFrom(kv.Key)) continue;
-                foreach (MonoBehaviour b in kv.Value) if (b != null) result.Add((T)b);
-            }
-            return result;
-        }
-
         internal static List<MonoBehaviour> Of(Type kind)
         {
             var result = new List<MonoBehaviour>();
@@ -1053,7 +1042,7 @@ namespace DorsthTweaks
             _commonScanAt = Time.unscaledTime;
             // the hitmarker most kinds of gun use
             var users = new Dictionary<GameObject, HashSet<string>>();
-            foreach (Weapon w in Found.Of<Weapon>())
+            foreach (Weapon w in Found.Of(typeof(Weapon)))
             {
                 if (w == null || w.hitMarker == null) continue;
                 if (!users.TryGetValue(w.hitMarker, out HashSet<string> names)) users[w.hitMarker] = names = new HashSet<string>();
@@ -1110,7 +1099,7 @@ namespace DorsthTweaks
             Common();
             // every hitmarker a gun or a projectile can show
             var markers = new HashSet<GameObject>();
-            foreach (Weapon w in Found.Of<Weapon>())
+            foreach (Weapon w in Found.Of(typeof(Weapon)))
                 if (w != null && w.hitMarker != null) markers.Add(w.hitMarker);
             foreach (var kind in ProjectileMarkers)
             {
@@ -1783,13 +1772,7 @@ namespace DorsthTweaks
                 for (int x = 0; x < w; x++) px[to + x] = data[from + x];
             }
             if (_curve != 0)
-                for (int i = 0; i < px.Length; i++)
-                {
-                    Color c = px[i];
-                    px[i] = _curve == 1
-                        ? new Color(Mathf.LinearToGammaSpace(c.r), Mathf.LinearToGammaSpace(c.g), Mathf.LinearToGammaSpace(c.b), c.a)
-                        : new Color(Mathf.GammaToLinearSpace(c.r), Mathf.GammaToLinearSpace(c.g), Mathf.GammaToLinearSpace(c.b), c.a);
-                }
+                for (int i = 0; i < px.Length; i++) px[i] = _curve == 1 ? px[i].gamma : px[i].linear;
             Asked.Remove(sprite);
             if (sprite == null) return;       // gone meanwhile
             Pixels[sprite] = px;
@@ -1846,7 +1829,6 @@ namespace DorsthTweaks
 
         private readonly ILogHandler _next;
         private QuietLog(ILogHandler next) { _next = next; }
-        internal static long Dropped;
 
         internal static void Install()
         {
@@ -1857,7 +1839,7 @@ namespace DorsthTweaks
 
         public void LogFormat(LogType logType, UnityEngine.Object context, string format, params object[] args)
         {
-            if ((logType == LogType.Warning || logType == LogType.Log) && Drop(logType, format, args)) { Dropped++; return; }
+            if ((logType == LogType.Warning || logType == LogType.Log) && Drop(logType, format, args)) return;
             _next.LogFormat(logType, context, format, args);
         }
 
@@ -2820,56 +2802,48 @@ namespace DorsthTweaks
         {
             PruneGone();
             StoppedLoops.RemoveWhere(loop => loop == null);
-            foreach (UnityEngine.Object o in Scenes.FindAll(typeof(Selectable)))
+            foreach (Selectable s in Scenes.FindAll(typeof(Selectable)))
             {
-                var s = (Selectable)o;
                 if (InMenu(s)) StillSelectable(s);
             }
-            foreach (UnityEngine.Object o in Scenes.FindAll(typeof(ParticleSystem)))
+            foreach (ParticleSystem ps in Scenes.FindAll(typeof(ParticleSystem)))
             {
-                var ps = (ParticleSystem)o;
                 if (InMainMenuScene(ps)) StillParticles(ps);
             }
-            foreach (UnityEngine.Object o in Scenes.FindAll(typeof(Renderer)))
+            foreach (Renderer r in Scenes.FindAll(typeof(Renderer)))
             {
-                var r = (Renderer)o;
                 if (r is ParticleSystemRenderer || !InMainMenuScene(r)) continue;
                 foreach (Material m in r.sharedMaterials) Stills.Freeze(m, Stills.Menu);
             }
-            foreach (UnityEngine.Object o in Scenes.FindAll(typeof(Graphic)))
+            foreach (Graphic g in Scenes.FindAll(typeof(Graphic)))
             {
-                var g = (Graphic)o;
                 if (g is TMP_Text || g is TMP_SubMeshUI || !InMenu(g)) continue; // their material getter would make copies
                 Stills.Freeze(g.material, Stills.Menu);
             }
             World.StillSky();
 
             // things caught mid-move
-            foreach (UnityEngine.Object o in Scenes.FindAll(typeof(ButtonSizeTween)))
+            foreach (ButtonSizeTween b in Scenes.FindAll(typeof(ButtonSizeTween)))
             {
-                var b = (ButtonSizeTween)o;
                 if (b.isActiveAndEnabled) Stay(b);
             }
-            foreach (UnityEngine.Object o in Scenes.FindAll(typeof(ModelButtonTween)))
+            foreach (ModelButtonTween b in Scenes.FindAll(typeof(ModelButtonTween)))
             {
-                var b = (ModelButtonTween)o;
                 Vector3 rest = _modelRest(b);
                 if (rest == Vector3.zero) continue; // not started yet
                 b.transform.DOKill();
                 b.transform.localPosition = rest;
             }
-            foreach (UnityEngine.Object o in Scenes.FindAll(typeof(ScaleTweenLoop)))
+            foreach (ScaleTweenLoop loop in Scenes.FindAll(typeof(ScaleTweenLoop)))
             {
-                var loop = (ScaleTweenLoop)o;
                 Transform t = loop.transform;
                 if (!DOTween.IsTweening(t)) continue;
                 t.DORewind();
                 t.DOKill();
                 if (_loopOnStart(loop)) StoppedLoops.Add(loop);
             }
-            foreach (UnityEngine.Object o in Scenes.FindAll(typeof(AlphaYoyo)))
+            foreach (AlphaYoyo y in Scenes.FindAll(typeof(AlphaYoyo)))
             {
-                var y = (AlphaYoyo)o;
                 TextMeshProUGUI text = _yoyoText(y);
                 if (text != null) text.color = _yoyoColor(y);
             }
@@ -3402,16 +3376,7 @@ namespace DorsthTweaks
                 foreach (MonoBehaviour b in Found.Of(owner))
                 {
                     if (b == null) continue;
-                    Type type = b.GetType();
-                    FieldInfo[] fields;
-                    if (!PartFields.TryGetValue(type, out fields))
-                    {
-                        var list = new List<FieldInfo>();
-                        for (Type t = type; t != null && t != typeof(MonoBehaviour); t = t.BaseType)
-                            foreach (FieldInfo f in t.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
-                                if (typeof(Component).IsAssignableFrom(f.FieldType) && !typeof(RectTransform).IsAssignableFrom(f.FieldType)) list.Add(f);
-                        PartFields[type] = fields = list.ToArray();
-                    }
+                    FieldInfo[] fields = EffectPrefabs.Fields(PartFields, b.GetType(), ft => typeof(Component).IsAssignableFrom(ft) && !typeof(RectTransform).IsAssignableFrom(ft));
                     if (fields.Length == 0) continue;
                     Transform ownRoot = null;
                     foreach (FieldInfo f in fields)
@@ -3548,16 +3513,7 @@ namespace DorsthTweaks
                 {
                     var script = found as MonoBehaviour;
                     if (script == null) continue;
-                    Type type = script.GetType();
-                    FieldInfo[] fields;
-                    if (!SoundFields.TryGetValue(type, out fields))
-                    {
-                        var list = new List<FieldInfo>();
-                        for (Type t = type; t != null && t != typeof(MonoBehaviour); t = t.BaseType)
-                            foreach (FieldInfo f in AccessTools.GetDeclaredFields(t))
-                                if (!f.IsStatic && (f.FieldType == typeof(AudioClip) || f.FieldType == typeof(AudioClip[]))) list.Add(f);
-                        SoundFields[type] = fields = list.ToArray();
-                    }
+                    FieldInfo[] fields = EffectPrefabs.Fields(SoundFields, script.GetType(), ft => ft == typeof(AudioClip) || ft == typeof(AudioClip[]));
                     foreach (FieldInfo f in fields)
                     {
                         object value = null;
@@ -3595,8 +3551,8 @@ namespace DorsthTweaks
             var parts = new List<KeyValuePair<Mesh, Material>>();
             var subs = new List<int>();
             var roots = new List<GameObject>();
-            foreach (Weapon w in Found.Of<Weapon>()) if (w != null && !w.gameObject.scene.IsValid()) roots.Add(w.gameObject);
-            foreach (FirstPersonController p in Found.Of<FirstPersonController>()) if (p != null && !p.gameObject.scene.IsValid()) roots.Add(p.gameObject);
+            foreach (Weapon w in Found.Of(typeof(Weapon))) if (w != null && !w.gameObject.scene.IsValid()) roots.Add(w.gameObject);
+            foreach (FirstPersonController p in Found.Of(typeof(FirstPersonController))) if (p != null && !p.gameObject.scene.IsValid()) roots.Add(p.gameObject);
             var renderers = new List<Renderer>();
             foreach (GameObject root in roots)
             {
@@ -4046,7 +4002,7 @@ namespace DorsthTweaks
                 if (b == null) continue;
                 Type t = b.GetType();
                 if (t.Assembly != game) continue;
-                foreach (FieldInfo f in Fields(t))
+                foreach (FieldInfo f in Fields(FieldsOf, t, ft => ft == typeof(GameObject) || ft == typeof(GameObject[])))
                 {
                     object v = null;
                     try { v = f.GetValue(b); } catch (Exception ex) { DorsthTweaksPlugin.LogErrorOnce(ex); }
@@ -4068,16 +4024,16 @@ namespace DorsthTweaks
             Refs.Add(new Ref { Owner = owner, Field = f.Name.ToLowerInvariant(), Prefab = g });
         }
 
-        private static FieldInfo[] Fields(Type type)
+        /// <summary>The fields of a class, and of the classes it is made from, whose type passes the test. Looked up once per class.</summary>
+        internal static FieldInfo[] Fields(Dictionary<Type, FieldInfo[]> known, Type type, Func<Type, bool> wanted)
         {
             FieldInfo[] fields;
-            if (FieldsOf.TryGetValue(type, out fields)) return fields;
+            if (known.TryGetValue(type, out fields)) return fields;
             var list = new List<FieldInfo>();
-            for (Type t = type; t != null && t != typeof(MonoBehaviour); t = t.BaseType)
+            for (Type t = type; t != null && t != typeof(MonoBehaviour) && t != typeof(object); t = t.BaseType)
                 foreach (FieldInfo f in t.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
-                    if (f.FieldType == typeof(GameObject) || f.FieldType == typeof(GameObject[])) list.Add(f);
-            FieldsOf[type] = fields = list.ToArray();
-            return fields;
+                    if (wanted(f.FieldType)) list.Add(f);
+            return known[type] = list.ToArray();
         }
 
         internal static bool Is<T>(Type owner) { return typeof(T).IsAssignableFrom(owner); }
@@ -4368,7 +4324,7 @@ namespace DorsthTweaks
         // made from, so a gun spawned later has none either)
         private static void NoGunSmoke()
         {
-            foreach (ItemBehaviour item in Found.Of<ItemBehaviour>())
+            foreach (ItemBehaviour item in Found.Of(typeof(ItemBehaviour)))
                 if (item != null && item.smokeTrail != null) HideSmoke(item.smokeTrail.gameObject);
         }
 
@@ -4444,7 +4400,7 @@ namespace DorsthTweaks
 
         private static void NoBladeTrail()
         {
-            foreach (MeleeWeapon blade in Found.Of<MeleeWeapon>())
+            foreach (MeleeWeapon blade in Found.Of(typeof(MeleeWeapon)))
                 if (blade != null) foreach (ParticleSystem ps in TrailsOf(blade)) Thin(ps);
         }
 
@@ -4936,7 +4892,7 @@ namespace DorsthTweaks
                 }
                 catch (Exception ex) { DorsthTweaksPlugin.LogErrorOnce(ex); }
             }
-            foreach (Graphic g in Found.Of<Graphic>())
+            foreach (Graphic g in Found.Of(typeof(Graphic)))
             {
                 try
                 {
@@ -5314,30 +5270,26 @@ namespace DorsthTweaks
             Scenes.PruneGone(WaterModes);
             Scenes.PruneGone(Beams);
             Reflections.RemoveAll(p => p == null);
-            foreach (UnityEngine.Object o in Scenes.FindAll(typeof(Renderer)))
+            foreach (Renderer r in Scenes.FindAll(typeof(Renderer)))
             {
-                var r = (Renderer)o;
                 if (r is ParticleSystemRenderer || !InMap(r, only)) continue;
                 foreach (Material m in r.sharedMaterials) Stills.Freeze(m, Stills.Maps);
             }
             StillSky();
-            foreach (UnityEngine.Object o in Scenes.FindAll(typeof(Water)))
+            foreach (Water w in Scenes.FindAll(typeof(Water)))
             {
-                var w = (Water)o;
                 if (!InMap(w, only) || WaterModes.ContainsKey(w) || w.waterMode == Water.WaterMode.Simple) continue;
                 WaterModes[w] = w.waterMode;
                 w.waterMode = Water.WaterMode.Simple;
             }
-            foreach (UnityEngine.Object o in Scenes.FindAll(typeof(PlanarReflection)))
+            foreach (PlanarReflection p in Scenes.FindAll(typeof(PlanarReflection)))
             {
-                var p = (PlanarReflection)o;
                 if (!InMap(p, only) || !p.enabled) continue;
                 p.enabled = false; // also switches the water shader to its simple look
                 Reflections.Add(p);
             }
-            foreach (UnityEngine.Object o in Scenes.FindAll(typeof(VLB.VolumetricLightBeam)))
+            foreach (VLB.VolumetricLightBeam b in Scenes.FindAll(typeof(VLB.VolumetricLightBeam)))
             {
-                var b = (VLB.VolumetricLightBeam)o;
                 if (!InMap(b, only) || Beams.ContainsKey(b) || b.noiseMode == VLB.NoiseMode.Disabled) continue;
                 Beams[b] = new BeamNoise { UseGlobal = b.noiseVelocityUseGlobal, Local = b.noiseVelocityLocal };
                 b.noiseVelocityUseGlobal = false;
@@ -5394,9 +5346,8 @@ namespace DorsthTweaks
         {
             Scenes.PruneGone(RainParticles);
             RainSounds.RemoveAll(a => a == null);
-            foreach (UnityEngine.Object o in Scenes.FindAll(typeof(ParticleSystem)))
+            foreach (ParticleSystem ps in Scenes.FindAll(typeof(ParticleSystem)))
             {
-                var ps = (ParticleSystem)o;
                 if (!InMap(ps, only) || RainParticles.ContainsKey(ps) || !RainNamed(ps)) continue;
                 ParticleSystem.EmissionModule emission = ps.emission;
                 var drawn = ps.GetComponent<ParticleSystemRenderer>();
@@ -5405,9 +5356,8 @@ namespace DorsthTweaks
                 if (drawn != null) drawn.enabled = false;
                 ps.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
             }
-            foreach (UnityEngine.Object o in Scenes.FindAll(typeof(AudioSource)))
+            foreach (AudioSource sound in Scenes.FindAll(typeof(AudioSource)))
             {
-                var sound = (AudioSource)o;
                 if (!InMap(sound, only) || !sound.enabled) continue;
                 // a rain sound by its object's name, or a looping one by its clip's name
                 if (!RainNamed(sound) && !(sound.loop && sound.clip != null && IsRainName(sound.clip.name))) continue;

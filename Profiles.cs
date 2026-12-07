@@ -344,11 +344,6 @@ namespace Monolith
             return p;
         }
 
-        private static string LoadMade(string name, string[,] rows)
-        {
-            return Load(Made(name, rows));
-        }
-
         /// <summary>Your setup as it is now, under your Steam name, as text on the clipboard.</summary>
         internal static string ExportNow()
         {
@@ -434,8 +429,8 @@ namespace Monolith
                 pg.Go(sub);
             }
             pg.Head("Presets");
-            pg.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Dorsth", Confirm = true, Info = "The config Dorsth plays with, except sensitivity and keybinds.", Take = s => { string r = LoadMade("Dorsth", Dorsth); Fill(); return r; } });
-            pg.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Defaults", Confirm = true, Info = "Every mod setting back to its default, except keybinds and outline colors. The game's own settings stay as they are.", Take = s => { string r = LoadMade("Defaults", new string[0, 4]); Fill(); return r; } });
+            pg.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Dorsth", Confirm = true, Info = "The config Dorsth plays with, except sensitivity and keybinds.", Take = s => { string r = Load(Made("Dorsth", Dorsth)); Fill(); return r; } });
+            pg.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Defaults", Confirm = true, Info = "Every mod setting back to its default, except keybinds and outline colors. The game's own settings stay as they are.", Take = s => { string r = Load(Made("Defaults", new string[0, 4])); Fill(); return r; } });
         }
     }
 }

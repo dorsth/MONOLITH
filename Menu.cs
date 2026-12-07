@@ -127,7 +127,6 @@ namespace Monolith
             SceneManager.activeSceneChanged += (from, to) => { if (Opened) Shut(false); };
         }
 
-        /// <summary>What the info box says: the row under the mouse first, then the category under it, then the cursor's.</summary>
         // what the help says when it is not about a row
         private string InfoText(int overCat, bool pageOn)
         {
@@ -234,8 +233,6 @@ namespace Monolith
             if (Cursor.lockState != CursorLockMode.None) Cursor.lockState = CursorLockMode.None;
             if (!Cursor.visible) Cursor.visible = true;
         }
-
-        /// <summary>The escape press that closed the menu does not also open the game's own menu.</summary>
 
         internal static bool GameTyping()
         {
@@ -1507,16 +1504,11 @@ namespace Monolith
                     if (_page.Cur == UpRow) { _page.Cur = null; _page.Last = 0; }
                     return;
                 case RowKind.Action:
-                {
-                    if (row.Take != null)
-                    {
-                        if (row.Ask != null) { _editRow = row; _capture = false; _edit = ""; _editFresh = false; _modeFrame = Time.frameCount; return; }
-                        if (row.Confirm && _armed != row) { _armed = row; _armedByClick = _clicking; return; }
-                        Took(row, null);
-                        return;
-                    }
+                    if (row.Take == null) return;
+                    if (row.Ask != null) { _editRow = row; _capture = false; _edit = ""; _editFresh = false; _modeFrame = Time.frameCount; return; }
+                    if (row.Confirm && _armed != row) { _armed = row; _armedByClick = _clicking; return; }
+                    Took(row, null);
                     return;
-                }
                 case RowKind.Group:
                 {
                     bool all = true; foreach (ConfigEntryBase p in row.Parts) if (!(bool)p.BoxedValue) all = false;

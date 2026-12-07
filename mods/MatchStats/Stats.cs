@@ -227,8 +227,7 @@ namespace MatchStats
             {
                 if (__instance == null) return;
                 Fit(__instance.PlayerNameText);
-                if (Tagged.Contains(__instance)) return;
-                Tagged.Add(__instance);
+                if (!Tagged.Add(__instance)) return;
                 if (__instance.GetComponentInParent<TabScreen>(true) != null) KillTag.Put(__instance.PlayerNameText, __instance.PlayerIdNumber);
             }
             catch (Exception e) { Quiet(e); }
@@ -539,7 +538,6 @@ namespace MatchStats
                     if (i == 0) widest = Mathf.Min(widest, full ? 260f : 220f);
                     w[i] = widest + (i > 0 ? Gap : 0f);
                 }
-                _canvas.SetActive(true);
                 for (int r = 0; r < lines.Count; r++) Row(ref cell, r, lines[r], w, size, rowH, names[r], r == 0 ? Mint : White);
                 for (int i = cell; i < _cells.Count; i++) _cells[i].gameObject.SetActive(false);
                 float right = 0f; foreach (float f in w) right += f;
@@ -560,7 +558,6 @@ namespace MatchStats
                     _root.anchoredPosition = _to + new Vector2(0f, -screen.height * 0.6f);
                 }
                 else { _root.anchorMin = _root.anchorMax = _root.pivot = new Vector2(0f, 1f); _root.anchoredPosition = new Vector2(Edge + Pad, -(Edge + Pad)); _flyAt = -1f; }   // the panel ends above the dark band of the round-end screen
-                _canvas.SetActive(true);
                 Counters(false);
                 enabled = true;
             }

@@ -1,5 +1,8 @@
 # MONOLITH changelog
 
+## 2.7.2
+- Code cleanup: code that was there two or more times has one place now. Nothing you see changes.
+
 ## 2.7.1
 - Menu: a list drops down under its row, inside the panel. The help and the key bar are never covered.
 - Menu: the crosshair, the hitmarker line ends, the suits and the hats are picked from pictures. Clicked, the pictures open at the bottom right of the mouse. Opened with a key, they open beside the menu. They can be dragged by their frame. The name of the one the cursor is on is in the frame. The first crosshair is Default, the game's own: its cell says Default. A name in a cell that is a little too long for one line is in small letters.

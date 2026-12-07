@@ -320,7 +320,7 @@ namespace Monolith
             object min, max; bool slider = r.TryGetValue("min", out min) & r.TryGetValue("max", out max);
             // numbers as int or float, the two the menu can slide
             Type shown = t;
-            if (IsNumber(t)) shown = t == typeof(int) || t == typeof(long) || t == typeof(short) || t == typeof(byte) || t == typeof(uint) || t == typeof(ulong) || t == typeof(ushort) || t == typeof(sbyte) ? typeof(int) : typeof(float);
+            if (IsNumber(t)) shown = IsInt(t) ? typeof(int) : typeof(float);
             if (!TomlTypeConverter.CanConvert(shown)) return null;
 
             if (_mirror == null)
@@ -365,11 +365,8 @@ namespace Monolith
 
         private static object Safe(Func<object> get) { try { return get(); } catch { return null; } }
 
-        private static bool IsNumber(Type t)
-        {
-            return t == typeof(int) || t == typeof(long) || t == typeof(short) || t == typeof(byte) || t == typeof(uint) || t == typeof(ulong) || t == typeof(ushort) || t == typeof(sbyte)
-                || t == typeof(float) || t == typeof(double) || t == typeof(decimal);
-        }
+        private static bool IsInt(Type t) { return t == typeof(int) || t == typeof(long) || t == typeof(short) || t == typeof(byte) || t == typeof(uint) || t == typeof(ulong) || t == typeof(ushort) || t == typeof(sbyte); }
+        private static bool IsNumber(Type t) { return IsInt(t) || t == typeof(float) || t == typeof(double) || t == typeof(decimal); }
 
         private static object To(object v, Type t)
         {

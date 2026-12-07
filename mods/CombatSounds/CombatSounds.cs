@@ -526,14 +526,12 @@ namespace CombatSounds
         // a noted gun or casing: the effects volume with this setting on top (and the original isn't run)
         private static bool EffectVolumePrefix(SetEffectVolume __instance)
         {
-            AudioSource to = _effectTo(__instance), from = _effectFrom(__instance);
-            return Follow(to, from);
+            return Follow(_effectTo(__instance), _effectFrom(__instance));
         }
 
         private static bool PlayerVolumePrefix(SetPlayerVolume __instance)
         {
-            AudioSource to = _playerTo(__instance), from = _playerFrom(__instance);
-            return Follow(to, from);
+            return Follow(_playerTo(__instance), _playerFrom(__instance));
         }
 
         private static bool Follow(AudioSource to, AudioSource from)
