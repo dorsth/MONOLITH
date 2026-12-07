@@ -118,7 +118,7 @@ T = [
 ('Melee killsound', 'Киллсаунд в ближнем бою', 'L35'), ('Hitsound volume', 'Громкость хитсаунда', 'L35'), ('Headshot hitsound volume', 'Громкость хитсаунда в голову', 'L35'), ('Killsound volume', 'Громкость киллсаунда', 'L35'), ('Melee killsound volume', 'Громкость киллсаунда ближнего боя', 'L35'), ('100 is normal.', '100: обычная громкость.', 'tip'),
 ('Gun sound volume', 'Громкость оружия', 'L35'),
 ('Shots, reloads, clicks, casings.', 'Выстрелы, перезарядка, щелчки, гильзы.', 'tip'),
-('Default', 'Стандарт', 'W15'), ('Same as Hit', 'Как попадание', 'W15'), ('Same as Kill', 'Как убийство', 'W15'),
+('Default', 'Стандарт', 'W15'), ('not a picture', 'не картинка', 'W15'), ('Same as Hit', 'Как попадание', 'W15'), ('Same as Kill', 'Как убийство', 'W15'),
 # ---- mouse
 ('Sensitivity in cm/360', 'Чувствительность в см/360', 'L35'), ("Turn it off to use the game's sensitivity.", 'Выключите, чтобы использовать чувствительность игры.', 'tip'),
 ('Mouse DPI', 'DPI мыши', 'L35'), ('The DPI of your mouse.', 'DPI вашей мыши.', 'tip'),

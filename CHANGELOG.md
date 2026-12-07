@@ -1,5 +1,10 @@
 # MONOLITH changelog
 
+## 2.7.4
+- Crosshairs: a PNG larger than 256 pixels is scaled down to 256 and used. Before, it was skipped: the menu showed its name and no crosshair was drawn.
+- Crosshairs: when none of MONOLITH's own crosshairs is in the Crosshairs folder, they are written there again when the game starts. Before, the list then held only your own PNGs.
+- Menu: a file in the Crosshairs folder that is not a picture says so in its cell.
+
 ## 2.7.3
 - Menu: the first time you open it after starting the game, the freeze is shorter. Its font is made when the game starts, and the page of your other mods is made faster.
 

@@ -73,8 +73,9 @@ namespace Monolith
             try
             {
                 string name = value as string;
-                Texture2D tex = string.IsNullOrEmpty(name) || name == EzCrosshair.Custom.Game ? null : EzCrosshair.Pictures.Get(name);
-                if (tex == null) { NoteIn(cell, name ?? "", Dim); return; }
+                bool file = !string.IsNullOrEmpty(name) && name != EzCrosshair.Custom.Game;
+                Texture2D tex = file ? EzCrosshair.Pictures.Get(name) : null;
+                if (tex == null) { NoteIn(cell, file ? "not a picture" : name ?? "", Dim); return; }
                 cell = Inner(cell);
                 Vector2Int s = EzCrosshair.Overlay.ScreenSize(tex, 1f);
                 if (s.x < 1 || s.y < 1) return;

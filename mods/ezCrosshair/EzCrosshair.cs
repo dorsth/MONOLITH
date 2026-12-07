@@ -68,7 +68,7 @@ namespace EzCrosshair
 
             On = Config.Bind("Crosshair", "Enabled", true, "Shows your crosshair instead of the game's.");
 #if DORSTH_BUNDLE
-            Custom.Read(Config);
+            Custom.Read();
             Pick = Config.Bind("Crosshair", "Crosshair", Array.IndexOf(Custom.All, Names[0]) >= 0 ? Names[0] : Custom.All[Custom.All.Length - 1], new ConfigDescription("Which crosshair: every PNG in " + Custom.Folder + ". Add your own there.", new AcceptableValueList<string>(Custom.All)));
             // MONOLITH's menu has no on/off switch: the game's crosshair is the first choice of the list. A crosshair
             // that is switched off (in an older settings file, or by a config that is loaded) becomes that choice.
@@ -195,22 +195,41 @@ namespace EzCrosshair
         }
         internal static string Folder { get { return System.IO.Path.Combine(Paths.PluginPath, "MONOLITH", "Crosshairs"); } }
 
-        internal static void Read(ConfigFile config)
+        private static string File(string name) { return System.IO.Path.Combine(Folder, name + ".png"); }
+
+        // A picture larger than Largest, made that size when it is loaded: each new pixel is the average of the
+        // pixels it stands for, their colors weighed by how solid they are (a see-through pixel has no color to add).
+        internal static Texture2D Shrunk(Texture2D big)
+        {
+            int W = big.width, H = big.height;
+            float k = (float)Largest / Mathf.Max(W, H);
+            int w = Mathf.Max(1, Mathf.RoundToInt(W * k)), h = Mathf.Max(1, Mathf.RoundToInt(H * k));
+            Color32[] from = big.GetPixels32(); var to = new Color32[w * h];
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    int x0 = x * W / w, x1 = (x + 1) * W / w, y0 = y * H / h, y1 = (y + 1) * H / h;
+                    long r = 0, g = 0, b = 0, a = 0;
+                    for (int v = y0; v < y1; v++)
+                        for (int u = x0; u < x1; u++) { Color32 p = from[v * W + u]; r += p.r * p.a; g += p.g * p.a; b += p.b * p.a; a += p.a; }
+                    if (a > 0) to[y * w + x] = new Color32((byte)(r / a), (byte)(g / a), (byte)(b / a), (byte)(a / ((x1 - x0) * (y1 - y0))));
+                }
+            var small = new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = big.name };
+            small.SetPixels32(to); small.Apply();
+            UnityEngine.Object.Destroy(big);
+            return small;
+        }
+
+        internal static void Read()
         {
             try
             {
                 System.IO.Directory.CreateDirectory(Folder);
-                // once: the crosshairs that come with it become files like any other. One you delete afterwards stays gone.
-                ConfigEntry<bool> written = config.Bind("Internal", "Crosshair Files Written", false, "Set once the crosshairs that come with MONOLITH have been written to its Crosshairs folder.");
-                if (!written.Value)
-                {
-                    foreach (string n in EzCrosshairPlugin.Names)
-                    {
-                        string path = System.IO.Path.Combine(Folder, n + ".png");
-                        if (!System.IO.File.Exists(path)) System.IO.File.WriteAllBytes(path, Convert.FromBase64String(Images.Get(n)));
-                    }
-                    written.Value = true;
-                }
+                // The crosshairs that come with MONOLITH are files like any other: one you delete stays gone. With none
+                // of them there (the folder was emptied, or made by hand) they are written again, or the list would
+                // hold only your own.
+                if (!Array.Exists(EzCrosshairPlugin.Names, n => System.IO.File.Exists(File(n))))
+                    foreach (string n in EzCrosshairPlugin.Names) System.IO.File.WriteAllBytes(File(n), Convert.FromBase64String(Images.Get(n)));
                 string[] found = System.IO.Directory.GetFiles(Folder, "*.png");
                 Array.Sort(found, StringComparer.OrdinalIgnoreCase);
                 foreach (string f in found)
@@ -256,12 +275,18 @@ namespace EzCrosshair
                     // file's picture smaller copies and smoothing; the game's texture quality setting then drew it from
                     // a half-size copy, which is what broke the brackets.)
                     tex = new Texture2D(2, 2, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "ezCrosshair " + name };
-                    if (!ImageConversion.LoadImage(tex, System.IO.File.ReadAllBytes(file)) || tex.width > Custom.Largest || tex.height > Custom.Largest)
+                    if (!ImageConversion.LoadImage(tex, System.IO.File.ReadAllBytes(file)))
                     {
-                        EzCrosshairPlugin.Log.LogWarning("Crosshair " + name + " not used: not a picture this can read, or larger than " + Custom.Largest + " pixels.");
+                        EzCrosshairPlugin.Log.LogWarning("Crosshair " + name + " not used: not a picture this can read.");
                         UnityEngine.Object.Destroy(tex); tex = null;
                     }
-                    else { tex.filterMode = FilterMode.Point; UnityEngine.Object.DontDestroyOnLoad(tex); }
+                    else
+                    {
+                        // a large picture is a drawing or a photo, not pixels set by hand: it is drawn smooth
+                        bool large = tex.width > Custom.Largest || tex.height > Custom.Largest;
+                        if (large) tex = Custom.Shrunk(tex);
+                        tex.filterMode = large ? FilterMode.Bilinear : FilterMode.Point; UnityEngine.Object.DontDestroyOnLoad(tex);
+                    }
                     Loaded[name] = tex;
                     return tex;
                 }
