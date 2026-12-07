@@ -2,7 +2,7 @@
 //
 // Each mod in here is the same source as its own release, built together into one plugin file. BepInEx finds every
 // one of them in it and loads them as before: same names, same settings files. Their settings are changed in the
-// bundle's own menu (Menu.cs, F2). Mod Menu itself can't be installed next to it: modmenu/ stands in for it, under
+// bundle's own menu (Menu.cs, F2). Mod Menu itself is not needed next to it: modmenu/ stands in for it, under
 // its plugin id, so mods made for Mod Menu still load.
 // A mod that is ALSO installed on its own is loaded once: BepInEx skips the second copy and says so in its log.
 using System.Reflection;
@@ -21,7 +21,7 @@ namespace Monolith
     [BepInDependency(ModMenuGuid, BepInDependency.DependencyFlags.SoftDependency)]
     public sealed class BundlePlugin : BaseUnityPlugin
     {
-        public const string Guid = "dorsth.straftat.monolith", Name = "MONOLITH", Version = "2.8.4";
+        public const string Guid = "dorsth.straftat.monolith", Name = "MONOLITH", Version = "2.8.5";
         // filled in by build.sh: the mods and versions this file was built from
         internal const string Contents = "@CONTENTS@";
 

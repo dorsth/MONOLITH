@@ -1,5 +1,9 @@
 # MONOLITH changelog
 
+## 2.8.5
+- README: with Mod Menu installed too, only one of the two loads. Before, it said the two can't be installed together.
+- Holds: CameraTweaks 1.2.6, CombatSounds 1.2.1, DorsthTweaks 1.5.7, MatchStats 1.0.9, NoGore 1.3.8, TrueSens 1.2.9, ViewmodelTweaks 2.1.0, ezCrosshair 1.3.9.
+
 ## 2.8.4
 - New README: a picture of the menu, each feature with a name, a table of the keys and one of the pages.
 - CameraTweaks 1.2.6, CombatSounds 1.2.1, DorsthTweaks 1.5.7, MatchStats 1.0.9, NoGore 1.3.8, TrueSens 1.2.9, ViewmodelTweaks 2.1.0, ezCrosshair 1.3.9: a new README each. Nothing in them changed.

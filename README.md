@@ -31,7 +31,7 @@ Manual: install [BepInExPack](https://thunderstore.io/c/straftat/p/BepInEx/BepIn
 
 - Remove separate copies of my mods. MONOLITH has them, and your old settings come along.
 - Use either Minimal Viewmodels Reborn or MONOLITH, since both move the weapon camera.
-- Mod Menu and MONOLITH can't be installed at the same time, since they share a plugin id. Mods made for Mod Menu work in the menu of MONOLITH.
+- Mod Menu is not needed: mods made for it work in the menu of MONOLITH. With both installed, only one of the two loads, since they share a plugin id.
 
 ## The menu
 
@@ -88,4 +88,4 @@ When a new version is out, a line shows in the main menu. Update with your mod m
 - Slide cooldown timer based on MovementPro by Glizzmn.
 - Camera tilt and shake switches build on [NoCameraRoll](https://thunderstore.io/c/straftat/p/Kevnator/NoCameraRoll/) by Kevnator.
 - Weapon camera based on [Minimal Viewmodels Reborn](https://github.com/kestrel-straftat/minimal-viewmodels-reborn) by kestrel, under the MIT License. The license text is `mods/ViewmodelTweaks/LICENSE-MinimalViewmodelsReborn.txt`.
-- Mod Menu API by kestrel, so mods made for [Mod Menu](https://github.com/kestrel-straftat/mod-menu) work in MONOLITH's menu. `modmenu/` follows that API, under the MIT License. The license text is `modmenu/LICENSE-ModMenu.txt`. The two can't be installed together.
+- Mod Menu API by kestrel, so mods made for [Mod Menu](https://github.com/kestrel-straftat/mod-menu) work in MONOLITH's menu. `modmenu/` follows that API, under the MIT License. The license text is `modmenu/LICENSE-ModMenu.txt`. With both installed, only one of the two loads.
