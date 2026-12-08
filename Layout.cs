@@ -720,7 +720,7 @@ namespace Monolith
                 p.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "No blood", Dyn = () => "scream", Info = "No blood was originally made by scream." });
                 p.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Interaction prompts", Dyn = () => "clodcan", Info = "Interaction prompt tweaks were originally made by clodcan." });
                 p.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Weapon outlines", Dyn = () => "clodcan", Info = "Weapon outline tweaks were originally made by clodcan." });
-                p.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Camera tilt and shake", Dyn = () => "Kevnator", Info = "Camera tilt and shake switches build on NoCameraRoll by Kevnator." });
+                p.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Camera movement", Dyn = () => "Kevnator", Info = "No tilt and the shake switches build on NoCameraRoll by Kevnator." });
                 p.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Weapon camera", Dyn = () => "kestrel", Info = "Weapon camera based on Minimal Viewmodels Reborn by kestrel." });
                 p.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Mod Menu support", Dyn = () => "kestrel", Info = "Works with mods made for Mod Menu by kestrel." });
                 if (p.Rows.Count > 3) cats.Add(p);

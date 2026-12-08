@@ -5,7 +5,7 @@ namespace Monolith
 {
     internal static partial class Lang
     {
-        private static readonly Dictionary<string, string> Table = new Dictionary<string, string>(341)
+        private static readonly Dictionary<string, string> Table = new Dictionary<string, string>(340)
         {
             { "Crosshair", "Прицел" },
             { "Viewmodel", "Вьюмодель" },
@@ -245,8 +245,7 @@ namespace Monolith
             { "Interaction prompt tweaks were originally made by clodcan.", "Настройки подсказок взаимодействия изначально сделал clodcan." },
             { "Weapon outlines", "Обводка оружия" },
             { "Weapon outline tweaks were originally made by clodcan.", "Настройки обводки оружия изначально сделал clodcan." },
-            { "Camera tilt and shake", "Наклон и тряска камеры" },
-            { "Camera tilt and shake switches build on NoCameraRoll by Kevnator.", "Переключатели наклона и тряски основаны на NoCameraRoll от Kevnator." },
+            { "No tilt and the shake switches build on NoCameraRoll by Kevnator.", "«Без наклона» и переключатели тряски основаны на NoCameraRoll от Kevnator." },
             { "Weapon camera", "Камера оружия" },
             { "Weapon camera based on Minimal Viewmodels Reborn by kestrel.", "Камера оружия основана на Minimal Viewmodels Reborn от kestrel." },
             { "Mod Menu support", "Поддержка Mod Menu" },
