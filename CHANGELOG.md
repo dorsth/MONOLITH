@@ -1,5 +1,8 @@
 # MONOLITH changelog
 
+## 2.9.5 - 2026-12-08
+- Credits: Camera tilt and shake is now Camera movement, for Kevnator.
+
 ## 2.9.4 - 2026-12-08
 - With Mod Menu by kestrel installed, Mod Menu loads and your other mods are set there, with everything their makers built for it. MONOLITH then leaves out Other mods, and in Mod Menu it is one row with its menu key and a button that opens MONOLITH. Without Mod Menu nothing changes.
 - The first time the menu opens it no longer drops the frame rate: the menu is made ready while the game starts.
