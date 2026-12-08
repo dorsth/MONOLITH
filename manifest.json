@@ -1,6 +1,6 @@
 {
     "name": "MONOLITH",
-    "version_number": "2.10.0",
+    "version_number": "2.9.4",
     "website_url": "https://github.com/dorsth/MONOLITH",
     "description": "A competitive mod bundle for STRAFTAT.",
     "dependencies": [
