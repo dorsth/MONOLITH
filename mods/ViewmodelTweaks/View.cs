@@ -141,11 +141,23 @@ namespace ViewmodelTweaks
             ViewmodelTweaksPlugin.Applied();
         }
 
+        private static int _w, _h;
+        /// <summary>The window is not the size the weapon camera's picture was last made for (said once per change).</summary>
+        internal static bool Resized()
+        {
+            if (_w == Screen.width && _h == Screen.height) return false;
+            bool made = _w != 0;
+            _w = Screen.width; _h = Screen.height;
+            return made;
+        }
+
         /// <summary>The second camera against the offset, with its own FOV. Near 0.1 m, far 100 m.</summary>
         internal static void Place(Camera cam, float fov, Vector3 offset)
         {
             cam.transform.localPosition = -offset;
-            Matrix4x4 m = Matrix4x4.Perspective(Mathf.Clamp(fov, 1f, 179f), (float)Screen.width / Screen.height, 0.1f, 100f);
+            // a set picture keeps its width to height: Unity no longer follows the window (see Resized)
+            _w = Screen.width; _h = Screen.height;
+            Matrix4x4 m = Matrix4x4.Perspective(Mathf.Clamp(fov, 1f, 179f), (float)_w / _h, 0.1f, 100f);
             if (Mirror.Value) m *= Matrix4x4.Scale(new Vector3(-1f, 1f, 1f));
             cam.projectionMatrix = m;
         }

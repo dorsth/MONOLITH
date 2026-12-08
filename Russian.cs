@@ -5,7 +5,7 @@ namespace Monolith
 {
     internal static partial class Lang
     {
-        private static readonly Dictionary<string, string> Table = new Dictionary<string, string>(334)
+        private static readonly Dictionary<string, string> Table = new Dictionary<string, string>(341)
         {
             { "Crosshair", "Прицел" },
             { "Viewmodel", "Вьюмодель" },
@@ -24,7 +24,8 @@ namespace Monolith
             { "Position", "Положение" },
             { "Motion", "Движение" },
             { "Hide", "Скрытие" },
-            { "Shake", "Тряска" },
+            { "Camera movement", "Движение камеры" },
+            { "Open MONOLITH", "Открыть MONOLITH" },
             { "Elements", "Элементы" },
             { "Misc", "Прочее" },
             { "Hits", "Попадания" },
@@ -239,7 +240,12 @@ namespace Monolith
             { "Menu inspired by the STRAFTAT theme for Far Manager by klammvs.", "Меню по теме STRAFTAT для Far Manager от klammvs." },
             { "Slide timer", "Таймер подката" },
             { "Slide cooldown timer based on MovementPro by Glizzmn.", "Таймер подката основан на MovementPro от Glizzmn." },
-            { "Tilt and shake switches", "Наклон и тряска" },
+            { "No blood was originally made by scream.", "Без крови изначально сделал scream." },
+            { "Interaction prompts", "Подсказки взаимодействия" },
+            { "Interaction prompt tweaks were originally made by clodcan.", "Настройки подсказок взаимодействия изначально сделал clodcan." },
+            { "Weapon outlines", "Обводка оружия" },
+            { "Weapon outline tweaks were originally made by clodcan.", "Настройки обводки оружия изначально сделал clodcan." },
+            { "Camera tilt and shake", "Наклон и тряска камеры" },
             { "Camera tilt and shake switches build on NoCameraRoll by Kevnator.", "Переключатели наклона и тряски основаны на NoCameraRoll от Kevnator." },
             { "Weapon camera", "Камера оружия" },
             { "Weapon camera based on Minimal Viewmodels Reborn by kestrel.", "Камера оружия основана на Minimal Viewmodels Reborn от kestrel." },
@@ -267,6 +273,7 @@ namespace Monolith
             { "Saves your current config under this name.", "Сохраняет текущий конфиг под этим именем." },
             { "Delete", "Удалить" },
             { "The config Dorsth plays with, except sensitivity and keybinds.", "Конфиг, с которым играет Dorsth, кроме чувствительности и клавиш." },
+            { "The config vayknn plays with, except sensitivity and keybinds.", "Конфиг, с которым играет vayknn, кроме чувствительности и клавиш." },
             { "Defaults", "По умолчанию" },
             { "Every mod setting back to its default, except keybinds and outline colors. The game's own settings stay as they are.", "Все настройки модов к значениям по умолчанию, кроме клавиш и цветов обводки. Настройки самой игры не меняются." },
             { ": E again", ": ещё раз E" },

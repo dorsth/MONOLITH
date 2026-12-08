@@ -3,7 +3,8 @@
 // Thunderstore's rules: a package leaves updating to the mod manager and never downloads code itself. So this only
 // asks Thunderstore for the newest version number, once at start, and when there is a newer one a notice in the main
 // menu says so, under the game's play box. A click on it opens the package's page; installed with a mod manager, the
-// notice says to update there. Nothing of it runs during a match, and it shows nowhere but the main menu.
+// notice says to update there. Nothing of it runs during a match, and it shows nowhere but the main menu. The x beside
+// it hides it until the game starts again.
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -50,20 +51,21 @@ namespace Monolith
 
         // What is out, in white. Under it the link, underlined, in the green of Dorsth's menus, and in gray what to
         // do first. Under the mouse it is lit and makes the sound of the game's buttons. With a mod manager there is
-        // no link: the second line says where to update.
+        // no link: the second line says where to update. An x beside the first line hides it until the game restarts.
         private sealed class Notice : MonoBehaviour
         {
+            private static bool _closed;
             private static readonly Color Link = new Color32(0xB4, 0xF6, 0xB7, 0xFF), Note = new Color32(0xAD, 0xB3, 0xAC, 0xFF), Lit = new Color(0.71f, 0.96f, 0.72f, 0.16f);
-            private GUIStyle _big, _link, _small;
-            private GUIContent _head, _go, _note;
-            private Vector2 _headSize, _goSize, _noteSize;
+            private GUIStyle _big, _link, _small, _x, _xLit;
+            private GUIContent _head, _go, _note, _close = new GUIContent("x");
+            private Vector2 _headSize, _goSize, _noteSize, _closeSize;
             private int _madeFor = -1;
             private TMP_Text _box; private int _looks; private float _lookAt;
-            private bool _over, _down;
+            private bool _over, _down, _overX, _downX;
 
             private void Awake() { SceneManager.activeSceneChanged += (a, b) => Check(); Check(); }
-            private void Check() { _looks = 0; enabled = Newer && SceneManager.GetActiveScene().name == "MainMenu"; }
-            private void OnDisable() { Heights.Remove(Me); _over = _down = false; }
+            private void Check() { _looks = 0; enabled = !_closed && Newer && SceneManager.GetActiveScene().name == "MainMenu"; }
+            private void OnDisable() { Heights.Remove(Me); _over = _down = _overX = _downX = false; }
 
             // Under the game's play box (Training Ground, Tutorial, BABBDI): nothing else is there, with or without a
             // lobby. Measured from the words Training Ground as they stand on screen, so the notice goes when they go
@@ -93,7 +95,7 @@ namespace Monolith
             {
                 float k = Screen.height / 1080f;
                 Vector2 at;
-                if (Menus.Count > 0 || !Corner(k, out at)) { Heights.Remove(Me); _over = _down = false; return; }
+                if (Menus.Count > 0 || !Corner(k, out at)) { Heights.Remove(Me); _over = _down = _overX = _downX = false; return; }
                 if (_madeFor != Screen.height * 2 + (Lang.Ru ? 1 : 0))
                 {
                     _madeFor = Screen.height * 2 + (Lang.Ru ? 1 : 0);
@@ -101,10 +103,12 @@ namespace Monolith
                     _big.normal.textColor = Color.white;
                     _link = new GUIStyle(_big); _link.normal.textColor = Link;
                     _small = new GUIStyle(_big) { fontSize = Mathf.RoundToInt(15f * k), fontStyle = FontStyle.Italic }; _small.normal.textColor = Note;
+                    _x = new GUIStyle(_big) { fontStyle = FontStyle.Bold }; _x.normal.textColor = Note;
+                    _xLit = new GUIStyle(_x); _xLit.normal.textColor = Color.white;
                     _head = new GUIContent(Me + " " + _latest + Lang.T(" is out"));
                     _go = new GUIContent(_manager != null ? Lang.T("Update it in ") + Lang.T(_manager) : Lang.T("Click to get it on Thunderstore"));
                     _note = new GUIContent(Lang.T("(close the game before you install)"));
-                    _headSize = _big.CalcSize(_head); _goSize = _big.CalcSize(_go); _noteSize = _small.CalcSize(_note);
+                    _headSize = _big.CalcSize(_head); _goSize = _big.CalcSize(_go); _noteSize = _small.CalcSize(_note); _closeSize = _x.CalcSize(_close);
                 }
                 // lead: above the link, as much as the game's own announcement has between its lines.
                 // gap: under the link, so the note stands clear of the underline.
@@ -115,27 +119,33 @@ namespace Monolith
                 float above = 0f;
                 for (int i = Heights.IndexOfKey(Me) - 1; i >= 0; i--) above += Heights.Values[i];
                 var r = new Rect(Mathf.Round(at.x), Mathf.Round(at.y + above), Mathf.Max(_headSize.x, Mathf.Max(_goSize.x, _noteSize.x)), h);
-                var lit = new Rect(r.x - pad, r.y - pad, r.width + 2f * pad, r.height + 2f * pad);
+                // the x, right of the notice on its first line, inside the one box that lights
+                var x = new Rect(r.xMax + 2f * pad, r.y, _closeSize.x, _closeSize.y);
+                var lit = new Rect(r.x - pad, r.y - pad, x.xMax - r.x + 2f * pad, r.height + 2f * pad);
                 Event ev = Event.current;
-                bool over = _manager == null && lit.Contains(ev.mousePosition);
+                bool overX = new Rect(x.x - pad, x.y - pad, x.width + 2f * pad, x.height + 2f * pad).Contains(ev.mousePosition);
+                bool over = !overX && _manager == null && lit.Contains(ev.mousePosition);
                 // a left click that began on the notice: not a button let go over it that was pressed elsewhere
-                if (ev.type == EventType.MouseDown) _down = over && ev.button == 0;
+                if (ev.type == EventType.MouseDown) { _down = over && ev.button == 0; _downX = overX && ev.button == 0; }
                 else if (ev.type == EventType.MouseUp)
                 {
-                    bool click = _down && over && ev.button == 0;
-                    _down = false;
+                    bool click = _down && over && ev.button == 0, close = _downX && overX && ev.button == 0;
+                    _down = _downX = false;
                     if (click) { ev.Use(); Application.OpenURL(Page); return; }
+                    if (close) { ev.Use(); _closed = true; enabled = false; return; }
                 }
                 if (ev.type != EventType.Repaint) return;
-                if (over != _over)
+                if (over != _over || overX != _overX)
                 {
-                    _over = over;
+                    bool lights = (over || overX) && !(_over || _overX);
+                    _over = over; _overX = overX;
                     PauseManager pm = PauseManager.Instance;
                     // a sound that cannot play is no reason to lose the notice
-                    if (over && pm != null && Application.isFocused) try { pm.PlayMenuClip(pm.genericMenuClip); } catch (Exception) { }
+                    if (lights && pm != null && Application.isFocused) try { pm.PlayMenuClip(pm.genericMenuClip); } catch (Exception) { }
                 }
                 Color was = GUI.color;
-                if (over) { GUI.color = Lit; GUI.DrawTexture(lit, Texture2D.whiteTexture); GUI.color = was; }
+                if (over || overX) { GUI.color = Lit; GUI.DrawTexture(lit, Texture2D.whiteTexture); GUI.color = was; }
+                GUI.Label(x, _close, overX ? _xLit : _x);
                 GUI.Label(new Rect(r.x, r.y, _headSize.x, _headSize.y), _head, _big);
                 var go = new Rect(r.x, r.y + _headSize.y + lead, _goSize.x, _goSize.y);
                 GUI.Label(go, _go, _manager == null ? _link : _big);

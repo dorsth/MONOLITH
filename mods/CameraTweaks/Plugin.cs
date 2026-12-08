@@ -230,6 +230,7 @@ namespace CameraTweaks
     internal static class Recoil
     {
         private static readonly AccessTools.FieldRef<Weapon, Vector3> Kick = AccessTools.FieldRefAccess<Weapon, Vector3>("recoil");
+        private static readonly AccessTools.FieldRef<Weapon, float> LerpSpeed = AccessTools.FieldRefAccess<Weapon, float>("cameraLerpSpeed");
         private static FirstPersonController player;
         private static Weapon weapon;
         // kick still to put into the aim, and kick put in that hasn't been pulled down or come back yet (degrees,
@@ -250,6 +251,9 @@ namespace CameraTweaks
             Vector3 r = Kick(__instance) * (__originalMethod.Name == "AltCameraRevolverAnimation" ? 3f : 1f);
             if (player != p) { player = p; left = owed = Vector2.zero; haveLast = false; }
             weapon = __instance;
+            // the rest of what the game's method does: stop the last shot's weapon punch and set how fast the camera settles
+            __instance.transform.DOKill();
+            if (__instance.camAnimScript != null) __instance.camAnimScript.baseSpeed = LerpSpeed(__instance);
             var kick = new Vector2(-r.x, -r.y);
             left += kick;
             owed += kick;

@@ -67,6 +67,9 @@ namespace Monolith
             if (On.Value) Ready();
             else if (_period1) { try { timeEndPeriod(1); } catch { } _period1 = false; }
             if (On.Value != _in) Loop(On.Value);
+            // switched off in the menu, where the game does not set its cap again until the menu shuts: the game's cap now
+            Settings st = Settings.Instance;
+            if (!On.Value && st != null) Application.targetFrameRate = _menu ? 90 : st.targetFpsToggle ? st.targetFps : -1;
         }
 
         // the waiting tools, once

@@ -572,7 +572,7 @@ namespace UltimateTweaks
             Try("OnGuiNoLayout", () =>
             {
                 h.Patch(AccessTools.Method(typeof(FirstPersonController), "Awake"), postfix: M("FpcGuiPost"));
-                SceneManager.sceneLoaded += (sc, mode) => GuiLayoutRefresh();
+                SceneManager.sceneLoaded += (sc, mode) => { if (TweaksPlugin.GuiNoLayout && !GuiKept()) GuiLayoutRefresh(false); };
                 DorsthTweaks.DorsthTweaksPlugin.Note("OnGuiNoLayout: no GUI layout pass for the player script, the ping script and the FPS counter");
             });
             Try("WeaponNoInputCopy", () => h.Patch(AccessTools.Method(typeof(Weapon), "Awake___UserLogic"), transpiler: M("WeaponControlsTr")));
@@ -894,16 +894,30 @@ namespace UltimateTweaks
         // before it takes the player out of ClientInstance.playerInstances. That redraw can throw (the lobby is half gone),
         // which ends OnDisable early: the player stays in the list, and on leaving yourself the list is never cleared.
         // In the next lobby the same player number is then "already added", and that player gets no name, picture or
-        // ready box. The rest of OnDisable is done here when it threw.
+        // ready box. The rest of OnDisable is done here when it threw: for your own player that is also leaving the Steam
+        // lobby (on a kick or when the host leaves nothing else does) and the voice key. The error is still logged, once.
+        static readonly AccessTools.FieldRef<ClientInstance, UnityEngine.InputSystem.InputAction> ciRecord = AccessTools.FieldRefAccess<ClientInstance, UnityEngine.InputSystem.InputAction>("record");
+        static readonly AccessTools.FieldRef<ClientInstance, AudioClip> ciLeaveSfx = AccessTools.FieldRefAccess<ClientInstance, AudioClip>("leaveSfx");
         static Exception LeaveFin(ClientInstance __instance, Exception __exception)
         {
             if (__exception == null) return null;
+            DorsthTweaks.DorsthTweaksPlugin.LogErrorOnce(__exception);
             try
             {
                 ClientInstance mine;
                 if (ClientInstance.playerInstances.TryGetValue(__instance.PlayerId, out mine) && mine == __instance) ClientInstance.playerInstances.Remove(__instance.PlayerId);
                 var lc = LobbyController.Instance;
-                if (lc == null || lc.LocalPlayerController == null || lc.LocalPlayerController == __instance) ClientInstance.playerInstances.Clear();
+                if (lc == null || lc.LocalPlayerController == null || lc.LocalPlayerController == __instance)
+                {
+                    var sl = SteamLobby.Instance;
+                    if (lc != null && lc.LocalPlayerController == __instance && sl != null)
+                    {
+                        try { if (!sl.isInExplorationMap && SoundManager.Instance != null) SoundManager.Instance.PlaySound(ciLeaveSfx(__instance)); } catch { }
+                        try { sl.LeaveSteamLobby(); } catch (Exception ex) { DorsthTweaks.DorsthTweaksPlugin.LogErrorOnce(ex); }
+                        if (ciRecord(__instance) != null) ciRecord(__instance).Disable();
+                    }
+                    ClientInstance.playerInstances.Clear();
+                }
             }
             catch (Exception ex) { DorsthTweaks.DorsthTweaksPlugin.LogErrorOnce(ex); }
             return null;
@@ -1041,15 +1055,34 @@ namespace UltimateTweaks
             if (!TweaksPlugin.GuiNoLayout) return;
             __instance.useGUILayout = false;
         }
-        /// At a scene load and when the setting changes: the FPS counter(s) and the player scripts that exist now.
-        internal static void GuiLayoutRefresh()
+        // A scene load searches every loaded object (1 to 5 ms a search in a match). The FPS counter and ping script found are
+        // kept: while all of them live outside the scenes (kept across loads) and are still there, a load needs no search.
+        // New player scripts are handled in FpcGuiPost, so a load does not look for those.
+        static readonly List<MonoBehaviour> guiKept = new List<MonoBehaviour>();
+        static bool guiAllKept;
+        static bool GuiKept()
+        {
+            if (!guiAllKept) return false;
+            for (int i = 0; i < guiKept.Count; i++) if (guiKept[i] == null) return false;
+            return true;
+        }
+        static void GuiSet(MonoBehaviour c, bool off)
+        {
+            if (c.useGUILayout == off) c.useGUILayout = !off;
+            guiKept.Add(c);
+            if (c.gameObject.scene.buildIndex != -1) guiAllKept = false;
+        }
+        /// When the setting changes (with the player scripts) and at a scene load: the FPS counter(s) and ping scripts that exist now.
+        internal static void GuiLayoutRefresh(bool players = true)
         {
             try
             {
                 bool off = TweaksPlugin.GuiNoLayout;
-                foreach (var c in UnityEngine.Object.FindObjectsOfType<FpsCounter>(true)) if (c.useGUILayout == off) c.useGUILayout = !off;
-                foreach (var c in UnityEngine.Object.FindObjectsOfType<FirstPersonController>(true)) if (c.useGUILayout == off) c.useGUILayout = !off;
-                foreach (var c in UnityEngine.Object.FindObjectsOfType<FishNet.Component.Utility.PingDisplay>(true)) if (c.useGUILayout == off) c.useGUILayout = !off;
+                guiKept.Clear(); guiAllKept = true;
+                foreach (var c in UnityEngine.Object.FindObjectsOfType<FpsCounter>(true)) GuiSet(c, off);
+                foreach (var c in UnityEngine.Object.FindObjectsOfType<FishNet.Component.Utility.PingDisplay>(true)) GuiSet(c, off);
+                if (guiKept.Count == 0) guiAllKept = false;
+                if (players) foreach (var c in UnityEngine.Object.FindObjectsOfType<FirstPersonController>(true)) if (c.useGUILayout == off) c.useGUILayout = !off;
                 if (!off && svLayoutOff) { var b = svGui as MonoBehaviour; if (b != null) b.useGUILayout = true; svLayoutOff = false; }
             }
             catch (Exception ex) { DorsthTweaks.DorsthTweaksPlugin.LogErrorOnce(ex); }
@@ -1224,13 +1257,15 @@ namespace UltimateTweaks
         //        if (GameObject.FindGameObjectsWithTag("PlayerGraphics").Length > 0) { if (<my own player> == null) { ... } }
         // every frame. With a living player of your own the inner test fails whatever the search finds, so the search (the first of several
         // in that method) gets an empty answer then and is not made. Without a player of your own it is made exactly as before.
+        // While you join, your own player is not there yet and the game's test throws every frame (a NullReferenceException
+        // in the log): the empty answer skips the test then, and it is made once you are there.
         static readonly GameObject[] noObjects = new GameObject[0];
         static GameObject[] KillCamTags(string tag)
         {
             if (TweaksPlugin.KillCamLean)
             {
                 var lc = LobbyController.Instance; var me = lc != null ? lc.LocalPlayerController : null; var sp = me != null ? me.PlayerSpawner : null;
-                if (sp != null && sp.player != null) return noObjects;
+                if (sp == null || sp.player != null) return noObjects;
             }
             return GameObject.FindGameObjectsWithTag(tag);
         }

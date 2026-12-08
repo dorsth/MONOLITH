@@ -33,7 +33,7 @@ Manual: install [BepInExPack](https://thunderstore.io/c/straftat/p/BepInEx/BepIn
 
 - Remove separate copies of my mods. MONOLITH has them, and your old settings come along.
 - Use either Minimal Viewmodels Reborn or MONOLITH, since both move the weapon camera.
-- Mod Menu is not needed: mods made for it work in the menu of MONOLITH. With both installed, only one of the two loads, since they share a plugin id.
+- Mod Menu is not needed: mods made for it work in the menu of MONOLITH. With Mod Menu installed, your other mods are set in Mod Menu instead, and MONOLITH is one row there with a button that opens it.
 
 ## The menu
 
@@ -74,7 +74,7 @@ The menu is in English or Russian (General, Language).
 - A config holds every MONOLITH setting and the game's own settings.
 - Sensitivity and keybinds are only loaded with **Include controls** on.
 - **Undo load** brings back what you had.
-- Two presets come with it: **Dorsth**, the config Dorsth plays with, and **Defaults**.
+- Three presets come with it: **Dorsth** and **vayknn**, the configs they play with, and **Defaults**.
 
 ## Updates
 
@@ -84,6 +84,8 @@ When a new version is out, a line shows in the main menu. Update with your mod m
 
 - Menu inspired by the STRAFTAT theme for Far Manager by [klammvs](https://github.com/vsklamm).
 - Slide cooldown timer based on MovementPro by Glizzmn.
+- No blood was originally made by scream.
+- Prompt and weapon outline tweaks were originally made by clodcan.
 - Camera tilt and shake switches build on [NoCameraRoll](https://thunderstore.io/c/straftat/p/Kevnator/NoCameraRoll/) by Kevnator.
 - Weapon camera based on [Minimal Viewmodels Reborn](https://github.com/kestrel-straftat/minimal-viewmodels-reborn) by kestrel, under the MIT License. The license text is `mods/ViewmodelTweaks/LICENSE-MinimalViewmodelsReborn.txt`.
-- Mod Menu API by kestrel, so mods made for [Mod Menu](https://github.com/kestrel-straftat/mod-menu) work in MONOLITH's menu. `modmenu/` follows that API, under the MIT License. The license text is `modmenu/LICENSE-ModMenu.txt`. With both installed, only one of the two loads.
+- Mod Menu API by kestrel, so mods made for [Mod Menu](https://github.com/kestrel-straftat/mod-menu) work in MONOLITH's menu. `modmenu/` follows that API, under the MIT License. The license text is `modmenu/LICENSE-ModMenu.txt`.

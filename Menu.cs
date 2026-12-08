@@ -123,8 +123,9 @@ namespace Monolith
         private void Awake()
         {
             I = this; enabled = false; useGUILayout = false;
-            // a map or the main menu loading while it is open: shut, and the new scene's pause state is left alone
-            SceneManager.activeSceneChanged += (from, to) => { if (Opened) Shut(false); };
+            // a map or the main menu loading while it is open: shut, and the pause it forced is taken back (the game
+            // does not work it out again in the main menu)
+            SceneManager.activeSceneChanged += (from, to) => { if (Opened) Close(); };
             MakeFont(FontSize);
         }
 
@@ -141,11 +142,7 @@ namespace Monolith
         internal void Open()
         {
             if (Opened) return;
-            if (_cats == null)
-            {
-                try { _cats = MenuLayout.Build(); }
-                catch (Exception e) { BundlePlugin.Log.LogError("Menu: " + e); _cats = new List<MenuPage>(); }
-            }
+            if (_cats == null) MakePages();
             if (_cats.Count == 0) return;
             _cat = Mathf.Clamp(_cat, 0, _cats.Count - 1);
             if (_page == null) _page = _cats[_cat];
@@ -159,17 +156,15 @@ namespace Monolith
             Opened = true; enabled = true; MenuHooks.HoldOtherChatPrefixes(); Updates.Covers(true);
         }
 
-        internal void Close() { Shut(true); }
-
-        private void Shut(bool restorePause)
+        internal void Close()
         {
             if (!Opened) return;
             if (_pop != null) PopClose(_pop.Palette);   // a color picked stays when the menu shuts
             _dragRow = null;
             Opened = false; enabled = false; Updates.Covers(false);
             _editRow = null; _capture = false; _searching = false; _searchPage = null; _bindRow = null;
+            Unhover();
             Block(false);
-            if (!restorePause) return;
             PauseManager pm = PauseManager.Instance;
             if (pm != null) pm.pause = _pauseBefore;
         }
@@ -542,7 +537,40 @@ namespace Monolith
         // ends on the last of n cells
         private static string Right(string s, int n) { return Fit(s, n).PadLeft(n); }
 
+        // The first open took a long frame (the pages made, the letters of the font drawn: 25 ms) and a longer one after
+        // it (38 ms). That is done while the game starts instead: the pages are made, then the menu is drawn once where
+        // nothing of it shows. Every later open takes under a millisecond.
+        private bool _warm;
+        internal System.Collections.IEnumerator Warm()
+        {
+            yield return new WaitForSecondsRealtime(2f);
+            if (_cats == null) MakePages();
+            yield return null;
+            if (Opened || _cats.Count == 0) yield break;
+            if (_page == null) _page = _cats[_cat];
+            _warm = true; enabled = true;
+            yield return null; yield return null;
+            _warm = false;
+            if (!Opened) enabled = false;
+        }
+
+        private void MakePages()
+        {
+            try { _cats = MenuLayout.Build(); }
+            catch (Exception e) { BundlePlugin.Log.LogError("Menu: " + e); _cats = new List<MenuPage>(); }
+        }
+
         private void OnGUI()
+        {
+            if (!_warm || Opened) { Gui(); return; }
+            // drawn ahead (Warm): where nothing of it shows, and only once
+            if (Event.current.type != EventType.Repaint) return;
+            GUI.BeginClip(new Rect(0f, 0f, 0f, 0f));
+            try { Gui(); } catch (Exception e) { Warn("drawing ahead", e); }
+            GUI.EndClip();
+        }
+
+        private void Gui()
         {
             Style();
             Event ev = Event.current;
@@ -775,7 +803,7 @@ namespace Monolith
             // a row's help is read again only when something may have changed it; a mod that writes its own (Says) every time
             string text;
             if (said) text = _say;
-            else if (told == null) text = InfoText(overCat, pageOn);
+            else if (told == null) { Unhover(); text = InfoText(overCat, pageOn); }
             else if (told.Says == null && told == _descFor && _descStamp == _stamp) text = _desc;
             else
             {
@@ -1117,13 +1145,22 @@ namespace Monolith
 
         private static MenuRow _hovered;
 
+        // the cursor left a mod's row (onto nothing, or the menu shut): told, as Mod Menu tells it
+        private static void Unhover()
+        {
+            if (_hovered == null) return;
+            try { if (_hovered.Unhover != null) _hovered.Unhover(); } catch (Exception e) { Warn("a mod's hover", e); }
+            _hovered = null;
+        }
+
         private static string Describe(MenuRow row)
         {
             // a row a mod made with Mod Menu's API: told the cursor is on it, as Mod Menu tells it; the mod may then
             // put a text in the info panel, which is this line
             if (row != _hovered)
             {
-                try { if (_hovered != null && _hovered.Unhover != null) _hovered.Unhover(); if (row.Hover != null) row.Hover(); } catch (Exception e) { Warn("a mod's hover", e); }
+                Unhover();
+                try { if (row.Hover != null) row.Hover(); } catch (Exception e) { Warn("a mod's hover", e); }
                 _hovered = row;
             }
             if (row.Says != null)

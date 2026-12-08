@@ -223,6 +223,8 @@ namespace Monolith
         /// <summary>The game's question "was this number key pressed", answered for the taunt that sits on it.</summary>
         internal static bool TauntDown(KeyCode asked)
         {
+            // the game asks even while paused: typing a number in the menu is no taunt
+            if (BundleMenu.Opened) return false;
             int i = asked == KeyCode.Alpha0 ? 9 : asked - KeyCode.Alpha1;
             if (i < 0 || i > 9) return Input.GetKeyDown(asked);
             string set = Taunt[i].Value;

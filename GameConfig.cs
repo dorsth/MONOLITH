@@ -131,6 +131,8 @@ namespace Monolith
             {
                 if (d == null || !d.gameObject.scene.IsValid()) continue;
                 // TrueSens holds the sensitivity sliders while it is on: the game's values would go into its settings
+                // (cm/360, ADS and scoped set to the game's own sensitivity numbers)
+                if (TrueSens.Plugin.On != null && TrueSens.Plugin.On.Value && (d.GetComponent<TrueSens.Takeover>() != null || d.GetComponent<TrueSens.SwitchTakeover>() != null)) continue;
                 try
                 {
                     System.Collections.IEnumerator e = Traverse.Create(d).Method("LoadValues").GetValue<System.Collections.IEnumerator>();

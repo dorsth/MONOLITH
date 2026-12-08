@@ -225,10 +225,10 @@ namespace MatchStats
         {
             try
             {
-                if (__instance == null) return;
+                // only rows of the Tab screen: names in the lobby are left to the game
+                if (__instance == null || !Tagged.Add(__instance) || __instance.GetComponentInParent<TabScreen>(true) == null) return;
                 Fit(__instance.PlayerNameText);
-                if (!Tagged.Add(__instance)) return;
-                if (__instance.GetComponentInParent<TabScreen>(true) != null) KillTag.Put(__instance.PlayerNameText, __instance.PlayerIdNumber);
+                KillTag.Put(__instance.PlayerNameText, __instance.PlayerIdNumber);
             }
             catch (Exception e) { Quiet(e); }
         }
@@ -568,7 +568,7 @@ namespace MatchStats
             // The victory board stands in the victory room as a second wall, tied to the rematch sign: past the left side of
             // the blue wall and turned to face into the room, about as big as the blue wall. Until that sign is there (it comes over the network) the board shows flat on the screen;
             // after 10 seconds without it, it stays flat and the log says why.
-            private Canvas _cv; private CanvasScaler _sc; private Image _backImage; private bool _world; private float _worldUntil = -1f;
+            private Canvas _cv; private CanvasScaler _sc; private Image _backImage; private bool _world; private float _worldUntil = -1f, _lookAt;
             private string _whyFlat;
             private const float Turn = 85f;      // degrees toward the middle of the room
             private const float Wide = 6.5f;      // the board is this many times as wide as the word REMATCH
@@ -751,9 +751,14 @@ namespace MatchStats
             {
                 if (Waiting.Count > 0) Flush();
                 if (_waitOnly) { if (Waiting.Count == 0) { _waitOnly = false; enabled = false; } return; }
+                // the rematch sign is looked for 4 times a second: each look goes through the whole scene
                 if (_full && !_world && Time.unscaledTime < _worldUntil && _root != null)
                 {
-                    try { if (InRoom()) _worldUntil = -1f; } catch (Exception e) { _worldUntil = -1f; Flat(); Quiet(e); }
+                    if (Time.unscaledTime >= _lookAt)
+                    {
+                        _lookAt = Time.unscaledTime + 0.25f;
+                        try { if (InRoom()) _worldUntil = -1f; } catch (Exception e) { _worldUntil = -1f; Flat(); Quiet(e); }
+                    }
                 }
                 else if (_full && !_world && _worldUntil > 0f)
                 {

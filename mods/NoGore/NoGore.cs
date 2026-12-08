@@ -365,11 +365,11 @@ namespace NoGore
         internal static void Install(Harmony harmony)
         {
             _meleeWeapon = AccessTools.FieldRefAccess<MeleeChildCollision, MeleeWeapon>("weaponScript");
-            HarmonyMethod prefix = NoGorePlugin.Patch(typeof(Blood), "WeaponPrefix"), postfix = NoGorePlugin.Patch(typeof(Blood), "WeaponPostfix");
+            HarmonyMethod prefix = NoGorePlugin.Patch(typeof(Blood), "WeaponPrefix"), restore = NoGorePlugin.Patch(typeof(Blood), "WeaponFinalizer");
             var missing = new List<string>();
             Action<Func<MethodInfo>, HarmonyMethod> hook = (find, pre) =>
             {
-                try { harmony.Patch(find(), pre, postfix); }
+                try { harmony.Patch(find(), pre, finalizer: restore); }
                 catch (Exception e) { missing.Add(e.Message); }
             };
             foreach (Type gun in new[] { typeof(Gun), typeof(BeamGun), typeof(ChargeGun), typeof(Minigun), typeof(Shotgun), typeof(LargeRaycastGun) })
@@ -440,8 +440,9 @@ namespace NoGore
             if (NoGorePlugin.Stains) w.bloodSplatter = p;
         }
 
-        /// <summary>Puts the blood back. A call inside another (a shot spawning its hit effects) saved the placeholder: the outer call restores last.</summary>
-        private static void WeaponPostfix(Saved __state)
+        /// <summary>Puts the blood back, also when the game's method throws (a finalizer: the error still goes on). A call inside another
+        /// (a shot spawning its hit effects) saved the placeholder: the outer call restores last.</summary>
+        private static void WeaponFinalizer(Saved __state)
         {
             Weapon w = __state.Weapon;
             if ((object)w == null) return;

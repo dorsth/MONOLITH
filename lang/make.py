@@ -42,7 +42,7 @@ for f in ['Layout.cs', 'Profiles.cs']:
         if m.group(1) not in table: missing.append(f + ': ' + m.group(1))
     for m in re.finditer(r'(?:Label|Info|SideTitle) = "((?:[^"\\]|\\.)+)"', src):
         g = m.group(1)
-        if g.endswith('\\"') or g == 'Dorsth': continue          # a line put together with a name; a name
+        if g.endswith('\\"') or g in ('Dorsth', 'vayknn'): continue          # a line put together with a name; a name
         if g not in table and g.strip() not in table: missing.append(f + ': ' + g)
 if bad or missing:
     for b in bad: print('DOES NOT FIT   ' + b)

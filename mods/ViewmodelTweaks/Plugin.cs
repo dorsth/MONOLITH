@@ -83,11 +83,12 @@ namespace ViewmodelTweaks
         //   - right after the camera has drawn it is put back exactly as it was. No script of the game runs in between
         //     (every Update, LateUpdate and the network's sending are done by then): your shots, hits, melee swings and what
         //     is sent to other players use the weapon where it really is.
-        internal static ConfigEntry<bool> OneCamera, HideEffects;
+        internal static ConfigEntry<bool> OneCamera;
 #if DORSTH_BUNDLE
         // in MONOLITH the two are one switch ("Performance viewmodel"): with One Camera on, the loose effects are never drawn
         private static bool HidesEffects { get { return true; } }
 #else
+        internal static ConfigEntry<bool> HideEffects;
         private static bool HidesEffects { get { return HideEffects.Value; } }
 #endif
         // How far the weapon is pulled towards your eye: to a tenth of its distance. The second camera cuts off
@@ -722,10 +723,14 @@ namespace ViewmodelTweaks
             View.Bind(Config);
             Hide(View.TakeOver(Config, Paths.ConfigPath));
             OneCamera = Config.Bind("Viewmodel", "One Camera", false, "Your weapon and arms are drawn by the main camera and the game's second camera is switched off; they look the same (viewmodel FOV, offset, never inside a wall). Having the second camera on costs about 4% of the frame rate. The loose effects of your own weapon (muzzle effect, ejected case or pin, a launcher's smoke) can only be drawn by the second camera: see the next setting. Your shots, hits and what other players see are not changed.");
+#if !DORSTH_BUNDLE
             HideEffects = Config.Bind("Viewmodel", "One Camera Hides Weapon Effects", true, "Only matters with One Camera on. On (default): the loose effects of your own weapon (muzzle effect, ejected case or pin, a launcher's smoke at the gun) are not drawn, so the second camera never has to come on. Their sounds and the muzzle light stay. Off: they are drawn as always, by switching the second camera back on for the frames in which one is showing; in those frames One Camera gains nothing. Effects of other players, explosions, smoke grenades and everything else in the world are never hidden by this.");
+#endif
             // under Experimental until 2.0.3
             FromOldName(new ConfigDefinition("Experimental", "One Camera"), OneCamera);
+#if !DORSTH_BUNDLE
             FromOldName(new ConfigDefinition("Experimental", "One Camera Hides Weapon Effects"), HideEffects);
+#endif
             // switched at once, not on the next frame: whoever flips the setting (the benchmark does) can rely on the cameras being as it says
             OneCamera.SettingChanged += (s, e) => { try { SyncOneCamera(); } catch (Exception x) { Log.LogWarning("One Camera: " + x.Message); } };
             // a changed setting is on the camera and the arms at once; a weapon's own values go back on top the next frame
@@ -803,8 +808,11 @@ namespace ViewmodelTweaks
                 if (++_loopTries > 5) { _loopIn = false; _loopBroken = true; Log.LogWarning("One Camera: this mod's steps keep being taken out of Unity's frame loop. Your weapon is still drawn right, your arms can be the wrong size."); }
                 else LoopSet(true);
             }
+            Menu.Keep();
             try
             {
+                // the window changed size: the weapon camera's picture is made for the new one
+                if (View.Resized()) View.Apply();
                 Slot held = Held();
                 TrackHeld();
                 if (held == _shown && !_dirty) return;
@@ -816,7 +824,6 @@ namespace ViewmodelTweaks
                 // one more pass next frame then puts a weapon's own settings back on the second camera
             }
             catch (Exception e) { Log.LogWarning(e.Message); _dirty = false; }
-            Menu.Keep();
         }
 
         private void OnDisable() { if (_posed) Unpose(); if (_loopIn) LoopSet(false); }

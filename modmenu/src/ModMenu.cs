@@ -25,7 +25,9 @@ using UnityEngine.UI;
 
 namespace ModMenu
 {
-    [BepInPlugin("kestrel.straftat.modmenu", "Mod Menu (MONOLITH)", "1.2.0")]
+    // A version under kestrel's: with both installed BepInEx keeps the higher one, so his Mod Menu loads and this does
+    // not. None of the mods checked asks for a lowest version of Mod Menu.
+    [BepInPlugin("kestrel.straftat.modmenu", "Mod Menu (MONOLITH)", "1.1.9")]
     public sealed class Plugin : BaseUnityPlugin
     {
         /// <summary>Read by MONOLITH: this is the stand-in, so content builders run in MONOLITH's menu.</summary>
@@ -42,18 +44,20 @@ namespace ModMenu
     {
         private static readonly Dictionary<Assembly, PluginInfo> Cache = new Dictionary<Assembly, PluginInfo>();
 
-        // as Mod Menu: the first loaded plugin whose class is in the calling assembly
+        private static readonly PropertyInfo TypeName = typeof(PluginInfo).GetProperty("TypeName", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+
+        // as Mod Menu: the first plugin whose class is in the calling assembly. By its class name, not its Instance: that
+        // is only set after the plugin's Awake, and mods call this from their Awake. Nothing found is not kept.
         internal static PluginInfo Of(Assembly asm)
         {
             PluginInfo found;
             if (Cache.TryGetValue(asm, out found)) return found;
-            found = null;
             foreach (PluginInfo info in Chainloader.PluginInfos.Values)
             {
-                if (info.Instance != null && info.Instance.GetType().Assembly == asm) { found = info; break; }
+                string type = TypeName.GetValue(info, null) as string;
+                if (type != null && asm.GetType(type) != null) return Cache[asm] = info;
             }
-            Cache[asm] = found;
-            return found;
+            return null;
         }
     }
 
@@ -62,8 +66,6 @@ namespace ModMenu
     /// the order Mod Menu lists them), header, text, button or value.</summary>
     public static class Pages
     {
-        public static bool Has(string guid) => ModMenu.Api.ModMenuCustomisation.Builders.ContainsKey(guid);
-
         /// <summary>Runs the builder the way Mod Menu does: on a list that already holds the mod's own setting rows
         /// (configRows of them, headers included), so Insert positions land where they do in Mod Menu.</summary>
         public static List<Dictionary<string, object>> Run(string guid, int configRows)
@@ -176,6 +178,8 @@ namespace ModMenu.Api
             var label = new GameObject("name"); label.transform.SetParent(go.transform, false);
             T item = go.AddComponent<T>();
             item.nameText = label.AddComponent<TextMeshProUGUI>();
+            // as Mod Menu: a row empties the info panel before the mod's own hover handler fills it
+            item.OnItemHovered += ClearInfoPanelContents;
             return item;
         }
 

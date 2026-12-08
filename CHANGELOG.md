@@ -1,5 +1,25 @@
 # MONOLITH changelog
 
+## Unreleased
+- With Mod Menu by kestrel installed, Mod Menu loads and your other mods are set there, with everything their makers built for it. MONOLITH then leaves out Other mods, and in Mod Menu it is one row with its menu key and a button that opens MONOLITH. Without Mod Menu nothing changes.
+- The first time the menu opens it no longer drops the frame rate: the menu is made ready while the game starts.
+- HUD, Match stats: player names in the lobby are left as the game shows them. Only the Tab screen and the end of a round fit long names.
+- The update notice in the main menu has an x that hides it until you restart the game.
+- Configs: loading a config no longer sets cm/360, ADS and Scoped to the game's own sensitivity numbers.
+- Typing a number in the menu during a match no longer plays a taunt.
+- Turning Frame cap off in the menu puts the game's own cap back at once, not when the menu closes.
+- A map or the main menu loading while the menu is open no longer leaves the game paused.
+- Other mods: mods that set up their Mod Menu page while they load now show it. The help line of a row no longer keeps the text of the row before it.
+- Camera, Better recoil: the weapon no longer drifts from its spot during a spray, and the camera settles at the speed of the gun in your hand.
+- Effects, No blood: blood that is switched back on also comes back on a weapon whose shot ran into a game error.
+- Viewmodel: after a resolution or window size change, the weapon is no longer stretched.
+- Engine tweaks: when the game's own lobby leave fails (on a kick, or when the host leaves), you still leave the Steam lobby. Joining a lobby no longer logs a kill camera error every frame. Loading a map no longer searches every object three times.
+- HUD, Match stats: the victory screen looks for the rematch sign 4 times a second instead of every frame.
+- The config no longer has One Camera Hides Weapon Effects, which did nothing in MONOLITH.
+- Camera: the Shake heading is now called Camera movement.
+- Configs: a new preset, vayknn, the config vayknn plays with. Like Dorsth, it leaves your sensitivity, keybinds, hold or toggle switches, volumes and music as they are.
+- README and the Credits of the menu: credits scream for no blood and clodcan for the prompt and weapon outline tweaks.
+
 ## 2.9.3 - 2026-12-07
 - The color popout has room around the colors, like the picture popouts.
 - "Open folder" in the picture popouts shows an open folder.

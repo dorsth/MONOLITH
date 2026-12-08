@@ -170,10 +170,9 @@ namespace Monolith
             return e;
         }
 
-        /// <summary>Settings one switch of the menu stands for (No post-processing, Engine tweaks, Single camera viewmodel): kept out of the search and of profiles.</summary>
+        /// <summary>Settings one switch of the menu stands for (No post-processing, Engine tweaks): kept out of the search and of profiles.</summary>
         internal static IEnumerable<ConfigEntryBase> Inert()
         {
-            yield return Find(View, "Viewmodel", "One Camera Hides Weapon Effects");
             yield return Find(Cross, "Crosshair", "Enabled");   // Default in the Style list stands for it
         }
 
@@ -188,7 +187,7 @@ namespace Monolith
         ///  * every loaded mod, also one without settings ("no options"), by its name from its Thunderstore manifest when
         ///    it has one (underscores as spaces), else its plugin name; sorted by name;
         ///  * its description: the one it gave Mod Menu (ModMenuCustomisation.SetPluginDescription), else its manifest's;
-        ///    icon.png and manifest.json are looked for the way Mod Menu does: only in the mod's own folder under plugins;
+        ///    manifest.json is looked for the way Mod Menu does: only in the mod's own folder under plugins;
         ///  * settings it hid from Mod Menu (ModMenuCustomisation.HideEntry/HideEntries) are hidden here too;
         ///  * every section as a heading, the settings in the order of the mod's config, each named by its key.
         ///  * what a mod adds with Mod Menu's content builder (RegisterContentBuilder), where it puts it: with MONOLITH's
@@ -260,6 +259,13 @@ namespace Monolith
         {
             PluginInfo pi;
             return Chainloader.PluginInfos.TryGetValue("kestrel.straftat.modmenu", out pi) && pi.Instance != null ? pi.Instance.GetType().Assembly.GetType(name) : null;
+        }
+
+        // kestrel's Mod Menu is loaded, not MONOLITH's stand-in for it (which has a field Monolith)
+        internal static bool RealModMenu()
+        {
+            PluginInfo pi;
+            return Chainloader.PluginInfos.TryGetValue("kestrel.straftat.modmenu", out pi) && pi.Instance != null && pi.Instance.GetType().GetField("Monolith") == null;
         }
 
         // ---- a mod's own rows, made with Mod Menu's API (RegisterContentBuilder)
@@ -547,7 +553,7 @@ namespace Monolith
             // ---------------------------------------------------------------- camera
             {
                 var p = new MenuPage(null, "Camera", "Screen tilt, shake, sprint and slide FOV, recoil. These steady your own camera. They change nothing for other players.");
-                p.Head("Shake")
+                p.Head("Camera movement")
                  .Set("No tilt", E(Cam, "Camera", "NoTilt"), null, "No roll when you strafe, slide or turn.")
                  .Set("No landing shake", E(Cam, "Camera", "NoFallShake"), null, "")
                  .Set("No jump shake", E(Cam, "Camera", "NoJumpShake"), null, "Slide jumps, wall jumps and ceiling hits.")
@@ -711,14 +717,18 @@ namespace Monolith
                 p.Head("Credits");
                 p.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Menu", Dyn = () => "klammvs", Info = "Menu inspired by the STRAFTAT theme for Far Manager by klammvs." });
                 p.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Slide timer", Dyn = () => "Glizzmn", Info = "Slide cooldown timer based on MovementPro by Glizzmn." });
-                p.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Tilt and shake switches", Dyn = () => "Kevnator", Info = "Camera tilt and shake switches build on NoCameraRoll by Kevnator." });
+                p.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "No blood", Dyn = () => "scream", Info = "No blood was originally made by scream." });
+                p.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Interaction prompts", Dyn = () => "clodcan", Info = "Interaction prompt tweaks were originally made by clodcan." });
+                p.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Weapon outlines", Dyn = () => "clodcan", Info = "Weapon outline tweaks were originally made by clodcan." });
+                p.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Camera tilt and shake", Dyn = () => "Kevnator", Info = "Camera tilt and shake switches build on NoCameraRoll by Kevnator." });
                 p.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Weapon camera", Dyn = () => "kestrel", Info = "Weapon camera based on Minimal Viewmodels Reborn by kestrel." });
                 p.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Mod Menu support", Dyn = () => "kestrel", Info = "Works with mods made for Mod Menu by kestrel." });
                 if (p.Rows.Count > 3) cats.Add(p);
             }
 
-            // last in the list: not part of MONOLITH, only a place to set the other mods you have
-            try { MenuPage m = OtherMods(); if (m != null) cats.Add(m); } catch (Exception e) { if (BundlePlugin.Log != null) BundlePlugin.Log.LogWarning("Other mods: " + e.Message); }
+            // last in the list: not part of MONOLITH, only a place to set the other mods you have. Not with kestrel's own
+            // Mod Menu installed: the other mods are set there, with everything their makers built for it.
+            try { MenuPage m = RealModMenu() ? null : OtherMods(); if (m != null) cats.Add(m); } catch (Exception e) { if (BundlePlugin.Log != null) BundlePlugin.Log.LogWarning("Other mods: " + e.Message); }
 
             if (Missing.Count > 0 && BundlePlugin.Log != null)
                 BundlePlugin.Log.LogInfo("Menu: " + Missing.Count + " settings it has a row for were not found (a mod not loaded or renamed): " + string.Join("; ", Missing.ToArray()));
