@@ -826,10 +826,11 @@ namespace Monolith
         // or the colors are open, a key is being set or something is being typed.
         private string KeyBarText(bool remove)
         {
-            int state = (_pop != null ? (_pop.Palette ? 1 : _pop.Grid ? 9 : 2) : _bindRow != null ? 3 : _capture ? 4 : _editRow != null ? 5 : _searching ? 6 : remove ? 7 : 8) + (Lang.Ru ? 16 : 0);
+            int state = (_pop != null ? (_pop.Palette ? 1 : _pop.Finding ? 10 : _pop.Grid ? 9 : 2) : _bindRow != null ? 3 : _capture ? 4 : _editRow != null ? 5 : _searching ? 6 : remove ? 7 : 8) + (Lang.Ru ? 16 : 0);
             if (state == _barFor) return _bar;
             _barFor = state;
-            return _bar = _pop != null ? (_pop.Palette || _pop.Grid ? K("WASD", "move") : K("WS", "move")) + K("E", "select") + K("Q", "cancel") + (_pop.Palette ? K("R", "reset") + K("0-9", "hex value") : "")
+            return _bar = _pop != null && _pop.Finding ? K("type", "to search") + K("Enter", "select") + K("Esc", "leave search")
+                : _pop != null ? (_pop.Palette || _pop.Grid ? K("WASD", "move") : K("WS", "move")) + K("E", "select") + K("Q", "cancel") + (_pop.Palette ? K("R", "reset") + K("0-9", "hex value") : K("/", "search"))
                 : _bindRow != null ? K("Key", "press one") + K("Enter", "none") + K("Esc", "cancel")
                 : _capture ? K("Key", "press one") + K("Esc", "cancel")
                 : _editRow != null ? K("Enter", "ok") + K("Backspace", "delete") + K("Esc", "cancel")

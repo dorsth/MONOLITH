@@ -30,6 +30,9 @@ namespace Monolith
             public string Typed = ""; public bool Editing;   // the hex value as typed so far; Editing: it was clicked
             public bool Free, Dragging;        // the view was scrolled away from the cursor (wheel, scroll bar); the scroll bar is held
             public Rect R; public int Shown;
+            // A long list is searched as the menu is: / starts it, and the list then holds only the names with what is
+            // typed in them. All: every choice, which also sets the size of the list, so it does not jump as you type
+            public object[] AllValues; public string[] AllLabels; public string Query = ""; public bool Finding;
         }
 
         private Pop _pop;
@@ -70,7 +73,24 @@ namespace Monolith
             var p = new Pop { Row = row, Was = row.Entry.BoxedValue, Values = values, Labels = new string[values.Length], Grid = Pictures(row) };
             for (int i = 0; i < values.Length; i++) p.Labels[i] = values[i] == FolderItem ? Lang.T("Open folder") : LabelOf(row, values[i]);
             p.Cur = Mathf.Max(0, Array.IndexOf(values, p.Was));
+            p.AllValues = p.Values; p.AllLabels = p.Labels;
             Open(p);
+        }
+
+        // The list again, with only what holds the query. The cursor stays on the choice in use when it is still
+        // there; else it is on none, so typing plays no sound and changes nothing until a name is picked.
+        private void PopFind(Pop p)
+        {
+            var values = new List<object>(); var labels = new List<string>();
+            for (int i = 0; i < p.AllValues.Length; i++)
+            {
+                bool folder = p.AllValues[i] == FolderItem;
+                if (p.Query.Length == 0 || (!folder && p.AllLabels[i].IndexOf(p.Query, StringComparison.OrdinalIgnoreCase) >= 0)) { values.Add(p.AllValues[i]); labels.Add(p.AllLabels[i]); }
+            }
+            p.Values = values.ToArray(); p.Labels = labels.ToArray();
+            int at = Array.IndexOf(p.Values, p.Row.Entry.BoxedValue);
+            p.Cur = p.Query.Length == 0 ? Mathf.Max(0, at) : at;
+            p.Top = 0; p.Free = false; _listFor = null; _gridFor = null;
         }
 
         // clicked open, the pictures and the colors are at the bottom right of the mouse
@@ -132,7 +152,18 @@ namespace Monolith
             // the menu's own keys work here too: WASD move, E selects, Q cancels, R resets a color. In the hex value,
             // once clicked or started with a digit, A, D and E are hex digits instead
             bool hex = p.Palette && p.Editing;
-            if (!(hex && (k == KeyCode.A || k == KeyCode.D || k == KeyCode.E)))
+            if (!p.Palette)
+            {
+                if (p.Finding)
+                {
+                    if (k == KeyCode.Escape) { p.Finding = false; p.Query = ""; PopFind(p); ev.Use(); return; }
+                    if (k == KeyCode.Backspace) { if (p.Query.Length > 0) { p.Query = p.Query.Substring(0, p.Query.Length - 1); PopFind(p); } ev.Use(); return; }
+                    if (k == KeyCode.None && ch >= ' ' && ch != 127) { if (p.Query.Length < 40) { p.Query += ch; PopFind(p); } ev.Use(); return; }
+                }
+                else if (ch == '/' || k == KeyCode.Slash) { p.Finding = true; p.Query = ""; _modeFrame = Time.frameCount; ev.Use(); return; }
+            }
+            // while a list is searched, letters are typed, so only the arrows move
+            if (!(hex && (k == KeyCode.A || k == KeyCode.D || k == KeyCode.E)) && !p.Finding)
             {
                 if (k == KeyCode.W) k = KeyCode.UpArrow; else if (k == KeyCode.S) k = KeyCode.DownArrow;
                 else if (k == KeyCode.A) k = KeyCode.LeftArrow; else if (k == KeyCode.D) k = KeyCode.RightArrow;
@@ -149,6 +180,8 @@ namespace Monolith
             // reset: the default, and the colors stay open
             if (p.Palette && k == KeyCode.Delete) { p.Typed = ""; PopMove(DefaultSlot); ev.Use(); return; }
             int c = p.Cur;
+            // a search that left the cursor on nothing: any move starts on the first name
+            if (!p.Palette && c < 0 && p.Values.Length > 0 && (k == KeyCode.UpArrow || k == KeyCode.DownArrow || k == KeyCode.LeftArrow || k == KeyCode.RightArrow || k == KeyCode.PageUp || k == KeyCode.PageDown || k == KeyCode.Home || k == KeyCode.End)) { PopMove(0); ev.Use(); return; }
             // the colors move in their rows of eight; a typed hex value goes on below
             if (p.Palette && (k == KeyCode.UpArrow || k == KeyCode.DownArrow || k == KeyCode.LeftArrow || k == KeyCode.RightArrow))
             {
@@ -200,8 +233,8 @@ namespace Monolith
                 if (p.Palette) { p.Shown = PaletteRows + 1; w = PaletteCols * SwatchW + 2f * GridPad + _cw; h = (p.Shown + 1) * _ch + 2f * GridPad + Px(0.5f * _ch); }
                 else
                 {
-                    p.Across = Mathf.Min(GridCols, p.Values.Length);
-                    int rows = PopRows(p);
+                    p.Across = Mathf.Min(GridCols, p.AllValues.Length);
+                    int rows = (p.AllValues.Length + p.Across - 1) / p.Across;
                     p.Shown = Mathf.Min(rows, GridRows);
                     // room for the scroll bar beside the pictures when not all rows show
                     w = p.Across * IconRows * _ch + 2f * GridPad + (rows > p.Shown ? 2.5f : 1f) * _cw; h = p.Shown * IconRows * _ch + 2f * GridPad + _ch;
@@ -218,8 +251,8 @@ namespace Monolith
             // A list: under the row. Its names start on the column the controls' room starts on, and its frame ends
             // on the column the values end on.
             int longest = 0;
-            foreach (string s in p.Labels) if (s.Length > longest) longest = s.Length;
-            p.Shown = Mathf.Min(p.Values.Length, ListRows);
+            foreach (string s in p.AllLabels) if (s.Length > longest) longest = s.Length;
+            p.Shown = Mathf.Min(p.AllValues.Length, ListRows);
             // wider, to the left, only for a name that would not fit
             w = Mathf.Min(_pageR.width - 2f * _cw, Mathf.Max(_pageR.xMax - _cw - ControlX(ColsFor()) + NameIn, (Mathf.Min(longest, 40) + 9) * _cw));
             // It stays among the page's rows: near the bottom it shows fewer names, as long as 4 still fit, and else
@@ -268,7 +301,7 @@ namespace Monolith
                 int col = Mathf.FloorToInt((m.x - PopLeft(p)) / cell), row = Mathf.FloorToInt((m.y - PopTop(p)) / cell), i = (p.Top + row) * p.Across + col;
                 return col < 0 || col >= p.Across || row < 0 || row >= p.Shown || i >= p.Values.Length ? -1 : i;
             }
-            return line < 0 || line >= p.Shown ? -1 : p.Top + line;
+            return line < 0 || line >= p.Shown || p.Top + line >= p.Values.Length ? -1 : p.Top + line;
         }
 
         // the scroll bar of a long list: one cell wide on its right frame, over its rows
@@ -380,6 +413,7 @@ namespace Monolith
                 if (i == p.Cur) { Fill(c, Bar); Outline(c, KnobCur); }
                 if (p.Values[i] == FolderItem) FolderIcon(c); else p.Row.Icon(c, p.Values[i]);
             }
+            if (p.Finding) { FindFooter(p); return; }
             if (_gridFor != p || _gridCur != p.Cur)
             {
                 _gridFor = p; _gridCur = p.Cur;
@@ -466,6 +500,7 @@ namespace Monolith
                 for (int i = 0; i < p.Shown; i++)
                 {
                     int idx = p.Top + i;
+                    if (idx >= p.Values.Length) { _listText[i] = i == 0 ? "<color=" + Txt + ">  " + Esc(Lang.T("Nothing found.")) + "</color>" : ""; continue; }
                     _listText[i] = "<color=" + Hot + ">" + (Equals(p.Values[idx], p.Was) ? "√ " : "  ") + "</color><color=" + (p.Values[idx] == FolderItem ? Mint : idx == p.Cur ? Val : Txt) + ">" + Esc(Fit(p.Labels[idx], cols)) + "</color>";
                 }
             }
@@ -476,6 +511,14 @@ namespace Monolith
                 Label(new Rect(r.x + _cw * 0.5f, r.y, r.width, _ch), _listText[i], _st);
             }
             if (bar) { Rect b = PopBar(p); ScrollBar(b.x, b.y, p.Top, p.Shown, n, Drop); }
+            if (p.Finding) FindFooter(p);
+        }
+
+        // what is typed in a list, in the bottom line of its frame, as the search of the menu shows it in the title
+        private void FindFooter(Pop p)
+        {
+            string q = Fit(p.Query, (int)(p.R.width / _cw) - 14), head = Lang.T("search: ");
+            Footer(PopFrame(p), "<color=" + Val + ">" + Esc(head + q) + "_</color>", head.Length + q.Length + 1, Drop);
         }
     }
 }

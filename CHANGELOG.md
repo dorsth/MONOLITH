@@ -1,6 +1,7 @@
 # MONOLITH changelog
 
 ## Unreleased
+- Press / in an open list or picture list to search it by typing. Only names with that text stay, and Esc shows them all again.
 
 ## 2.9.5
 The credit for Kevnator reads Camera movement.
