@@ -8,6 +8,7 @@ Sharper crosshair sizes, and fixes.
 - Hitsound and Headshot hitsound share one folder, HitSounds, and both lists show every sound in it. Each keeps its own pick, and Headshot hitsound still starts on the game's own headshot sound.
 - Sounds in the old HeadHitSounds folder move into HitSounds once. A sound whose name HitSounds already has for another sound gets "(head)" added.
 - Same as Hit is gone from Headshot hitsound. If you had it, Headshot hitsound is set to your Hitsound, so you hear the same as before.
+- Killsound and Melee killsound share KillSounds the same way. Sounds in the old MeleeKillSounds folder move there once, and Same as Kill becomes your Killsound. On a new install, Melee killsound starts on the game's own melee kill sound.
 - Press / in an open list or picture list to search it by typing. Only names with that text stay, and Esc shows them all again.
 - Engine tweaks: more FPS, about 5.6% uncapped and 3.5% higher 1% lows on a Ryzen 7 9850X3D. A test option, GC Between Takes in the DorsthTweaks config file, moves the short freeze every few seconds in a match into the countdown and your deaths. It is off by default and not measured yet.
 - Your own crosshairs are read from the folder MONOLITH.dll is in, like the sounds. Crosshairs you put in plugins/MONOLITH/Crosshairs before still show.

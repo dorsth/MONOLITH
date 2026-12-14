@@ -69,9 +69,10 @@ namespace CombatSounds
 
             Folder = root;
             string kills = Path.Combine(root, "KillSounds"), hits = Path.Combine(root, "HitSounds");
-            // hit and head hit share one folder: the head hit sounds of before are moved into it once
-            Dictionary<string, string> renamed = MoveHeadHits(Path.Combine(root, "HeadHitSounds"), hits);
-            string headWas = Saved(Config, "Sounds", "Head Hit Sound");
+            // hit and head hit share one folder, and kill and melee kill another: the head hit and melee kill sounds of
+            // before are moved into them once
+            Dictionary<string, string> renamed = Merge(Path.Combine(root, "HeadHitSounds"), hits, "head"), melee = Merge(Path.Combine(root, "MeleeKillSounds"), kills, "melee");
+            string headWas = Saved(Config, "Sounds", "Head Hit Sound"), meleeWas = Saved(Config, "Sounds", "Melee Kill Sound");
             Hit = new SoundSlot(Config, SoundKind.Hit, "Hit Sound", hits, "When you hit a player.");
             HeadHit = new SoundSlot(Config, SoundKind.HeadHit, "Head Hit Sound", hits, "When you hit a head.");
             // Same as Hit is gone: it becomes the hit sound you had, so you hear what you heard before
@@ -79,7 +80,10 @@ namespace CombatSounds
             if (headWas == "Same as Hit") HeadHit.Choose(Hit.Choice);
             else if (headWas != null && renamed.TryGetValue(headWas, out now)) HeadHit.Choose(now);
             Kill = new SoundSlot(Config, SoundKind.Kill, "Kill Sound", kills, "When you kill a player.");
-            MeleeKill = new SoundSlot(Config, SoundKind.MeleeKill, "Melee Kill Sound", Path.Combine(root, "MeleeKillSounds"), "When you kill with a melee weapon.", Kill, "Same as Kill");
+            MeleeKill = new SoundSlot(Config, SoundKind.MeleeKill, "Melee Kill Sound", kills, "When you kill with a melee weapon.");
+            // Same as Kill is gone the same way
+            if (meleeWas == "Same as Kill") MeleeKill.Choose(Kill.Choice);
+            else if (meleeWas != null && melee.TryGetValue(meleeWas, out now)) MeleeKill.Choose(now);
 
             // its own section, so it's listed after the sounds
             GunVolume = Config.Bind("Guns", "Gun Sound Volume", 100, new ConfigDescription(
@@ -102,15 +106,15 @@ namespace CombatSounds
                 string was;
                 return left != null && left.TryGetValue(new ConfigDefinition(section, key), out was) ? was : null;
             }
-            catch (Exception e) { Log.LogWarning("The head hit sound you had was not read: " + e.Message); return null; }
+            catch (Exception e) { Log.LogWarning("The " + key + " you had was not read: " + e.Message); return null; }
         }
 
         /// <summary>
-        /// Moves the sound files of the old head hit folder into the hit folder and removes the folder once it is empty.
-        /// A file the hit folder already has the same way is dropped; one with a name it has for another sound is moved
-        /// as "name (head)". Returns those new names by old name.
+        /// Moves the sound files of an old folder (head hit, melee kill) into the one it shares now and removes the old
+        /// folder once it is empty. A file the new folder already has the same way is dropped; one with a name it has for
+        /// another sound is moved as "name (tag)". Returns those new names by old name.
         /// </summary>
-        private static Dictionary<string, string> MoveHeadHits(string from, string to)
+        private static Dictionary<string, string> Merge(string from, string to, string tag)
         {
             var renamed = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             if (!Directory.Exists(from)) return renamed;
@@ -124,8 +128,8 @@ namespace CombatSounds
                     if (File.Exists(target) && SameBytes(file, target)) { File.Delete(file); continue; }
                     if (File.Exists(target) || Taken(to, name))
                     {
-                        string free = name + " (head)";
-                        for (int i = 2; Taken(to, free); i++) free = name + " (head " + i + ")";
+                        string free = name + " (" + tag + ")";
+                        for (int i = 2; Taken(to, free); i++) free = name + " (" + tag + " " + i + ")";
                         renamed[name] = free;
                         target = Path.Combine(to, free + ext);
                     }
@@ -133,9 +137,9 @@ namespace CombatSounds
                     moved++;
                 }
                 if (Directory.GetFileSystemEntries(from).Length == 0) Directory.Delete(from);
-                if (moved > 0) Log.LogInfo("Moved " + moved + " head hit sounds into " + to + ": hit and head hit share that folder now.");
+                if (moved > 0) Log.LogInfo("Moved " + moved + " sounds from " + from + " into " + to + ", which they share now.");
             }
-            catch (Exception e) { Log.LogWarning("The head hit sounds were not all moved into " + to + ": " + e.Message); }
+            catch (Exception e) { Log.LogWarning("The sounds in " + from + " were not all moved into " + to + ": " + e.Message); }
             return renamed;
         }
 
@@ -159,8 +163,8 @@ namespace CombatSounds
     internal enum SoundKind { Hit, HeadHit, Kill, MeleeKill }
 
     /// <summary>
-    /// One sound setting: a sound from its folder, the game's own (Default), none, or another setting's sound (Same as
-    /// Kill), and a volume. The volume works on the game's own sound too.
+    /// One sound setting: a sound from its folder, the game's own (Default) or none, and a volume. The volume works on
+    /// the game's own sound too.
     /// </summary>
     internal sealed class SoundSlot
     {
@@ -173,24 +177,19 @@ namespace CombatSounds
         private readonly Dictionary<string, string> _files = new Dictionary<string, string>();
         private readonly string _name;
         private readonly SoundKind _kind;
-        private readonly SoundSlot _hit; // the setting this one can follow (melee kill: kill)
-        private readonly string _same;    // "Same as Kill"
         private AudioSource _source;
         private AudioClip _clip, _louder, _louderOf;
         private string _sound;            // the picked sound's name, once loaded
-        private bool _none, _following;   // the choice, read once when it changes rather than on every hit
+        private bool _none;               // the choice, read once when it changes rather than on every hit
         private int _loadId, _louderVolume;
         private float _nextPreview;
 
-        internal SoundSlot(ConfigFile config, SoundKind kind, string name, string folder, string description, SoundSlot follows = null, string same = null)
+        internal SoundSlot(ConfigFile config, SoundKind kind, string name, string folder, string description)
         {
             _kind = kind;
             _name = name;
-            _hit = follows;
-            _same = same;
-            // Default first in every list; one that can follow another setting starts on that (Same as Kill)
+            // Default first in every list
             var choices = new List<string> { Default, None };
-            if (follows != null) choices.Add(same);
             try
             {
                 Directory.CreateDirectory(folder);
@@ -208,7 +207,7 @@ namespace CombatSounds
             catch (Exception e) { CombatSoundsPlugin.Log.LogWarning("Couldn't read " + folder + ": " + e.Message); }
 
             string shown = folder.StartsWith(Paths.GameRootPath, StringComparison.OrdinalIgnoreCase) ? folder.Substring(Paths.GameRootPath.Length).TrimStart('\\', '/') : folder;
-            _choice = config.Bind("Sounds", name, follows != null ? same : Default, new ConfigDescription(
+            _choice = config.Bind("Sounds", name, Default, new ConfigDescription(
                 description + " Default is the game's own. Add your own sounds in " + shown + ".",
                 new AcceptableValueList<string>(choices.ToArray())));
             _volume = config.Bind("Sounds", name + " Volume", 100, new ConfigDescription(
@@ -232,9 +231,6 @@ namespace CombatSounds
             Load(false);
         }
 
-        /// <summary>Where the sound comes from: the followed setting's pick on Same as Kill (the volume stays this one's).</summary>
-        private SoundSlot Pick { get { return _following ? _hit.Pick : this; } }
-
         /// <summary>
         /// The game's own sound for this setting, at this setting's volume: true when it's played here, false when the
         /// game should play it as it is (at 100).
@@ -253,8 +249,8 @@ namespace CombatSounds
         // what you hear when you pick a sound or move the volume: the game's own sound too
         private void Preview()
         {
-            if (Pick._clip != null) { Play(); return; }
-            if (Pick._none) return;
+            if (_clip != null) { Play(); return; }
+            if (_none) return;
             if (_gameA == null)
             {
                 foreach (Weapon w in Resources.FindObjectsOfTypeAll<Weapon>())
@@ -275,9 +271,9 @@ namespace CombatSounds
         }
 
         /// <summary>Whether the game's own sound is muted for this slot: a sound of yours is picked, or None.</summary>
-        internal bool ReplacesGameSound { get { SoundSlot pick = Pick; return pick._clip != null || pick._none; } }
+        internal bool ReplacesGameSound { get { return _clip != null || _none; } }
 
-        internal bool HasSound { get { return Pick._clip != null; } }
+        internal bool HasSound { get { return _clip != null; } }
 
         internal string Choice { get { return _choice.Value; } }
 
@@ -291,12 +287,12 @@ namespace CombatSounds
         /// <summary>Whether two settings play the same sound (by name, so the same file in two folders counts).</summary>
         internal bool SameSound(SoundSlot other)
         {
-            return other != null && string.Equals(Pick._sound, other.Pick._sound, StringComparison.OrdinalIgnoreCase);
+            return other != null && string.Equals(_sound, other._sound, StringComparison.OrdinalIgnoreCase);
         }
 
         internal void Play()
         {
-            AudioClip clip = Pick._clip;
+            AudioClip clip = _clip;
             if (clip == null) return;
             if (_source == null) _source = NewSource();
             int volume = _volume.Value;
@@ -364,7 +360,6 @@ namespace CombatSounds
             int id = ++_loadId;
             string choice = _choice.Value;
             _none = choice == None;
-            _following = _hit != null && choice == _same;
             if (_clip != null) UnityEngine.Object.Destroy(_clip);
             _clip = null;
             _sound = null;

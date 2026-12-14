@@ -115,7 +115,7 @@ T = [
 ('Melee killsound', 'Киллсаунд в ближнем бою', 'L35'), ('Hitsound volume', 'Громкость хитсаунда', 'L35'), ('Headshot hitsound volume', 'Громкость хитсаунда в голову', 'L35'), ('Killsound volume', 'Громкость киллсаунда', 'L35'), ('Melee killsound volume', 'Громкость киллсаунда ближнего боя', 'L35'), ('100 is normal.', '100: обычная громкость.', 'tip'),
 ('Gun sound volume', 'Громкость оружия', 'L35'),
 ('Shots, reloads, clicks, casings.', 'Выстрелы, перезарядка, щелчки, гильзы.', 'tip'),
-('Default', 'Стандарт', 'W15'), ('not a picture', 'не картинка', 'W15'), ('Same as Kill', 'Как убийство', 'W15'),
+('Default', 'Стандарт', 'W15'), ('not a picture', 'не картинка', 'W15'),
 # ---- mouse
 ('Sensitivity in cm/360', 'Чувствительность в см/360', 'L35'), ("Turn it off to use the game's sensitivity.", 'Выключите, чтобы использовать чувствительность игры.', 'tip'),
 ('Mouse DPI', 'DPI мыши', 'L35'), ('The DPI of your mouse.', 'DPI вашей мыши.', 'tip'),
@@ -204,7 +204,7 @@ T = [
     ('All tracers are hidden.', 'Все трассеры скрыты.', 'L37'), ('Hide bodies is on.', 'Тела скрыты.', 'L37'), ('No blood is on.', 'Кровь отключена.', 'L37'), ('No sound is picked.', 'Звук не выбран.', 'L37'),
     ('Sensitivity in cm/360 is off.', 'Чувствительность в см/360 выключена.', 'L37'), ('FPS cap is off.', 'Ограничение FPS выключено.', 'L37'), ('Auto GG is off.', 'Авто GG выключено.', 'L37'),
 ]
-for folder in ['HitSounds', 'KillSounds', 'MeleeKillSounds']:
+for folder in ['HitSounds', 'KillSounds']:
     T.append(('You hear each one as you go through the list. Add your own sound files to the ' + folder + ' folder.',
               'В списке каждый звук можно услышать. Свои звуки кладите в папку ' + folder + '.', 'tip'))
 # the key bars as the menu puts them together: (keys and words, in order)

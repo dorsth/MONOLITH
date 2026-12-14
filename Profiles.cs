@@ -46,14 +46,18 @@ namespace Monolith
 
         // The crosshair size was Scale until 2.9.5, where 1 was what Size 100 is now.
         private static readonly uint CrossScale = IdOf("dorsth.straftat.ezcrosshair", "Crosshair", "Scale"), CrossSize = IdOf("dorsth.straftat.ezcrosshair", "Crosshair", "Size");
-        // The head hit sound could be Same as Hit until 2.9.5. Since then that is the hit sound itself.
-        private static readonly uint HitSound = IdOf("dorsth.straftat.combatsounds", "Sounds", "Hit Sound"), HeadHitSound = IdOf("dorsth.straftat.combatsounds", "Sounds", "Head Hit Sound");
+        // The head hit sound could be Same as Hit, and the melee kill sound Same as Kill, until 2.9.5. Since then that is
+        // the hit or kill sound itself.
+        private static readonly uint HitSound = IdOf("dorsth.straftat.combatsounds", "Sounds", "Hit Sound"), HeadHitSound = IdOf("dorsth.straftat.combatsounds", "Sounds", "Head Hit Sound"),
+            KillSound = IdOf("dorsth.straftat.combatsounds", "Sounds", "Kill Sound"), MeleeKillSound = IdOf("dorsth.straftat.combatsounds", "Sounds", "Melee Kill Sound");
 
         private static void AsBefore(Profile p)
         {
-            string still, scale, head, hit; float f;
+            string still, scale, head, hit, melee, kill; float f;
             if (p.Values.TryGetValue(HeadHitSound, out head) && head == "Same as Hit")
                 p.Values[HeadHitSound] = p.Values.TryGetValue(HitSound, out hit) ? hit : "Default";
+            if (p.Values.TryGetValue(MeleeKillSound, out melee) && melee == "Same as Kill")
+                p.Values[MeleeKillSound] = p.Values.TryGetValue(KillSound, out kill) ? kill : "Default";
             if (p.Values.TryGetValue(CrossScale, out scale))
             {
                 p.Values.Remove(CrossScale);

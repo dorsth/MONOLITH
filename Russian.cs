@@ -5,7 +5,7 @@ namespace Monolith
 {
     internal static partial class Lang
     {
-        private static readonly Dictionary<string, string> Table = new Dictionary<string, string>(338)
+        private static readonly Dictionary<string, string> Table = new Dictionary<string, string>(336)
         {
             { "Crosshair", "Прицел" },
             { "Viewmodel", "Вьюмодель" },
@@ -186,7 +186,6 @@ namespace Monolith
             { "Shots, reloads, clicks, casings.", "Выстрелы, перезарядка, щелчки, гильзы." },
             { "Default", "Стандарт" },
             { "not a picture", "не картинка" },
-            { "Same as Kill", "Как убийство" },
             { "Sensitivity in cm/360", "Чувствительность в см/360" },
             { "Turn it off to use the game's sensitivity.", "Выключите, чтобы использовать чувствительность игры." },
             { "Mouse DPI", "DPI мыши" },
@@ -344,7 +343,6 @@ namespace Monolith
             { "Auto GG is off.", "Авто GG выключено." },
             { "You hear each one as you go through the list. Add your own sound files to the HitSounds folder.", "В списке каждый звук можно услышать. Свои звуки кладите в папку HitSounds." },
             { "You hear each one as you go through the list. Add your own sound files to the KillSounds folder.", "В списке каждый звук можно услышать. Свои звуки кладите в папку KillSounds." },
-            { "You hear each one as you go through the list. Add your own sound files to the MeleeKillSounds folder.", "В списке каждый звук можно услышать. Свои звуки кладите в папку MeleeKillSounds." },
         };
     }
 }
