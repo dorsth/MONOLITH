@@ -649,7 +649,7 @@ namespace Monolith
                     string folder = s == "Head Hit Sound" ? "HitSounds" : s.Replace(" ", "") + "s";
                     ConfigEntryBase pick = E(Sounds, "Sounds", s);
                     if (i % 4 == 0) p.Head(i == 0 ? "Hits" : "Kills");
-                    p.Set(named[i + 1], pick, null, "You hear each one as you go through the list. Add your own sound files to plugins/MONOLITH/" + s.Replace(" ", "") + "s.")
+                    p.Set(named[i + 1], pick, null, "You hear each one as you go through the list. Add your own sound files to the " + folder + " folder.")
                      .Set(named[i + 1] + " volume", E(Sounds, "Sounds", s + " Volume"), Unless(() => !Is(pick, "None"), "No sound is picked."), "");
                     string all = CombatSounds.CombatSoundsPlugin.Folder;
                     Opens(p, pick, all != null ? System.IO.Path.Combine(all, folder) : null);

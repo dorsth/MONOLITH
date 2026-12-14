@@ -342,10 +342,9 @@ namespace Monolith
             { "Sensitivity in cm/360 is off.", "Чувствительность в см/360 выключена." },
             { "FPS cap is off.", "Ограничение FPS выключено." },
             { "Auto GG is off.", "Авто GG выключено." },
-            { "You hear each one as you go through the list. Add your own sound files to plugins/MONOLITH/HitSounds.", "В списке каждый звук можно услышать. Свои звуки кладите в plugins/MONOLITH/HitSounds." },
-            { "You hear each one as you go through the list. Add your own sound files to plugins/MONOLITH/HeadHitSounds.", "В списке каждый звук можно услышать. Свои звуки кладите в plugins/MONOLITH/HeadHitSounds." },
-            { "You hear each one as you go through the list. Add your own sound files to plugins/MONOLITH/KillSounds.", "В списке каждый звук можно услышать. Свои звуки кладите в plugins/MONOLITH/KillSounds." },
-            { "You hear each one as you go through the list. Add your own sound files to plugins/MONOLITH/MeleeKillSounds.", "В списке каждый звук можно услышать. Свои звуки кладите в plugins/MONOLITH/MeleeKillSounds." },
+            { "You hear each one as you go through the list. Add your own sound files to the HitSounds folder.", "В списке каждый звук можно услышать. Свои звуки кладите в папку HitSounds." },
+            { "You hear each one as you go through the list. Add your own sound files to the KillSounds folder.", "В списке каждый звук можно услышать. Свои звуки кладите в папку KillSounds." },
+            { "You hear each one as you go through the list. Add your own sound files to the MeleeKillSounds folder.", "В списке каждый звук можно услышать. Свои звуки кладите в папку MeleeKillSounds." },
         };
     }
 }

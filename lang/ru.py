@@ -204,9 +204,9 @@ T = [
     ('All tracers are hidden.', 'Все трассеры скрыты.', 'L37'), ('Hide bodies is on.', 'Тела скрыты.', 'L37'), ('No blood is on.', 'Кровь отключена.', 'L37'), ('No sound is picked.', 'Звук не выбран.', 'L37'),
     ('Sensitivity in cm/360 is off.', 'Чувствительность в см/360 выключена.', 'L37'), ('FPS cap is off.', 'Ограничение FPS выключено.', 'L37'), ('Auto GG is off.', 'Авто GG выключено.', 'L37'),
 ]
-for folder in ['HitSounds', 'HeadHitSounds', 'KillSounds', 'MeleeKillSounds']:
-    T.append(('You hear each one as you go through the list. Add your own sound files to plugins/MONOLITH/' + folder + '.',
-              'В списке каждый звук можно услышать. Свои звуки кладите в plugins/MONOLITH/' + folder + '.', 'tip'))
+for folder in ['HitSounds', 'KillSounds', 'MeleeKillSounds']:
+    T.append(('You hear each one as you go through the list. Add your own sound files to the ' + folder + ' folder.',
+              'В списке каждый звук можно услышать. Свои звуки кладите в папку ' + folder + '.', 'tip'))
 # the key bars as the menu puts them together: (keys and words, in order)
 BARS = [
  [('WS','move'),('AD','set'),('E','open'),('Q','back'),('R','reset'),('/','search'),('Esc','close')],

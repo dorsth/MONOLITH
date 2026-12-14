@@ -14,6 +14,7 @@ Sharper crosshair sizes, and fixes.
 - MONOLITH uses its own sound folder even when an old CombatSounds folder is in plugins. The old one is only used when MONOLITH's has no hit sounds.
 - Down / up of a weapon you add under Per weapon: -0.1 → 0, the same as the general one.
 - With Match stats off, long names on the round-end and Tab screens stay as the game shows them.
+- The sound list tips name only the folder, like HitSounds (was plugins/MONOLITH/HitSounds, which a mod manager install does not have).
 
 ## 2.9.5
 The credit for Kevnator reads Camera movement.
