@@ -9,6 +9,7 @@ Sharper crosshair sizes, and fixes.
 - Sounds in the old HeadHitSounds folder move into HitSounds once. A sound whose name HitSounds already has for another sound gets "(head)" added.
 - Same as Hit is gone from Headshot hitsound. If you had it, Headshot hitsound is set to your Hitsound, so you hear the same as before.
 - Press / in an open list or picture list to search it by typing. Only names with that text stay, and Esc shows them all again.
+- Engine tweaks: more FPS, about 5.6% uncapped and 3.5% higher 1% lows on a Ryzen 7 9850X3D. A test option, GC Between Takes in the DorsthTweaks config file, moves the short freeze every few seconds in a match into the countdown and your deaths. It is off by default and not measured yet.
 
 ## 2.9.5
 The credit for Kevnator reads Camera movement.

@@ -32,7 +32,7 @@ namespace UltimateTweaks
 
         // live state read by the patches (plain statics: cheapest possible check)
         internal static ulong GcStepNs = 250000;   // 0.25 ms a frame for the garbage collector (the game's own is 3 ms)
-        internal static bool FadedLines, KillCamText, LineMatOne, ArcPath, WeaponLayer, GuiNoLayout, FovReuse, SvNoSearch, OtherArcs, FovPile, MycPoll, ItemNameOn, SceneNameOn, HudText, LobbyRowsLate, DecalSmall, MouseEventsOff, CrosshairFix, LobbyThrottle, SteamCheckThrottle, PreviewDollIdle, Plain, Forward, OwnTagCanvasOff, KillCamLean, KillCamNoOne, WeaponInputCopyOff, DeadInputOff, DeadNetOff, GcSteps, VoiceOffThread, PreCompileOn, JobLimit, TrickLine, GunScan;
+        internal static bool FadedLines, KillCamText, LineMatOne, ArcPath, WeaponLayer, GuiNoLayout, FovReuse, SvNoSearch, OtherArcs, FovPile, MycPoll, ItemNameOn, SceneNameOn, HudText, LobbyRowsLate, DecalSmall, MouseEventsOff, CrosshairFix, LobbyThrottle, SteamCheckThrottle, PreviewDollIdle, Plain, Forward, OwnTagCanvasOff, KillCamLean, KillCamNoOne, WeaponInputCopyOff, DeadInputOff, DeadNetOff, GcSteps, VoiceOffThread, PreCompileOn, JobLimit, TrickLine, GunScan, GcTakes, PinOn;
         /// Worker threads with JobWorkerLimit. A benchmark can try others through Test("jobworkers", n).
         internal static int JobCount = 2;
         internal static float LobbyInterval = 0.2f;   // the lobby list is rebuilt 5 times a second during a match
@@ -78,17 +78,18 @@ namespace UltimateTweaks
                 "OwnNameTagCanvasOff", "KillCamLean", "WeaponNoInputCopy", "DeadInputCallbacks", "TrickShotLineNoGarbage", "GunSoundsNoScanInPlay",
                 "DecalSmallBuffers", "ItemNameNoGarbage", "SceneNameNoGarbage", "HudNumbersNoGarbage", "LobbyRowsNotInPlay", "MyceliumPollRate",
                 "OtherArcsAtScreenRate", "FovTweensNoPileUp", "SpawnViewerNoSearch", "WeaponLayerNoGarbage", "OnGuiNoLayout", "FovTweensReuse",
-                "ArcPathNoGarbage", "ExplosionLinesOneMaterial", "KillCamNoGarbage", "KillCamNoOneAlive", "DeadNetworkObjects", "GcSmallSteps"
+                "ArcPathNoGarbage", "ExplosionLinesOneMaterial", "KillCamNoGarbage", "KillCamNoOneAlive", "DeadNetworkObjects", "GcSmallSteps", "MainThreadPin"
             }) tierOf[n] = "Safe";
-            foreach (string n in new[] { "PreCompile", "VoiceKeyOffThread", "JobWorkerLimit" }) tierOf[n] = "Experimental";
+            foreach (string n in new[] { "PreCompile", "VoiceKeyOffThread", "JobWorkerLimit", "GcBetweenTakes" }) tierOf[n] = "Experimental";
             Master.SettingChanged += (s, e) => Refresh();
+            DorsthTweaks.DorsthTweaksPlugin.GcBetweenTakes.SettingChanged += (s, e) => Refresh();
             DorsthTweaks.DorsthTweaksPlugin.NoPostProcessing.SettingChanged += (s, e) => Refresh();
             SceneManager.sceneLoaded += (sc, m) => { Keeper.SceneLoaded(sc); Keeper.Dirty = true; }; SceneManager.sceneUnloaded += sc => { Keeper.SceneUnloaded(sc); };
 
             try { Patches.Apply(new Harmony(Guid)); } catch (Exception e) { L.LogError("Patching failed: " + e); }
             lateHarmony = new Harmony(Guid + ".late");
             var go = new GameObject("UltimateTweaks") { hideFlags = HideFlags.HideAndDontSave }; DontDestroyOnLoad(go); go.AddComponent<Keeper>();
-            SceneManager.activeSceneChanged += (a, b) => { InMenu = b.name == "MainMenu"; Keeper.Dirty = true; };
+            SceneManager.activeSceneChanged += (a, b) => { InMenu = b.name == "MainMenu"; Keeper.Dirty = true; UltimateTweaks.GcTakes.Stop("a scene change"); };
             InMenu = SceneManager.GetActiveScene().name == "MainMenu";
             Refresh();
             DorsthTweaks.DorsthTweaksPlugin.Note("Ultimate Tweaks " + (Master.Value ? "on: " + string.Join(", ", tierOf.Keys.Where(Active).ToArray()) : "off"));
@@ -119,6 +120,10 @@ namespace UltimateTweaks
             TrickLine = Active("TrickShotLineNoGarbage"); GunScan = Active("GunSoundsNoScanInPlay");
             DecalSmall = Active("DecalSmallBuffers"); MycPoll = Active("MyceliumPollRate"); OtherArcs = Active("OtherArcsAtScreenRate"); FovPile = Active("FovTweensNoPileUp"); SvNoSearch = Active("SpawnViewerNoSearch"); WeaponLayer = Active("WeaponLayerNoGarbage"); ArcPath = Active("ArcPathNoGarbage"); LineMatOne = Active("ExplosionLinesOneMaterial"); FadedLines = Active("FadedLinesEndEarly"); KillCamText = Active("KillCamNoGarbage"); GuiNoLayout = Active("OnGuiNoLayout"); FovReuse = Active("FovTweensReuse") && FovPile; Patches.GuiLayoutRefresh();
             ItemNameOn = Active("ItemNameNoGarbage"); SceneNameOn = Active("SceneNameNoGarbage"); HudText = Active("HudNumbersNoGarbage"); LobbyRowsLate = Active("LobbyRowsNotInPlay");
+            // off unless its own setting is on as well: it is not measured yet
+            GcTakes = Active("GcBetweenTakes") && DorsthTweaks.DorsthTweaksPlugin.GcBetweenTakes.Value; if (!GcTakes) UltimateTweaks.GcTakes.Stop("the tweak is off");
+            PinOn = Active("MainThreadPin");
+            MainThread.Refresh();
             GcSteps = Active("GcSmallSteps"); VoiceOffThread = Active("VoiceKeyOffThread"); PreCompileOn = Active("PreCompile"); Patches.PreCompile();
             Keeper.Dirty = true;
         }
@@ -170,6 +175,8 @@ namespace UltimateTweaks
         {
             float t = Time.unscaledTime;
             Fullbright.Tick();
+            GcTakes.Tick();
+            MainThread.Tick();
             // once more a few seconds after a scene loaded: by then the scene before it is gone and its objects are destroyed
             if (deadAgainAt > 0f && t >= deadAgainAt) { deadAgainAt = 0f; DeadInput(); DeadNet(); }
             if (Dirty || t >= next || Camera.allCamerasCount != lastCamCount)   // a camera that came or went (respawn, kill cam) gets forward rendering at once
@@ -434,6 +441,177 @@ namespace UltimateTweaks
         }
     }
 
+    /// <summary>
+    /// GcBetweenTakes. In matches the only frames of 4 ms or more left while you can move are garbage collections, one
+    /// every 3 to 4 s, 3 to 8 ms each (FINDINGS.md 4zzzw, 4zzzzw). The idea comes from qlfix for Quake Live: do that work
+    /// in dead time. A full collection runs when the countdown of your player starts and when you die or the take ends; from the moment you can
+    /// move until then the collector is switched off. It comes back on at once on a scene change, when the tweak goes off,
+    /// or when the game has used Cap MB more than right after the last collection: then it collects in play, as without it.
+    /// </summary>
+    internal static class GcTakes
+    {
+        static bool off, moving, capHit; static long startHeap, peak; static float nextCheck; static int take;
+
+        internal static void Countdown()
+        {
+            if (!TweaksPlugin.GcTakes) return;
+            Stop("the countdown");
+            try { GC.Collect(); } catch (Exception ex) { DorsthTweaks.DorsthTweaksPlugin.LogErrorOnce(ex); }
+        }
+
+        internal static void Tick()
+        {
+            if (!TweaksPlugin.GcTakes) return;
+            bool now = !TweaksPlugin.InMenu && Patches.LocalCanMove();
+            if (now == moving)
+            {
+                // the heap is asked 4 times a second, not every frame
+                if (off && Time.unscaledTime >= nextCheck)
+                {
+                    nextCheck = Time.unscaledTime + 0.25f;
+                    long used = GC.GetTotalMemory(false); if (used > peak) peak = used;
+                    if (used - startHeap > (long)DorsthTweaks.DorsthTweaksPlugin.GcBetweenTakesCap.Value << 20) { capHit = true; Stop("the cap"); TweaksPlugin.L.LogInfo("GcBetweenTakes: take " + take + " reached the cap of " + DorsthTweaks.DorsthTweaksPlugin.GcBetweenTakesCap.Value + " MB, so the collector is back on until the take ends"); }
+                }
+                return;
+            }
+            moving = now;
+            if (now)
+            {
+                take++; capHit = false; startHeap = peak = GC.GetTotalMemory(false); nextCheck = 0f;
+                try { UnityEngine.Scripting.GarbageCollector.GCMode = UnityEngine.Scripting.GarbageCollector.Mode.Disabled; off = true; } catch (Exception ex) { DorsthTweaks.DorsthTweaksPlugin.LogErrorOnce(ex); }
+                return;
+            }
+            // you died or the take ended: the line that proves it in a match recording, then the collection
+            long end = GC.GetTotalMemory(false); if (end > peak) peak = end;
+            bool was = off; Stop("the end of the take");
+            if (take > 0) TweaksPlugin.L.LogInfo("GcBetweenTakes: take " + take + ", the heap grew " + ((peak - startHeap) / 1048576f).ToString("0.0") + " MB while you could move, cap hit: " + (capHit ? "yes" : "no") + (was || capHit ? "" : ", collector was on"));
+            try { GC.Collect(); } catch (Exception ex) { DorsthTweaks.DorsthTweaksPlugin.LogErrorOnce(ex); }
+        }
+
+        /// The collector on again, as the game had it.
+        internal static void Stop(string why)
+        {
+            if (!off) return;
+            off = false;
+            try { UnityEngine.Scripting.GarbageCollector.GCMode = UnityEngine.Scripting.GarbageCollector.Mode.Enabled; } catch (Exception ex) { DorsthTweaks.DorsthTweaksPlugin.LogErrorOnce(ex); }
+            DorsthTweaks.DorsthTweaksPlugin.Note("GcBetweenTakes: collector on again at " + why);
+        }
+    }
+
+    /// <summary>
+    /// MainThreadPin, from qlfix for Quake Live (qlfix_pin 3): for 2,000 frames the processor the main thread runs on is
+    /// counted; then the thread is kept on one core, both of that core's processors, so Windows no longer moves it
+    /// between cores (its caches stay warm). Choose says which core. Undone when switched off. Called on the main
+    /// thread only: the thread handle used is the calling thread's.
+    /// </summary>
+    internal static class MainThread
+    {
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern IntPtr GetCurrentThread();
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern UIntPtr SetThreadAffinityMask(IntPtr thread, UIntPtr mask);
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern uint GetCurrentProcessorNumber();
+        [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)] static extern bool GetLogicalProcessorInformationEx(int relationship, IntPtr buffer, ref uint length);
+
+        const int Count = 2000;
+        static int[] seen; static int counted; static UIntPtr pinned, before; static bool isPinned;
+        static bool pending;
+
+        /// The settings changed: what is off is undone at once, what is on starts at the next frame (on the main thread).
+        internal static void Refresh() { pending = true; }
+
+        internal static void Tick()
+        {
+            if (!pending && (!TweaksPlugin.PinOn || isPinned)) return;
+            pending = false;
+            try
+            {
+                IntPtr me = GetCurrentThread();
+
+                if (!TweaksPlugin.PinOn)
+                {
+                    if (isPinned) { if (before != UIntPtr.Zero) SetThreadAffinityMask(me, before); isPinned = false; TweaksPlugin.L.LogInfo("MainThreadPin: the main thread may run on any processor again"); }
+                    seen = null; counted = 0;
+                    return;
+                }
+                if (isPinned) return;
+                if (seen == null) { seen = new int[64]; counted = 0; }
+                uint cpu = GetCurrentProcessorNumber();
+                if (cpu < 64) seen[cpu]++;
+                if (++counted < Count) { pending = true; return; }
+                List<KeyValuePair<ulong, int>> cores, caches; Table(out cores, out caches);
+                string why; ulong mask = Choose(cores, caches, seen, out why);
+                if (mask == 0) { TweaksPlugin.L.LogInfo("MainThreadPin: not pinned, " + why); seen = null; isPinned = true; before = UIntPtr.Zero; return; }
+                int best = 0; while ((mask & (1UL << best)) == 0) best++;
+                before = SetThreadAffinityMask(me, new UIntPtr(mask));
+                if (before == UIntPtr.Zero) { TweaksPlugin.L.LogWarning("MainThreadPin: Windows refused the processor mask " + mask.ToString("X")); seen = null; return; }
+                pinned = new UIntPtr(mask); isPinned = true;
+                TweaksPlugin.L.LogInfo("MainThreadPin: the main thread stays on processors " + mask.ToString("X") + " from now on (" + why + ")");
+                seen = null;
+            }
+            catch (Exception ex) { DorsthTweaks.DorsthTweaksPlugin.LogErrorOnce(ex); }
+        }
+
+        /// <summary>
+        /// The core to pin to, as a processor mask (0: none). Never the first core: Windows handles most hardware
+        /// interrupts there (pinned to it the benchmark lost 5%, elsewhere it gained about 6%). Only the fastest cores:
+        /// on Intel 12th gen and later that leaves out the efficiency cores. With more than one L3 cache (Ryzen with two
+        /// chiplets) only the cores of the biggest one (the X3D chiplet), or with equal ones the one the thread was on
+        /// most. Of what is left, the core the thread was on most. cores and caches are (mask, efficiency class) and
+        /// (mask, L3 size) from Windows' processor table; seen counts the frames per processor.
+        /// </summary>
+        internal static ulong Choose(List<KeyValuePair<ulong, int>> cores, List<KeyValuePair<ulong, int>> caches, int[] seen, out string why)
+        {
+            int fast = -1; foreach (var c in cores) fast = Math.Max(fast, c.Value);
+            ulong ok = 0; int fastCount = 0;
+            foreach (var c in cores) if (c.Value == fast && (c.Key & 1UL) == 0) { ok |= c.Key; fastCount++; }
+            if (ok == 0) { why = "no fast core besides the first"; return 0; }
+            why = fastCount + " fast cores besides the first";
+            int l3 = 0; foreach (var c in caches) if ((c.Key & ok) != 0) l3++;
+            if (l3 > 1)
+            {
+                ulong pick = 0; int size = -1, frames = -1;
+                foreach (var c in caches)
+                {
+                    if ((c.Key & ok) == 0) continue;
+                    int f = 0; for (int i = 0; i < 64; i++) if ((c.Key & (1UL << i)) != 0) f += seen[i];
+                    if (c.Value > size || (c.Value == size && f > frames)) { pick = c.Key; size = c.Value; frames = f; }
+                }
+                ok &= pick; why += ", L3 cache of " + (size >> 20) + " MB of " + l3;
+            }
+            int best = -1; for (int i = 0; i < 64; i++) if ((ok & (1UL << i)) != 0 && (best < 0 || seen[i] > seen[best])) best = i;
+            why += ", on processor " + best + " for " + seen[best] + " of " + Count + " frames";
+            foreach (var c in cores) if ((c.Key & (1UL << best)) != 0) return c.Key;
+            return 1UL << best;
+        }
+
+        // Windows' processor table (processor group 0): each core with its efficiency class, each L3 cache with its size.
+        static void Table(out List<KeyValuePair<ulong, int>> cores, out List<KeyValuePair<ulong, int>> caches)
+        {
+            cores = new List<KeyValuePair<ulong, int>>(); caches = new List<KeyValuePair<ulong, int>>();
+            uint len = 0;
+            GetLogicalProcessorInformationEx(0xFFFF, IntPtr.Zero, ref len);
+            if (len == 0) return;
+            IntPtr buf = System.Runtime.InteropServices.Marshal.AllocHGlobal((int)len);
+            try
+            {
+                if (!GetLogicalProcessorInformationEx(0xFFFF, buf, ref len)) return;
+                // SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX: Relationship (4), Size (4), then the entry. A core
+                // (relationship 0): EfficiencyClass at 9, its first GROUP_AFFINITY (Mask 8, Group 2) at 32. A cache
+                // (relationship 2): Level at 8, CacheSize at 12, GROUP_AFFINITY at 40.
+                for (int off = 0; off < len; )
+                {
+                    int rel = System.Runtime.InteropServices.Marshal.ReadInt32(buf, off), size = System.Runtime.InteropServices.Marshal.ReadInt32(buf, off + 4);
+                    if (size <= 0) break;
+                    if (rel == 0 && System.Runtime.InteropServices.Marshal.ReadInt16(buf, off + 40) == 0)
+                        cores.Add(new KeyValuePair<ulong, int>((ulong)System.Runtime.InteropServices.Marshal.ReadInt64(buf, off + 32), System.Runtime.InteropServices.Marshal.ReadByte(buf, off + 9)));
+                    else if (rel == 2 && System.Runtime.InteropServices.Marshal.ReadByte(buf, off + 8) == 3 && System.Runtime.InteropServices.Marshal.ReadInt16(buf, off + 48) == 0)
+                        caches.Add(new KeyValuePair<ulong, int>((ulong)System.Runtime.InteropServices.Marshal.ReadInt64(buf, off + 40), System.Runtime.InteropServices.Marshal.ReadInt32(buf, off + 12)));
+                    off += size;
+                }
+            }
+            finally { System.Runtime.InteropServices.Marshal.FreeHGlobal(buf); }
+        }
+    }
+
     internal static class Patches
     {
         static Behaviour pendB; static bool pendV, pend;
@@ -563,6 +741,8 @@ namespace UltimateTweaks
                 DorsthTweaks.DorsthTweaksPlugin.Note("ArcPathNoGarbage: " + arcHits + " path builders of the arc library use one reused point list");
             });
             Try("GunSoundsNoScanInPlay (countdown)", () => h.Patch(AccessTools.Method(typeof(PlayerManager), "WaitForRoundStartCoroutineStart"), postfix: M("CountdownPost")));
+            // not PauseManager.OnRoundStarted: that comes on the frame you are let go
+            Try("GcBetweenTakes (countdown)", () => h.Patch(AccessTools.Method(typeof(PlayerManager), "WaitForRoundStartCoroutineStart"), postfix: M("GcCountdownPost")));
             Try("WeaponLayerNoGarbage", () =>
             {
                 var m = AccessTools.Method(typeof(Weapon), "SetLayerAllChildren", new[] { typeof(Transform), typeof(int) });
@@ -1175,6 +1355,10 @@ namespace UltimateTweaks
             if (!TweaksPlugin.GunScan || gsScan == null) return;
             try { if (__instance != null && __instance.IsOwner && TweaksPlugin.I != null) { gsDoneThisTake = false; TweaksPlugin.I.StartCoroutine(GunScanInCountdown()); } } catch (Exception ex) { DorsthTweaks.DorsthTweaksPlugin.LogErrorOnce(ex); }
         }
+        static void GcCountdownPost(PlayerManager __instance)
+        {
+            try { if (__instance != null && __instance.IsOwner) GcTakes.Countdown(); } catch (Exception ex) { DorsthTweaks.DorsthTweaksPlugin.LogErrorOnce(ex); }
+        }
         static System.Collections.IEnumerator GunScanInCountdown()
         {
             yield return new WaitForSecondsRealtime(0.6f);
@@ -1189,7 +1373,7 @@ namespace UltimateTweaks
             gsOwn = true;
             try { gsScan(); } catch (Exception ex) { DorsthTweaks.DorsthTweaksPlugin.LogErrorOnce(ex); } finally { gsOwn = false; }
         }
-        static bool LocalCanMove()
+        internal static bool LocalCanMove()
         {
             try
             {
