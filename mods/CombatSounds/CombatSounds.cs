@@ -56,11 +56,11 @@ namespace CombatSounds
             string root = Path.GetDirectoryName(Info.Location);
             bool loose = string.Equals(Path.GetFullPath(root).TrimEnd('\\', '/'), Path.GetFullPath(Paths.PluginPath).TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase);
 #if DORSTH_BUNDLE
-            // built into the bundle. The folder CombatSounds had on its own comes first: it is where your own sounds are, and
-            // a sound you picked that is not found would be forgotten. Without it: the folder the bundle came with.
+            // built into the bundle: the folder the bundle came with, next to its dll. Only when that one has no hit sounds,
+            // an older folder that has them (CombatSounds on its own, or the bundle under another name).
             string own = Path.Combine(Paths.PluginPath, Name), with = loose ? Path.Combine(root, Path.GetFileNameWithoutExtension(Info.Location)) : root;
             root = with;
-            foreach (string c in new[] { own, with, Path.Combine(Paths.PluginPath, "MONOLITH"), Path.Combine(Paths.PluginPath, "DorsthBundle") })
+            foreach (string c in new[] { with, own, Path.Combine(Paths.PluginPath, "MONOLITH"), Path.Combine(Paths.PluginPath, "DorsthBundle") })
                 if (Directory.Exists(Path.Combine(c, "HitSounds")) && Directory.GetFiles(Path.Combine(c, "HitSounds")).Length > 0) { root = c; break; }
             Log.LogInfo("Sounds from " + root);
 #else
