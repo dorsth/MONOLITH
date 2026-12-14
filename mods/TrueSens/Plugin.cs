@@ -10,7 +10,7 @@ using System.Reflection;
 
 [assembly: AssemblyTitle("TrueSens")]
 [assembly: AssemblyDescription("Sensitivity in cm/360, with ADS and scopes matched to it.")]
-[assembly: AssemblyVersion("1.2.9.0")]
+[assembly: AssemblyVersion("1.2.10.0")]
 // only changes your own aim on your own screen: fine to play with people who don't have it
 [assembly: StraftatMod(isVanillaCompatible: true)]
 
@@ -31,7 +31,7 @@ namespace TrueSens
     [BepInPlugin(Guid, Name, Version)]
     public sealed class Plugin : BaseUnityPlugin
     {
-        public const string Guid = "dorsth.straftat.truesens", Name = "TrueSens", Version = "1.2.9";
+        public const string Guid = "dorsth.straftat.truesens", Name = "TrueSens", Version = "1.2.10";
         internal static ManualLogSource Log;
 
         internal static ConfigEntry<bool> On;

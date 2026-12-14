@@ -1,26 +1,19 @@
 # MONOLITH changelog
 
 ## Unreleased
+
+## 2.10.0
 More crosshairs and sounds, and fixes.
-- SillyCitter69: a new preset in Configs, the config SillyCitter69 plays with. Like the others, it leaves your sensitivity, keybinds, hold or toggle switches, volumes and music alone.
+MONOLITH comes with more crosshairs and sounds, crosshair size works in percent, and Configs has a new preset.
 - Crosshair: 28 more crosshairs come with MONOLITH, 40 in all. They are added to your crosshair folder once, and one you delete stays gone.
+- Crosshair: Size is a percent from 10 to 1000. At 100 one picture pixel is one screen pixel at any resolution, and a 1 pixel line stays 1 pixel wide. Your old size carries over (1 → 100), in saved configs too. At 1440p, 133 gives the old size.
 - Audio: 28 more hit sounds and 12 more kill sounds come with MONOLITH.
-- Crosshair > Size is a percent from 10 to 1000. 100 is one picture pixel to one screen pixel at any resolution, and 100, 200 and 300 stay perfectly sharp.
-- Your old crosshair size carries over (1 → 100), in saved configs too. On a screen other than 1080p the size differs from before: at 1440p, 133 gives the old size.
-- A 1 pixel crosshair line stays 1 pixel wide at every size.
-- Hitsound and Headshot hitsound share one folder, HitSounds, and both lists show every sound in it. Each keeps its own pick, and Headshot hitsound still starts on the game's own headshot sound.
-- Sounds in the old HeadHitSounds folder move into HitSounds once. A sound whose name HitSounds already has for another sound gets "(head)" added.
-- Same as Hit is gone from Headshot hitsound. If you had it, Headshot hitsound is set to your Hitsound, so you hear the same as before.
-- Killsound and Melee killsound share KillSounds the same way. Sounds in the old MeleeKillSounds folder move there once, and Same as Kill becomes your Killsound. On a new install, Melee killsound starts on the game's own melee kill sound.
-- Press / in an open list or picture list to search it by typing. Only names with that text stay, and Esc shows them all again.
-- Engine tweaks: more FPS, about 5.6% uncapped and 3.5% higher 1% lows on a Ryzen 7 9850X3D. A test option, GC Between Takes in the DorsthTweaks config file, moves the short freeze every few seconds in a match into the countdown and your deaths. It is off by default and not measured yet.
-- Your own crosshairs are read from the folder MONOLITH.dll is in, like the sounds. Crosshairs you put in plugins/MONOLITH/Crosshairs before still show.
-- MONOLITH uses its own sound folder even when an old CombatSounds folder is in plugins. The old one is only used when MONOLITH's has no hit sounds.
-- Down / up of a weapon you add under Per weapon: -0.1 → 0, the same as the general one.
-- With Match stats off, long names on the round-end and Tab screens stay as the game shows them.
-- The sound list tips name only the folder, like HitSounds (was plugins/MONOLITH/HitSounds, which a mod manager install does not have).
-- Menu: shorter, plainer tips and page lines, in English and Russian.
-- Effects: Tracers is now Bullet trails, the name the rest of MONOLITH uses.
+- Audio: Hitsound and Headshot hitsound share the HitSounds folder, and Killsound and Melee killsound share KillSounds. Each keeps its own pick, and sounds in the old HeadHitSounds and MeleeKillSounds folders move over once. If you had Same as Hit or Same as Kill, you hear the same as before.
+- New: SillyCitter69, a preset in Configs with the config SillyCitter69 plays with. Like the others, it leaves your sensitivity, keybinds, volumes and music alone.
+- New: press / in an open list or picture list to search it by typing. Esc shows them all again.
+- Performance: Engine tweaks give more FPS.
+- Smaller fixes.
+- Includes CameraTweaks 1.2.7, CombatSounds 1.3.0, DorsthTweaks 1.6.0, MatchStats 1.0.10, NoGore 1.3.9, TrueSens 1.2.10, ViewmodelTweaks 2.1.1, ezCrosshair 1.4.0.
 
 ## 2.9.5
 The credit for Kevnator reads Camera movement.

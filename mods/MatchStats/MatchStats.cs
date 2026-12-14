@@ -11,7 +11,7 @@ using ComputerysModdingUtilities;
 
 [assembly: AssemblyTitle("MatchStats")]
 [assembly: AssemblyDescription("Round and match stats, with kills, deaths and damage of every player.")]
-[assembly: AssemblyVersion("1.0.9.0")]
+[assembly: AssemblyVersion("1.0.10.0")]
 
 // Only changes what you see, so matchmaking with unmodded players still works.
 [assembly: StraftatMod(isVanillaCompatible: true)]
@@ -23,7 +23,7 @@ namespace MatchStats
     {
         public const string Guid = "dorsth.straftat.matchstats";
         public const string Name = "MatchStats";
-        public const string Version = "1.0.9";
+        public const string Version = "1.0.10";
 
         internal static ManualLogSource Log;
 

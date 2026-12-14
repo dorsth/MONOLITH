@@ -17,7 +17,7 @@ using UnityEngine.Networking;
 
 [assembly: AssemblyTitle("CombatSounds")]
 [assembly: AssemblyDescription("Custom hit and kill sounds, with volume sliders.")]
-[assembly: AssemblyVersion("1.2.1.0")]
+[assembly: AssemblyVersion("1.3.0.0")]
 
 // Only changes what you hear, so matchmaking with unmodded players still works.
 [assembly: StraftatMod(isVanillaCompatible: true)]
@@ -33,7 +33,7 @@ namespace CombatSounds
 #endif
         public const string Guid = "dorsth.straftat.combatsounds";
         public const string Name = "CombatSounds";
-        public const string Version = "1.2.1";
+        public const string Version = "1.3.0";
 
         internal static ManualLogSource Log;
         internal static SoundSlot Hit, HeadHit, Kill, MeleeKill;
