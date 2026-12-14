@@ -552,7 +552,7 @@ namespace Monolith
 
             // ---------------------------------------------------------------- camera
             {
-                var p = new MenuPage(null, "Camera", "A steady camera: no tilt or shake, your own sprint and slide FOV, recoil. Other players see no change.");
+                var p = new MenuPage(null, "Camera", "Turn off camera tilt, shake and recoil recovery, and set your sprint and slide FOV.");
                 p.Head("Camera movement")
                  .Set("No tilt", E(Cam, "Camera", "NoTilt"), null, "The camera stays level when you strafe, slide or turn.")
                  .Set("No landing shake", E(Cam, "Camera", "NoFallShake"), null, "")
@@ -591,7 +591,7 @@ namespace Monolith
 
             // ---------------------------------------------------------------- effects
             {
-                var p = new MenuPage(null, "Effects", "Less on screen: bullet trails, casings, bodies, blood, vignette.");
+                var p = new MenuPage(null, "Effects", "Hide or restyle bullet trails, and hide bodies, blood, casings and the near miss vignette.");
                 ConfigEntryBase mine = E(Tweaks, "Bullet Trails", "Hide My Trails"), others = E(Tweaks, "Bullet Trails", "Hide Other Players Trails");
                 Func<string> trails = Unless(() => !(On(mine) && On(others)), "All bullet trails are hidden.");
                 ConfigEntryBase bodies = E(Gore, "Bodies", "Hide Bodies"), blood = E(Gore, "Blood", "No Blood");
@@ -683,7 +683,7 @@ namespace Monolith
 
             // ---------------------------------------------------------------- performance
             {
-                var p = new MenuPage(null, "Performance", "More FPS, steadier frames.");
+                var p = new MenuPage(null, "Performance", "Graphics settings, engine tweaks and an FPS cap.");
                 p.Head("Graphics")
                  .Set("Reduce VFX+", E(Tweaks, "World", "Reduce VFX+"), null, "Fewer effects for more FPS: no shadows, rain or screen effects, fewer lights and particles.")
                  .Set("No post-processing", E(Tweaks, "World", "No Post-Processing"), null, "No color grading or screen effects. Menus lose their blur, and the brightness slider stops working.")
