@@ -225,15 +225,15 @@ namespace MatchStats
         {
             try
             {
-                // only rows of the Tab screen: names in the lobby are left to the game
-                if (__instance == null || !Tagged.Add(__instance) || __instance.GetComponentInParent<TabScreen>(true) == null) return;
+                // only rows of the Tab screen, and only with Match Stats on: names in the lobby are left to the game
+                if (__instance == null || !On.Value || !Tagged.Add(__instance) || __instance.GetComponentInParent<TabScreen>(true) == null) return;
                 Fit(__instance.PlayerNameText);
                 KillTag.Put(__instance.PlayerNameText, __instance.PlayerIdNumber);
             }
             catch (Exception e) { Quiet(e); }
         }
 
-        // Long names on the game's own screens (end of round, Tab): its name boxes wrap, so a name with spaces became a
+        // With Match Stats on, long names on the game's own screens (end of round, Tab): its name boxes wrap, so a name with spaces became a
         // tower of big words over the score, or ran into the next name. They stay on one line and shrink to fit their box.
         // Only the size and wrapping change, never the text: other mods find rows by it.
         private static readonly AccessTools.FieldRef<RoundManager, TextMeshProUGUI> RoundSelf = AccessTools.FieldRefAccess<RoundManager, TextMeshProUGUI>("playerName");
@@ -252,9 +252,12 @@ namespace MatchStats
         {
             try
             {
-                Fit(RoundSelf(__instance));
-                TextMeshProUGUI[] others = RoundOthers(__instance);
-                if (others != null) foreach (var t in others) Fit(t);
+                if (On.Value)
+                {
+                    Fit(RoundSelf(__instance));
+                    TextMeshProUGUI[] others = RoundOthers(__instance);
+                    if (others != null) foreach (var t in others) Fit(t);
+                }
                 Names();
             }
             catch (Exception e) { Quiet(e); }
