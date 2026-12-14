@@ -9,17 +9,17 @@ Press F2 in game to open the menu.
 ## Features
 
 - **Crosshair:** 47 crosshairs or your own PNG, in any color and size.
-- **Hitmarkers:** their length, thickness, gap, line ends, animation and colors.
-- **Viewmodel:** the FOV, position, sway and bob of your weapon, and any weapon its own FOV and position.
-- **Camera:** no tilt, shake or recoil recovery, and your own FOV on sprint and slide.
-- **HUD:** match stats between rounds, and FPS, ping or prompts hidden.
-- **Effects:** bullet trails recolored or hidden, and no bodies, blood or bullet casings.
-- **Players:** all enemies in one suit, hat and outline color, and all teammates in another. Mute the voice chat, text chat or taunts of other players.
-- **Audio:** your own Hitsound, Headshot hitsound, Killsound and Melee killsound, and the gun volume.
+- **Hitmarkers:** their size, animation and color.
+- **Viewmodel:** the FOV, position, sway and bob of your weapon, for each weapon if you want.
+- **Camera:** turn off tilt, shake and recoil recovery, and set your own sprint and slide FOV.
+- **HUD:** match stats between rounds, and hide FPS, ping or prompts.
+- **Effects:** hide or recolor bullet trails, and hide bodies, blood and casings.
+- **Players:** change the outfit, hat and outline color of enemies and teammates, and mute voice chat, text chat or taunts.
+- **Audio:** your own hit, headshot and kill sounds, and the gun volume.
 - **Controls:** sensitivity in cm/360, and a second and third jump key.
-- **Performance:** fewer effects, lower textures, and an FPS cap with evenly spaced frames. Engine tweaks, about 30 changes to how the game runs for more FPS, is on by default.
+- **Performance:** lower effects and textures, engine tweaks for more FPS, and an FPS cap.
 - **General:** the language, the menu key and lobby options like Auto GG.
-- **Other mods:** without [Mod Menu](https://thunderstore.io/c/straftat/p/kestrel/Mod_Menu/) installed, your other mods are set here too.
+- **Other mods:** the settings of your other mods, no [Mod Menu](https://thunderstore.io/c/straftat/p/kestrel/Mod_Menu/) needed.
 - **STREPLAY:** [STREPLAY](https://thunderstore.io/c/straftat/p/1nf/STREPLAY/) replays show your viewmodel, crosshair, hitmarkers and bullet trails. In the STREPLAY settings, set Viewmodel to Kestrel.
 
 ## How to use
