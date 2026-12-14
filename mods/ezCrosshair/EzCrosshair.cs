@@ -41,7 +41,7 @@ namespace EzCrosshair
         internal static readonly string[] Names =
         {
             "dot", "square", "circle", "diamond", "dark diamond", "pinhole", "plus", "outlined plus", "chunky plus", "cross", "star", "brackets",
-            "soft cross", "bold plus", "corner dots", "blob plus", "blue glow", "ring", "outlined ring", "clover", "clover 2", "clover 3", "gap cross", "gap cross 2", "pixel plus", "fat plus", "fat plus 2", "huge plus", "gap cross 3", "gap bars", "gap bars 2", "thin plus", "small dot", "small plus", "tiny plus", "outlined plus 2", "outlined dot", "tiny dot", "soft plus", "hollow diamond", "hollow diamond 2", "thick ring", "hollow plus", "soft star", "grey diamond", "outlined cross", "big ring", "round dot", "big soft star", "x", "outlined plus 3"
+            "a4", "aech sharpdotx", "circle open", "circle with outline", "clover ascended", "clover ascended small", "clover ascended smaller", "default", "default 2", "donk", "fatcross 2", "fatcross 3", "freak", "gap 4px", "gap 4pxtransp", "hash", "lmb dot", "lmb plus", "lmb smol plus", "opcross", "op dot", "pop dot", "prilika 1aa", "prilika 1inverted", "prilika 1invertedaa", "prilika 2 2inverted", "prilika 3inverted", "prilika 5", "prilika 5 2invertedaa", "prilika 6 2aa", "ring outlined", "round dot 1", "rxcrosspoopy", "x", "zeeq plus 2"
         };
 
         internal static ManualLogSource Log;
