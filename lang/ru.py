@@ -20,7 +20,7 @@ T = [
 ('What shows on screen: prompts, match stats, FPS, ping, slide timer.', 'Что видно на экране: подсказки, статистика матча, FPS, пинг, таймер подката.', 'info'),
 
 ('Less on screen: bullet trails, casings, bodies, blood, vignette.', 'Меньше на экране: следы пуль, гильзы, тела, кровь, виньетка.', 'info'), ('No dark edge when a shot passes close.', 'Без тёмного края экрана, когда пуля пролетает рядом.', 'tip'),
-('One look for all enemies and one for all teammates, and mutes.', 'Один облик для всех врагов и один для всех союзников, и мут игроков.', 'info'),
+('Change the outfit and hat enemies and teammates wear, and mute players.', 'Смена одежды и шапки врагов и союзников, и мут игроков.', 'info'),
 ('Mute', 'Без звука', 'L30'), ('Auto GG', 'Авто GG', 'L27'), ('Says your message in the chat when a match ends.', 'Пишет ваше сообщение в чат, когда матч заканчивается.', 'tip'), ('Voice chat', 'Голосовой чат', 'L27'), ('Text chat', 'Текстовый чат', 'L27'),
 ("You don't hear other players talk.", 'Вы не слышите, как говорят другие игроки.', 'tip'),
 ('Chat messages of other players are not shown. Yours still are.', 'Сообщения других игроков в чате не показываются. Ваши видны.', 'tip'),

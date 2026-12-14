@@ -45,7 +45,7 @@ namespace Monolith
             { "What shows on screen: prompts, match stats, FPS, ping, slide timer.", "Что видно на экране: подсказки, статистика матча, FPS, пинг, таймер подката." },
             { "Less on screen: bullet trails, casings, bodies, blood, vignette.", "Меньше на экране: следы пуль, гильзы, тела, кровь, виньетка." },
             { "No dark edge when a shot passes close.", "Без тёмного края экрана, когда пуля пролетает рядом." },
-            { "One look for all enemies and one for all teammates, and mutes.", "Один облик для всех врагов и один для всех союзников, и мут игроков." },
+            { "Change the outfit and hat enemies and teammates wear, and mute players.", "Смена одежды и шапки врагов и союзников, и мут игроков." },
             { "Mute", "Без звука" },
             { "Auto GG", "Авто GG" },
             { "Says your message in the chat when a match ends.", "Пишет ваше сообщение в чат, когда матч заканчивается." },

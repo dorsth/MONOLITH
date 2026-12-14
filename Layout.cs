@@ -619,7 +619,7 @@ namespace Monolith
 
             // ---------------------------------------------------------------- players
             {
-                var p = new MenuPage(null, "Players", "One look for all enemies and one for all teammates, and mutes.");
+                var p = new MenuPage(null, "Players", "Change the outfit and hat enemies and teammates wear, and mute players.");
                 const string forced = "Only on your screen, from the next round.";
                 Action<UnityEngine.Rect, object> suit = (c, v) => BundleMenu.I.OutfitIcon(c, false, v), hat = (c, v) => BundleMenu.I.OutfitIcon(c, true, v);
                 p.Head("Enemies")
