@@ -48,7 +48,7 @@ namespace ViewmodelTweaks
         internal static void Register()
         {
             ModMenuCustomisation.HideEntries(ViewmodelTweaksPlugin.Slots.SelectMany(s => s.Entries));
-            ModMenuCustomisation.SetPluginDescription("Viewmodel FOV, position, sway, bob and arms. Below: weapons with their own values; every other weapon uses the general ones.");
+            ModMenuCustomisation.SetPluginDescription("Viewmodel FOV, position, sway and bob, with values per weapon. Below: weapons with their own values; every other weapon uses the general ones.");
             ModMenuCustomisation.RegisterContentBuilder(Build);
             // Mod Menu skips the custom page and says "No options found" when a mod has no visible config entries,
             // and every entry here is hidden behind the page, so tell it this mod does have options.

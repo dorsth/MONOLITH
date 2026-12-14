@@ -24,7 +24,7 @@ using TMPro;
 using UnityEngine;
 
 [assembly: AssemblyTitle("NoGore")]
-[assembly: AssemblyDescription("Hides ragdolls, body pieces and hats that fall off players, and removes blood.")]
+[assembly: AssemblyDescription("No blood, bodies or dropped hats, each with its own toggle.")]
 [assembly: AssemblyVersion("1.3.8.0")]
 
 // Only changes what you see on your own screen, so matchmaking with unmodded players still works.
@@ -54,7 +54,7 @@ namespace NoGore
 #if !DORSTH_BUNDLE
         // Mod Menu (if installed) shows this next to the mod. Its own method, so nothing of Mod Menu is needed without it.
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-        private static void ModMenuDescription() { ModMenu.Api.ModMenuCustomisation.SetPluginDescription("Hides blood, bodies, ragdolls and hats that come off players. Only on your screen."); }
+        private static void ModMenuDescription() { ModMenu.Api.ModMenuCustomisation.SetPluginDescription("No blood, bodies or dropped hats, each with its own toggle."); }
 #endif
 
         private void Awake()

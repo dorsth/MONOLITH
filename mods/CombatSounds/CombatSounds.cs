@@ -16,7 +16,7 @@ using UnityEngine;
 using UnityEngine.Networking;
 
 [assembly: AssemblyTitle("CombatSounds")]
-[assembly: AssemblyDescription("Your own hit, head hit, kill and melee kill sounds, and gun volume.")]
+[assembly: AssemblyDescription("Custom hit and kill sounds, with volume sliders.")]
 [assembly: AssemblyVersion("1.2.1.0")]
 
 // Only changes what you hear, so matchmaking with unmodded players still works.

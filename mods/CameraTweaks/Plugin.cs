@@ -15,7 +15,7 @@ using HarmonyLib;
 using UnityEngine;
 
 [assembly: AssemblyTitle("CameraTweaks")]
-[assembly: AssemblyDescription("Takes out the camera movement STRAFTAT adds on its own, one switch each.")]
+[assembly: AssemblyDescription("Turn off camera tilt and shake.")]
 [assembly: AssemblyVersion("1.2.6.0")]
 // only changes your own camera on your own screen: fine to play with people who don't have it
 [assembly: StraftatMod(isVanillaCompatible: true)]
@@ -44,7 +44,7 @@ namespace CameraTweaks
 #if !DORSTH_BUNDLE
         // Mod Menu (if installed) shows this next to the mod. Its own method, so nothing of Mod Menu is needed without it.
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-        private static void ModMenuDescription() { ModMenu.Api.ModMenuCustomisation.SetPluginDescription("Camera without roll, landing and jump shake, or sprint FOV, and recoil that kicks your aim instead of the camera."); }
+        private static void ModMenuDescription() { ModMenu.Api.ModMenuCustomisation.SetPluginDescription("Turn off camera tilt and shake."); }
 #endif
 
         private void Awake()

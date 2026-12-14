@@ -2,7 +2,7 @@
     "name": "MONOLITH",
     "version_number": "2.9.5",
     "website_url": "https://github.com/dorsth/MONOLITH",
-    "description": "A competitive mod bundle for STRAFTAT.",
+    "description": "Competitive STRAFTAT mods and configs to customize your game and get more FPS.",
     "dependencies": [
         "BepInEx-BepInExPack-5.4.2305"
     ]

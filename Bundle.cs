@@ -11,7 +11,7 @@ using BepInEx;
 using ComputerysModdingUtilities;
 
 [assembly: AssemblyTitle("MONOLITH")]
-[assembly: AssemblyDescription("A competitive mod bundle for STRAFTAT.")]
+[assembly: AssemblyDescription("Competitive STRAFTAT mods and configs to customize your game and get more FPS.")]
 [assembly: AssemblyVersion("2.0.0.0")]
 // only changes things on your own screen: fine to play with people who don't have it
 [assembly: StraftatMod(isVanillaCompatible: true)]

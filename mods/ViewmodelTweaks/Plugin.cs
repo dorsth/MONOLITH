@@ -13,7 +13,7 @@ using UnityEngine;
 using UnityEngine.LowLevel;
 
 [assembly: AssemblyTitle("ViewmodelTweaks")]
-[assembly: AssemblyDescription("Viewmodel FOV, position, sway, bob and arms, with its own values for any weapon you add.")]
+[assembly: AssemblyDescription("Viewmodel FOV, position, sway and bob, with values per weapon.")]
 [assembly: AssemblyVersion("2.1.0.0")]
 [assembly: StraftatMod(isVanillaCompatible: true)]
 

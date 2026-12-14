@@ -30,7 +30,7 @@ using WaterBasic = UnityStandardAssets.Water.WaterBasic;
 using PlanarReflection = UnityStandardAssets.Water.PlanarReflection;
 
 [assembly: AssemblyTitle("DorsthTweaks")]
-[assembly: AssemblyDescription("Small client-side tweaks for STRAFTAT: bullet trails, HUD, prompts, menus and performance.")]
+[assembly: AssemblyDescription("Bullet trail, hitmarker, HUD and FPS tweaks.")]
 [assembly: AssemblyVersion("1.5.7.0")]
 [assembly: AssemblyFileVersion("1.5.7.0")]
 
@@ -108,7 +108,7 @@ namespace DorsthTweaks
 #if !DORSTH_BUNDLE
         // Mod Menu (if installed) shows this next to the mod. Its own method, so nothing of Mod Menu is needed without it.
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-        private static void ModMenuDescription() { ModMenu.Api.ModMenuCustomisation.SetPluginDescription("Hitmarkers, bullet trails, HUD colors, prompts and viewmodel. More FPS: Reduce VFX+, No Post-Processing, Lower Textures and Ultimate Tweaks."); }
+        private static void ModMenuDescription() { ModMenu.Api.ModMenuCustomisation.SetPluginDescription("Bullet trail, hitmarker, HUD and FPS tweaks."); }
 #endif
 
         private void Awake()

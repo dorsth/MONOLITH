@@ -10,7 +10,7 @@ using BepInEx.Logging;
 using ComputerysModdingUtilities;
 
 [assembly: AssemblyTitle("MatchStats")]
-[assembly: AssemblyDescription("Kills, deaths and damage of every player, between rounds and after the match.")]
+[assembly: AssemblyDescription("Round and match stats, with kills, deaths and damage of every player.")]
 [assembly: AssemblyVersion("1.0.9.0")]
 
 // Only changes what you see, so matchmaking with unmodded players still works.

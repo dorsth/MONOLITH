@@ -19,7 +19,7 @@ using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 [assembly: AssemblyTitle("ezCrosshair")]
-[assembly: AssemblyDescription("Pick your own crosshair, its color and size.")]
+[assembly: AssemblyDescription("Custom crosshairs, with 51 to pick from in any color and size.")]
 [assembly: AssemblyVersion("1.3.9.0")]
 [assembly: AssemblyFileVersion("1.3.9.0")]
 
