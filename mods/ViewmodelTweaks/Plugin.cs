@@ -716,10 +716,12 @@ namespace ViewmodelTweaks
                     NoArms = Config.Bind(s, "Invisible Arms", false, "Hides your arms while holding it."),
                     Fov = Config.Bind(s, "Viewmodel FOV", 75f, new ConfigDescription("FOV of the viewmodel while holding it.", new AcceptableValueRange<float>(30f, 120f))),
                     X = Config.Bind(s, "Viewmodel X Offset", 0f, new ConfigDescription("Left (negative) or right (positive).", new AcceptableValueRange<float>(-5f, 5f))),
-                    Y = Config.Bind(s, "Viewmodel Y Offset", -0.1f, new ConfigDescription("Down (negative) or up (positive).", new AcceptableValueRange<float>(-5f, 5f))),
+                    Y = Config.Bind(s, "Viewmodel Y Offset", 0f, new ConfigDescription("Down (negative) or up (positive).", new AcceptableValueRange<float>(-5f, 5f))),
                     Z = Config.Bind(s, "Viewmodel Z Offset", 0f, new ConfigDescription("Back (negative) or forward (positive).", new AcceptableValueRange<float>(-5f, 5f))),
                 });
             }
+            // an empty slot starts at the general default of 0 (it was -0.1 until 2.1.0, so a weapon added then sat lower)
+            foreach (Slot s in Slots) if (!s.Used && s.Y.Value == -0.1f) s.Y.Value = 0f;
             View.Bind(Config);
             Hide(View.TakeOver(Config, Paths.ConfigPath));
             OneCamera = Config.Bind("Viewmodel", "One Camera", false, "Your weapon and arms are drawn by the main camera and the game's second camera is switched off; they look the same (viewmodel FOV, offset, never inside a wall). Having the second camera on costs about 4% of the frame rate. The loose effects of your own weapon (muzzle effect, ejected case or pin, a launcher's smoke) can only be drawn by the second camera: see the next setting. Your shots, hits and what other players see are not changed.");

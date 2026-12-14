@@ -12,6 +12,7 @@ Sharper crosshair sizes, and fixes.
 - Engine tweaks: more FPS, about 5.6% uncapped and 3.5% higher 1% lows on a Ryzen 7 9850X3D. A test option, GC Between Takes in the DorsthTweaks config file, moves the short freeze every few seconds in a match into the countdown and your deaths. It is off by default and not measured yet.
 - Your own crosshairs are read from the folder MONOLITH.dll is in, like the sounds. Crosshairs you put in plugins/MONOLITH/Crosshairs before still show.
 - MONOLITH uses its own sound folder even when an old CombatSounds folder is in plugins. The old one is only used when MONOLITH's has no hit sounds.
+- Down / up of a weapon you add under Per weapon: -0.1 → 0, the same as the general one.
 
 ## 2.9.5
 The credit for Kevnator reads Camera movement.
