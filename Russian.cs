@@ -70,7 +70,7 @@ namespace Monolith
             { "Color", "Цвет" },
             { "White keeps the picture's own colors.", "Белый сохраняет цвета картинки." },
             { "Size", "Размер" },
-            { "1 is the picture's own size at 1080p.", "1: размер самой картинки при 1080p." },
+            { "In percent. 100 is the picture's own size at any resolution.", "В процентах. 100: размер самой картинки при любом разрешении." },
             { "Show when scoped", "Показывать в оптике" },
             { "Hit color", "Цвет при попадании" },
             { "Change color on hit", "Менять цвет при попадании" },

@@ -41,7 +41,7 @@ T = [
 ('Open folder', 'Открыть папку', 'W20'),
 ('Color', 'Цвет', 'L17'), ("White keeps the picture's own colors.", 'Белый сохраняет цвета картинки.', 'tip'),
 ('Size', 'Размер', 'L13'),
-("1 is the picture's own size at 1080p.", '1: размер самой картинки при 1080p.', 'tip'),
+("In percent. 100 is the picture's own size at any resolution.", 'В процентах. 100: размер самой картинки при любом разрешении.', 'tip'),
 ('Show when scoped', 'Показывать в оптике', 'L27'), ('Hit color', 'Цвет при попадании', 'L27'), ('Change color on hit', 'Менять цвет при попадании', 'L27'),
 ('The crosshair changes color for a moment on a hit.', 'При попадании прицел на мгновение меняет цвет.', 'tip'),
 ('GG message', 'Сообщение GG', 'L27'),

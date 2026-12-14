@@ -51,7 +51,11 @@ namespace EzCrosshair
         internal static ConfigEntry<Color> Tint;
         internal static ConfigEntry<bool> HitOn;
         internal static ConfigEntry<Color> HitTint;
-        internal static ConfigEntry<float> Scale;
+        // in percent, as qlfix_crosshairscale in Quake Live
+        internal static ConfigEntry<int> Size;
+        internal const int MinSize = 10, MaxSize = 1000;
+        /// Screen pixels per picture pixel.
+        internal static float Factor { get { return Mathf.Clamp(Size.Value, MinSize, MaxSize) / 100f; } }
         internal static ConfigEntry<bool> ShowScoped;
         internal static ConfigEntry<KeyCode> MenuKey;
         internal static ConfigEntry<string> MenuSpot;
@@ -81,9 +85,23 @@ namespace EzCrosshair
             Tint = Config.Bind("Crosshair", "Color", Color.white, "Color of the crosshair. White keeps its own colors; the dark outline stays dark.");
             HitOn = Config.Bind("Crosshair", "Hit Color", false, "The crosshair turns the hit color for a moment when you hit someone.");
             HitTint = Config.Bind("Crosshair", "Hit Color Value", new Color(1f, 0.25f, 0.25f, 1f), "The color the crosshair turns when you hit someone.");
-            Scale = Config.Bind("Crosshair", "Scale", 1f, new ConfigDescription(
-                "Size of the crosshair: 1 is its own size on a 1080p screen.",
-                new AcceptableValueRange<float>(0f, 2f)));
+            Size = Config.Bind("Crosshair", "Size", 100, new ConfigDescription(
+                "Size of the crosshair in percent: 100 is one picture pixel to one screen pixel, at any resolution.",
+                new AcceptableValueRange<int>(MinSize, MaxSize)));
+            // the Scale of ezCrosshair 1.3.9 and MONOLITH 2.9.5 and before, where 1 was 100 percent
+            try
+            {
+                var left = AccessTools.Property(typeof(ConfigFile), "OrphanedEntries")?.GetValue(Config, null) as Dictionary<ConfigDefinition, string>;
+                var old = new ConfigDefinition("Crosshair", "Scale");
+                string was; float v;
+                if (left != null && left.TryGetValue(old, out was))
+                {
+                    left.Remove(old);
+                    if (float.TryParse(was, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v)) Size.Value = Mathf.Clamp(Mathf.RoundToInt(v * 100f), MinSize, MaxSize);
+                    Config.Save();
+                }
+            }
+            catch (Exception e) { Log.LogWarning("The old crosshair scale was not carried over: " + e.Message); }
             ShowScoped = Config.Bind("Crosshair", "Show While Scoped", false, "Keeps the crosshair on while you look through a scope.");
             MenuKey = Config.Bind("Keys", "Menu", KeyCode.F2, "Opens the crosshair menu.");
             MenuSpot = Config.Bind("Keys", "Menu Window", "0,0", "Where the menu window is, from the middle of the screen. Drag its top bar to move it, double-click the bar to center it.");
@@ -208,7 +226,7 @@ namespace EzCrosshair
 #if DORSTH_BUNDLE
     /// <summary>In MONOLITH the crosshairs are PNG files in a folder, each one a choice named after its file: the ones that
     /// come with it (written there once, from the pictures in the dll) and any you add. One picture pixel is one screen
-    /// pixel on a 1080 high screen at size 1, and the color setting tints it (white keeps the picture's own colors).</summary>
+    /// pixel at size 1, and the color setting tints it (white keeps the picture's own colors).</summary>
     internal static class Custom
     {
         internal const int Largest = 256;
@@ -414,7 +432,7 @@ namespace EzCrosshair
             if (_image.color != tint) _image.color = tint;
 
             // the bottom left corner on a whole pixel, drawn without smoothing: the pixel art stays sharp
-            float scale = Mathf.Clamp(EzCrosshairPlugin.Scale.Value, 0f, 2f);
+            float scale = EzCrosshairPlugin.Factor;
             if (_shown != EzCrosshairPlugin.Pick.Value || scale != _scale || Screen.width != _screenW || Screen.height != _screenH)
             {
                 _shown = EzCrosshairPlugin.Pick.Value;
@@ -426,16 +444,19 @@ namespace EzCrosshair
                 var rt = _image.rectTransform;
                 float factor = _canvas.scaleFactor > 0f ? _canvas.scaleFactor : 1f;
                 rt.sizeDelta = new Vector2(w, h) / factor;
-                rt.anchoredPosition = new Vector2(Mathf.Floor((Screen.width - w) / 2f), Mathf.Floor((Screen.height - h) / 2f)) / factor;
+                rt.anchoredPosition = new Vector2(Corner(Screen.width, w), Corner(Screen.height, h)) / factor;
             }
         }
 
-        // how many screen pixels the crosshair covers: its own size times the scale, on a 1080 high screen
+        // How Quake Live's qlfix places its crosshair: the size and the corner are whole screen pixels, rounded half up,
+        // so a 1 pixel line stays 1 pixel and nothing sits on half a pixel. A picture of an odd size is then half a
+        // pixel off the middle of a screen of an even size, as in qlfix, rather than blurred.
         public static Vector2Int ScreenSize(Texture2D tex, float scale)
         {
-            float f = scale * Screen.height / 1080f;
-            return new Vector2Int(Mathf.RoundToInt(tex.width * f), Mathf.RoundToInt(tex.height * f));
+            return new Vector2Int(Mathf.FloorToInt(tex.width * scale + 0.5f), Mathf.FloorToInt(tex.height * scale + 0.5f));
         }
+
+        private static float Corner(int screen, int size) { return Mathf.Floor(screen * 0.5f - size * 0.5f + 0.5f); }
 
         private static bool ShouldShow() { return WhyHidden() == null; }
 

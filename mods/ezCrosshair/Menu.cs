@@ -197,7 +197,7 @@ namespace EzCrosshair
             Colors(w);
 
             float y = RowsY;
-            Row(w, ref y, "scale", ScaleControl);
+            Row(w, ref y, "size", ScaleControl);
             Row(w, ref y, "show while scoped", r => Switch(r, EzCrosshairPlugin.ShowScoped.Value, v => EzCrosshairPlugin.ShowScoped.Value = v));
             Row(w, ref y, "use this crosshair", r => Switch(r, EzCrosshairPlugin.On.Value, v => EzCrosshairPlugin.On.Value = v));
             Row(w, ref y, "hit color", HitControl);
@@ -253,38 +253,38 @@ namespace EzCrosshair
         private void SizePreview()
         {
             if (_preview == null || _preview.texture == null) return;
-            Vector2Int px = Overlay.ScreenSize((Texture2D)_preview.texture, EzCrosshairPlugin.Scale.Value);
+            Vector2Int px = Overlay.ScreenSize((Texture2D)_preview.texture, EzCrosshairPlugin.Factor);
             float factor = Mathf.Max(0.01f, Screen.height / 1080f);
             _preview.rectTransform.sizeDelta = new Vector2(px.x, px.y) / factor;
         }
 
-        // scale: a slider from 0 to 2, and the number, which you can type in
+        // size: a slider from 10 to 1000 percent, and the number, which you can type in
         private void ScaleControl(RectTransform r)
         {
             float right = W - Pad * 2f;
-            var slider = Ui.MakeSlider(r, 0f, 2f, EzCrosshairPlugin.Scale.Value, v =>
+            var slider = Ui.MakeSlider(r, EzCrosshairPlugin.MinSize, EzCrosshairPlugin.MaxSize, EzCrosshairPlugin.Size.Value, f =>
             {
-                v = Mathf.Round(v * 20f) / 20f;
-                if (Mathf.Abs(v - EzCrosshairPlugin.Scale.Value) < 0.001f) return;
-                EzCrosshairPlugin.Scale.Value = v;
-                if (_scaleBox != null && !_scaleBox.isFocused) _scaleBox.SetTextWithoutNotify(v.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
+                int v = Mathf.RoundToInt(f);
+                if (v == EzCrosshairPlugin.Size.Value) return;
+                EzCrosshairPlugin.Size.Value = v;
+                if (_scaleBox != null && !_scaleBox.isFocused) _scaleBox.SetTextWithoutNotify(v.ToString(System.Globalization.CultureInfo.InvariantCulture));
                 SizePreview();
             });
             Ui.At((RectTransform)slider.transform, right - 360f, 12f, 240f, 24f);
-            string shown = EzCrosshairPlugin.Scale.Value.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+            string shown = EzCrosshairPlugin.Size.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
             TextBox box = null;
             box = TextBox.Make(r, right - 100f, 4f, 92f, 40f, new TextBox.Options
             {
                 Text = shown,
                 Limit = 4,
-                Filter = c => char.IsDigit(c) || c == '.' ? c : c == ',' ? '.' : '\0',
+                Filter = c => char.IsDigit(c) ? c : '\0',
                 Left = text =>
                 {
-                    float v;
-                    if (float.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v))
+                    int v;
+                    if (int.TryParse(text, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out v))
                     {
-                        v = Mathf.Clamp(v, 0f, 2f);
-                        if (Mathf.Abs(v - EzCrosshairPlugin.Scale.Value) > 0.0001f) { EzCrosshairPlugin.Scale.Value = v; Rebuild(); return; }
+                        v = Mathf.Clamp(v, EzCrosshairPlugin.MinSize, EzCrosshairPlugin.MaxSize);
+                        if (v != EzCrosshairPlugin.Size.Value) { EzCrosshairPlugin.Size.Value = v; Rebuild(); return; }
                     }
                     if (box != null) box.SetTextWithoutNotify(shown);
                 },

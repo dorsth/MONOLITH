@@ -457,7 +457,7 @@ namespace Monolith
                 p.Head("Crosshair")
                  .Set("Style", pick, null, "Default is the game crosshair. The others are the PNGs in the crosshairs folder.", (c, v) => BundleMenu.I.CrosshairIcon(c, v))
                  .Set("Color", E(Cross, "Crosshair", "Color"), own, "White keeps the picture's own colors.")
-                 .Set("Size", E(Cross, "Crosshair", "Scale"), own, "1 is the picture's own size at 1080p.")
+                 .Set("Size", E(Cross, "Crosshair", "Size"), own, "In percent. 100 is the picture's own size at any resolution.")
                  .Set("Show when scoped", E(Cross, "Crosshair", "Show While Scoped"), own, "")
                  .Set("Change color on hit", hit, own, "The crosshair changes color for a moment on a hit.")
                  .Set("Hit color", E(Cross, "Crosshair", "Hit Color Value"), () => own() ?? hitOn(), "");
