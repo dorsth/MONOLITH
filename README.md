@@ -8,7 +8,7 @@ Press F2 in game to open the menu.
 
 ## Features
 
-- **Crosshair:** 47 crosshairs or your own PNG, in any color and size.
+- **Crosshair:** 40 crosshairs or your own PNG, in any color and size.
 - **Hitmarkers:** their size, animation and color.
 - **Viewmodel:** the FOV, position, sway and bob of your weapon, for each weapon if you want.
 - **Camera:** turn off tilt, shake and recoil recovery, and set your own sprint and slide FOV.

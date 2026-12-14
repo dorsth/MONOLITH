@@ -3,7 +3,7 @@
 ## Unreleased
 More crosshairs and sounds, and fixes.
 - SillyCitter69: a new preset in Configs, the config SillyCitter69 plays with. Like the others, it leaves your sensitivity, keybinds, hold or toggle switches, volumes and music alone.
-- Crosshair: 35 more crosshairs come with MONOLITH, 47 in all. They are added to your crosshair folder once, and one you delete stays gone.
+- Crosshair: 28 more crosshairs come with MONOLITH, 40 in all. They are added to your crosshair folder once, and one you delete stays gone.
 - Audio: 28 more hit sounds and 12 more kill sounds come with MONOLITH.
 - Crosshair > Size is a percent from 10 to 1000. 100 is one picture pixel to one screen pixel at any resolution, and 100, 200 and 300 stay perfectly sharp.
 - Your old crosshair size carries over (1 → 100), in saved configs too. On a screen other than 1080p the size differs from before: at 1440p, 133 gives the old size.
