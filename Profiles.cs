@@ -38,7 +38,8 @@ namespace Monolith
         // Camera settings whose default changed in 2.7.1: the recoil that kicks your aim was on, and the FOV did not
         // widen when you sprint (0) with the slide following it. A config names them ever since, whatever they are, so
         // one that does not is from before and gets what it meant then (AsBefore).
-        private static readonly uint Recoil = IdOf("dorsth.straftat.cameratweaks", "Camera", "BetterRecoil"), SprintFov = IdOf("dorsth.straftat.cameratweaks", "Camera", "SprintFovIncrease"),
+        // It was BetterRecoil until 2.9.5.
+        private static readonly uint Recoil = IdOf("dorsth.straftat.cameratweaks", "Camera", "NoRecoilRecovery"), OldRecoil = IdOf("dorsth.straftat.cameratweaks", "Camera", "BetterRecoil"), SprintFov = IdOf("dorsth.straftat.cameratweaks", "Camera", "SprintFovIncrease"),
             SlideFov = IdOf("dorsth.straftat.cameratweaks", "Camera", "SlideFovIncrease"), SprintSlideFov = IdOf("dorsth.straftat.cameratweaks", "Camera", "SprintSlideFovIncrease");
         private static readonly uint[] AlwaysNamed = { Recoil, SprintFov, SlideFov, SprintSlideFov };
         // Hitmarkers that stay still were a switch of their own before 2.7.1. Since then that is Animation at 0.
@@ -64,6 +65,8 @@ namespace Monolith
                 if (float.TryParse(scale, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out f)) p.Values[CrossSize] = Mathf.Clamp(Mathf.RoundToInt(f * 100f), EzCrosshair.EzCrosshairPlugin.MinSize, EzCrosshair.EzCrosshairPlugin.MaxSize).ToString();
             }
             if (p.Values.TryGetValue(StillHitmarkers, out still)) { p.Values.Remove(StillHitmarkers); if (still == "true") p.Values[HitmarkerPop] = "0"; }
+            string recoil;
+            if (p.Values.TryGetValue(OldRecoil, out recoil)) { p.Values.Remove(OldRecoil); p.Values[Recoil] = recoil; }
             if (!p.Values.ContainsKey(Recoil)) p.Values[Recoil] = "true";
             if (p.Values.ContainsKey(SlideFov)) return;
             // the slide widened by the same share of the game's own as the sprint: 12 and 15 to the sprint's 15
@@ -306,7 +309,7 @@ namespace Monolith
             { "dorsth.straftat.ezcrosshair", "Crosshair", "Crosshair", "plus" },
             { "dorsth.straftat.ezcrosshair", "Crosshair", "Color", "FF00FFFF" },
             { "dorsth.straftat.ezcrosshair", "Crosshair", "Show While Scoped", "true" },
-            { "dorsth.straftat.cameratweaks", "Camera", "BetterRecoil", "true" },
+            { "dorsth.straftat.cameratweaks", "Camera", "NoRecoilRecovery", "true" },
             { "dorsth.straftat.cameratweaks", "Camera", "SprintFovIncrease", "0" },
             { "dorsth.straftat.cameratweaks", "Camera", "SlideFovIncrease", "0" },
             { "dorsth.straftat.cameratweaks", "Camera", "SprintSlideFovIncrease", "0" },
@@ -383,7 +386,7 @@ namespace Monolith
             { "dorsth.straftat.cameratweaks", "Camera", "SprintFovIncrease", "0" },
             { "dorsth.straftat.cameratweaks", "Camera", "SlideFovIncrease", "0" },
             { "dorsth.straftat.cameratweaks", "Camera", "SprintSlideFovIncrease", "0" },
-            { "dorsth.straftat.cameratweaks", "Camera", "BetterRecoil", "true" },
+            { "dorsth.straftat.cameratweaks", "Camera", "NoRecoilRecovery", "true" },
             { "dorsth.straftat.dorsthtweaks", "Bullet Trails", "Hide Other Players Trails", "true" },
             { "dorsth.straftat.dorsthtweaks", "Bullet Trails", "Trail Opacity", "0.2" },
             { "dorsth.straftat.dorsthtweaks", "HUD", "Hitmarker Length", "0.7" },

@@ -23,7 +23,7 @@ using UnityEngine;
 namespace CameraTweaks
 {
     // Competitive camera tweaks: the camera movements the game adds on top of your aim, each one with its own toggle.
-    // Five toggles: NoTilt, NoFallShake, NoJumpShake, NoVaultShake and BetterRecoil. On takes that movement out, off leaves
+    // Five toggles: NoTilt, NoFallShake, NoJumpShake, NoVaultShake and NoRecoilRecovery. On takes that movement out, off leaves
     // the game as it is. SprintFovIncrease, SlideFovIncrease and SprintSlideFovIncrease: how many degrees the FOV widens
     // when you sprint, slide, and slide out of a sprint. They start on what the game has; 0 is none.
     // ViewmodelTweaks leaves the camera's FOV to this mod.
@@ -38,7 +38,7 @@ namespace CameraTweaks
         internal static ConfigEntry<bool> NoTilt;
         // NoFallShake: fallShake + highFallShake. NoJumpShake: jumpSlope, wall jump, ceiling hit. NoVaultShake: vault.
         internal static ConfigEntry<bool> NoFallShake, NoJumpShake, NoVaultShake;
-        internal static ConfigEntry<bool> BetterRecoil;
+        internal static ConfigEntry<bool> NoRecoilRecovery;
         internal static ConfigEntry<int> SprintFov, SlideFov, SprintSlideFov;
 
 #if !DORSTH_BUNDLE
@@ -73,7 +73,21 @@ namespace CameraTweaks
             SprintSlideFov = Config.Bind(section, "SprintSlideFovIncrease", 15, new ConfigDescription("How many degrees the FOV widens when you slide out of a sprint. The game has 15. 0: none.", range));
             if (before) { SlideFov.Value = Mathf.RoundToInt(SprintFov.Value * 0.8f); SprintSlideFov.Value = SprintFov.Value; }
             foreach (ConfigEntry<int> fov in new[] { SprintFov, SlideFov, SprintSlideFov }) fov.SettingChanged += (o, e) => SpeedFov.ApplyAll();
-            BetterRecoil = Config.Bind(section, "BetterRecoil", false, "On: the AR, AK and warden kick your aim instead of the camera. When you let go it comes back down by the kick you didn't pull down yourself, so taps and bursts come back to where you aimed and a pulled down spray doesn't swing below it.");
+            NoRecoilRecovery = Config.Bind(section, "NoRecoilRecovery", false, "On: the AR, AK and warden kick your aim instead of the camera. When you let go it comes back down by the kick you didn't pull down yourself, so taps and bursts come back to where you aimed and a pulled down spray doesn't swing below it.");
+            // NoRecoilRecovery was BetterRecoil until 1.2.6: what it was set to carries over, and its line leaves the file
+            try
+            {
+                var left = AccessTools.Property(typeof(ConfigFile), "OrphanedEntries").GetValue(Config, null) as Dictionary<ConfigDefinition, string>;
+                var old = new ConfigDefinition(section, "BetterRecoil");
+                string was; bool on;
+                if (left != null && left.TryGetValue(old, out was))
+                {
+                    if (bool.TryParse(was, out on)) NoRecoilRecovery.Value = on;
+                    left.Remove(old);
+                    Config.Save();
+                }
+            }
+            catch (Exception e) { Log.LogWarning("The BetterRecoil you had was not read: " + e.Message); }
 
             var h = new Harmony(Guid);
             Shakes.Patch(h);
@@ -223,7 +237,7 @@ namespace CameraTweaks
     }
 
     // akAnim guns (ar, ak, warden) turn the camera with every shot and, once you let go of fire, ease it back at the
-    // game's camera speed (CameraShakeConstrains, 3 a second). With BetterRecoil the same kick goes into your aim,
+    // game's camera speed (CameraShakeConstrains, 3 a second). With NoRecoilRecovery the same kick goes into your aim,
     // spread over the shot like the game's own, and once you let go it comes back the same way, but only the part
     // you didn't pull down yourself: taps and bursts come back to where you aimed like in the game, and a spray you
     // held down doesn't swing below it (which is what the camera swing did).
@@ -245,7 +259,7 @@ namespace CameraTweaks
 
         public static bool Prefix(Weapon __instance, MethodBase __originalMethod, bool __runOriginal)
         {
-            if (!__runOriginal || !Plugin.BetterRecoil.Value || !__instance.akAnim || !Swings(__instance)) return true;
+            if (!__runOriginal || !Plugin.NoRecoilRecovery.Value || !__instance.akAnim || !Swings(__instance)) return true;
             var p = __instance.playerController;
             if (p == null || !p.IsOwner) return true;
             Vector3 r = Kick(__instance) * (__originalMethod.Name == "AltCameraRevolverAnimation" ? 3f : 1f);

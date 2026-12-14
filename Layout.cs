@@ -558,7 +558,7 @@ namespace Monolith
                  .Set("No landing shake", E(Cam, "Camera", "NoFallShake"), null, "")
                  .Set("No jump shake", E(Cam, "Camera", "NoJumpShake"), null, "Slide jumps, wall jumps and ceiling hits.")
                  .Set("No vault shake", E(Cam, "Camera", "NoVaultShake"), null, "")
-                 .Set("No recoil recovery", E(Cam, "Camera", "BetterRecoil"), null, "When you let go of a spray, the camera stays where it is. In the game it swings down. AR, AK and Warden.")
+                 .Set("No recoil recovery", E(Cam, "Camera", "NoRecoilRecovery"), null, "After a spray the camera stays where it is, instead of swinging down. AR, AK and Warden.")
                  .Head("FOV")
                  .Set("Sprint FOV increase", E(Cam, "Camera", "SprintFovIncrease"), null, "Degrees your FOV widens when you sprint. 0: none.")
                  .Set("Slide FOV increase", E(Cam, "Camera", "SlideFovIncrease"), null, "Degrees your FOV widens when you slide. 0: none.")
