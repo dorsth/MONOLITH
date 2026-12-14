@@ -1,6 +1,7 @@
 # MONOLITH changelog
 
 ## Unreleased
+- Configs: loading a config no longer logs 8 warnings about the game's settings menu.
 
 ## 2.10.0
 More crosshairs and sounds, and fixes.
