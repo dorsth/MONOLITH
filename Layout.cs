@@ -593,13 +593,13 @@ namespace Monolith
             {
                 var p = new MenuPage(null, "Effects", "Tracers, casings, bodies, blood, vignette.");
                 ConfigEntryBase mine = E(Tweaks, "Bullet Trails", "Hide My Trails"), others = E(Tweaks, "Bullet Trails", "Hide Other Players Trails");
-                Func<string> trails = Unless(() => !(On(mine) && On(others)), "All tracers are hidden.");
+                Func<string> trails = Unless(() => !(On(mine) && On(others)), "All bullet trails are hidden.");
                 ConfigEntryBase bodies = E(Gore, "Bodies", "Hide Bodies"), blood = E(Gore, "Blood", "No Blood");
                 Func<string> someBodies = Unless(() => Off(bodies), "Hide bodies is on.");
                 Func<string> someBlood = Unless(() => Off(blood), "No blood is on.");
-                p.Head("Tracers")
-                 .Set("Hide my tracers", mine, null, "")
-                 .Set("Hide other players tracers", others, null, "")
+                p.Head("Bullet trails")
+                 .Set("Hide my bullet trails", mine, null, "")
+                 .Set("Hide other players bullet trails", others, null, "")
                  .Set("Color", E(Tweaks, "Bullet Trails", "Trail Color"), trails, "White keeps each gun's own color.")
                  .Set("Width", E(Tweaks, "Bullet Trails", "Trail Width"), trails, "")
                  .Set("Opacity", E(Tweaks, "Bullet Trails", "Trail Opacity"), trails, "Lower is fainter.")

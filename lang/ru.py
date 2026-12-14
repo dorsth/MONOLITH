@@ -93,8 +93,8 @@ T = [
 ('Hide default playlists', 'Скрыть стандартные плейлисты', 'L35'), ('Join message', 'Сообщение при входе', 'L35'),
 ("The line everyone sees when you join. {name} is your name. Color and style tags work. Empty: the game's line.", 'Строка, которую все видят при вашем входе. {name}: ваше имя. Работают теги цвета и стиля. Пусто: строка игры.', 'tip'),
 # ---- effects
-('Tracers', 'Трассеры', 'L50'), ('Hide my tracers', 'Скрыть мои трассеры', 'L35'),
-('Hide other players tracers', 'Скрыть трассеры других игроков', 'L35'),
+('Bullet trails', 'Следы пуль', 'L50'), ('Hide my bullet trails', 'Скрыть мои следы пуль', 'L35'),
+('Hide other players bullet trails', 'Скрыть следы пуль других игроков', 'L35'),
 ("White keeps each gun's own color.", 'Белый сохраняет цвет каждого оружия.', 'tip'),
 ('Opacity', 'Непрозрачность', 'L35'), ('Lower is fainter.', 'Чем меньше, тем бледнее.', 'tip'),
 ('No bullet casings', 'Без гильз', 'L35'), ('No casings from any gun, yours or other players. No casing sound.', 'Без гильз у любого оружия, вашего и чужого. Без их звука.', 'tip'),
@@ -201,7 +201,7 @@ T = [
     (' is out', ' вышел', ''), ('Update it in ', 'Обновите в: ', ''), ('Click to get it on Thunderstore', 'Нажмите, чтобы скачать на Thunderstore', ''), ('(close the game before you install)', '(закройте игру перед установкой)', ''), ('your mod manager', 'ваш менеджер модов', ''),
     ('Style is Default.', 'Выбран стиль Стандарт.', 'L37'), ('Change color on hit is off.', 'Смена цвета при попадании выключена.', 'L37'), ('Hide hitmarkers is on.', 'Хитмаркеры скрыты.', 'L37'),
     ('Animation is 0.', 'Анимация равна 0.', 'L37'), ('Hide viewmodel is on.', 'Вьюмодель скрыта.', 'L37'), ('No weapon is picked.', 'Оружие не выбрано.', 'L37'), ('Hide prompts is on.', 'Подсказки скрыты.', 'L37'),
-    ('All tracers are hidden.', 'Все трассеры скрыты.', 'L37'), ('Hide bodies is on.', 'Тела скрыты.', 'L37'), ('No blood is on.', 'Кровь отключена.', 'L37'), ('No sound is picked.', 'Звук не выбран.', 'L37'),
+    ('All bullet trails are hidden.', 'Все следы пуль скрыты.', 'L37'), ('Hide bodies is on.', 'Тела скрыты.', 'L37'), ('No blood is on.', 'Кровь отключена.', 'L37'), ('No sound is picked.', 'Звук не выбран.', 'L37'),
     ('Sensitivity in cm/360 is off.', 'Чувствительность в см/360 выключена.', 'L37'), ('FPS cap is off.', 'Ограничение FPS выключено.', 'L37'), ('Auto GG is off.', 'Авто GG выключено.', 'L37'),
 ]
 for folder in ['HitSounds', 'KillSounds']:
