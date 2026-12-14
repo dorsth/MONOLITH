@@ -133,6 +133,10 @@ namespace Monolith
                 // TrueSens holds the sensitivity sliders while it is on: the game's values would go into its settings
                 // (cm/360, ADS and scoped set to the game's own sensitivity numbers)
                 if (TrueSens.Plugin.On != null && TrueSens.Plugin.On.Value && (d.GetComponent<TrueSens.Takeover>() != null || d.GetComponent<TrueSens.SwitchTakeover>() != null)) continue;
+                // a slider row never shown yet (the pause menu's, before it is first opened) has no label to write to, and
+                // fills itself from the saved values when it is first shown
+                ChangeTextValue label = d.GetComponentInParent<ChangeTextValue>(true);
+                if (label != null && Traverse.Create(label).Field("textMesh").GetValue() == null) continue;
                 try
                 {
                     System.Collections.IEnumerator e = Traverse.Create(d).Method("LoadValues").GetValue<System.Collections.IEnumerator>();
