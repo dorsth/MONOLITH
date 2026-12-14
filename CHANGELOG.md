@@ -5,6 +5,9 @@ Sharper crosshair sizes, and fixes.
 - Crosshair > Size is a percent from 10 to 1000. 100 is one picture pixel to one screen pixel at any resolution, and 100, 200 and 300 stay perfectly sharp.
 - Your old crosshair size carries over (1 → 100), in saved configs too. On a screen other than 1080p the size differs from before: at 1440p, 133 gives the old size.
 - A 1 pixel crosshair line stays 1 pixel wide at every size.
+- Hitsound and Headshot hitsound share one folder, HitSounds, and both lists show every sound in it. Each keeps its own pick, and Headshot hitsound still starts on the game's own headshot sound.
+- Sounds in the old HeadHitSounds folder move into HitSounds once. A sound whose name HitSounds already has for another sound gets "(head)" added.
+- Same as Hit is gone from Headshot hitsound. If you had it, Headshot hitsound is set to your Hitsound, so you hear the same as before.
 - Press / in an open list or picture list to search it by typing. Only names with that text stay, and Esc shows them all again.
 
 ## 2.9.5

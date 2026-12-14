@@ -44,9 +44,21 @@ namespace Monolith
         // Hitmarkers that stay still were a switch of their own before 2.7.1. Since then that is Animation at 0.
         private static readonly uint StillHitmarkers = IdOf("dorsth.straftat.dorsthtweaks", "HUD", "Static Hitmarkers"), HitmarkerPop = IdOf("dorsth.straftat.dorsthtweaks", "HUD", "Hitmarker Animation");
 
+        // The crosshair size was Scale until 2.9.5, where 1 was what Size 100 is now.
+        private static readonly uint CrossScale = IdOf("dorsth.straftat.ezcrosshair", "Crosshair", "Scale"), CrossSize = IdOf("dorsth.straftat.ezcrosshair", "Crosshair", "Size");
+        // The head hit sound could be Same as Hit until 2.9.5. Since then that is the hit sound itself.
+        private static readonly uint HitSound = IdOf("dorsth.straftat.combatsounds", "Sounds", "Hit Sound"), HeadHitSound = IdOf("dorsth.straftat.combatsounds", "Sounds", "Head Hit Sound");
+
         private static void AsBefore(Profile p)
         {
-            string still;
+            string still, scale, head, hit; float f;
+            if (p.Values.TryGetValue(HeadHitSound, out head) && head == "Same as Hit")
+                p.Values[HeadHitSound] = p.Values.TryGetValue(HitSound, out hit) ? hit : "Default";
+            if (p.Values.TryGetValue(CrossScale, out scale))
+            {
+                p.Values.Remove(CrossScale);
+                if (float.TryParse(scale, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out f)) p.Values[CrossSize] = Mathf.Clamp(Mathf.RoundToInt(f * 100f), EzCrosshair.EzCrosshairPlugin.MinSize, EzCrosshair.EzCrosshairPlugin.MaxSize).ToString();
+            }
             if (p.Values.TryGetValue(StillHitmarkers, out still)) { p.Values.Remove(StillHitmarkers); if (still == "true") p.Values[HitmarkerPop] = "0"; }
             if (!p.Values.ContainsKey(Recoil)) p.Values[Recoil] = "true";
             if (p.Values.ContainsKey(SlideFov)) return;

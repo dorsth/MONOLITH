@@ -5,7 +5,7 @@ namespace Monolith
 {
     internal static partial class Lang
     {
-        private static readonly Dictionary<string, string> Table = new Dictionary<string, string>(340)
+        private static readonly Dictionary<string, string> Table = new Dictionary<string, string>(338)
         {
             { "Crosshair", "Прицел" },
             { "Viewmodel", "Вьюмодель" },
@@ -186,7 +186,6 @@ namespace Monolith
             { "Shots, reloads, clicks, casings.", "Выстрелы, перезарядка, щелчки, гильзы." },
             { "Default", "Стандарт" },
             { "not a picture", "не картинка" },
-            { "Same as Hit", "Как попадание" },
             { "Same as Kill", "Как убийство" },
             { "Sensitivity in cm/360", "Чувствительность в см/360" },
             { "Turn it off to use the game's sensitivity.", "Выключите, чтобы использовать чувствительность игры." },

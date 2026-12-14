@@ -645,13 +645,14 @@ namespace Monolith
                 for (int i = 0; i < named.Length; i += 2)
                 {
                     string s = named[i];
+                    // hit and head hit share HitSounds
+                    string folder = s == "Head Hit Sound" ? "HitSounds" : s.Replace(" ", "") + "s";
                     ConfigEntryBase pick = E(Sounds, "Sounds", s);
                     if (i % 4 == 0) p.Head(i == 0 ? "Hits" : "Kills");
                     p.Set(named[i + 1], pick, null, "You hear each one as you go through the list. Add your own sound files to plugins/MONOLITH/" + s.Replace(" ", "") + "s.")
                      .Set(named[i + 1] + " volume", E(Sounds, "Sounds", s + " Volume"), Unless(() => !Is(pick, "None"), "No sound is picked."), "");
-                    // each sound has a folder of its own
                     string all = CombatSounds.CombatSoundsPlugin.Folder;
-                    Opens(p, pick, all != null ? System.IO.Path.Combine(all, s.Replace(" ", "") + "s") : null);
+                    Opens(p, pick, all != null ? System.IO.Path.Combine(all, folder) : null);
                 }
                 p.Head("Guns")
                  .Set("Gun sound volume", E(Sounds, "Guns", "Gun Sound Volume"), null, "Shots, reloads, clicks, casings.");
