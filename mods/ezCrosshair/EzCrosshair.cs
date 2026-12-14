@@ -240,7 +240,19 @@ namespace EzCrosshair
             foreach (string n in names) if (n != Game) all.Add(n);
             return all.ToArray();
         }
-        internal static string Folder { get { return System.IO.Path.Combine(Paths.PluginPath, "MONOLITH", "Crosshairs"); } }
+        // next to the dll, like the sound folders (a dll loose in plugins: plugins\MONOLITH)
+        internal static string Folder { get { return _folder ?? (_folder = Mine()); } }
+        private static string _folder;
+        // where the crosshairs were until 2.9.5, whatever folder the dll was in: your own there are still read
+        private static string Old { get { return System.IO.Path.Combine(Paths.PluginPath, "MONOLITH", "Crosshairs"); } }
+
+        private static string Mine()
+        {
+            string dll = typeof(Custom).Assembly.Location, dir = System.IO.Path.GetDirectoryName(dll);
+            if (string.Equals(System.IO.Path.GetFullPath(dir).TrimEnd('\\', '/'), System.IO.Path.GetFullPath(Paths.PluginPath).TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase))
+                dir = System.IO.Path.Combine(dir, System.IO.Path.GetFileNameWithoutExtension(dll));
+            return System.IO.Path.Combine(dir, "Crosshairs");
+        }
 
         private static string File(string name) { return System.IO.Path.Combine(Folder, name + ".png"); }
 
@@ -277,8 +289,16 @@ namespace EzCrosshair
                 // hold only your own.
                 if (!Array.Exists(EzCrosshairPlugin.Names, n => System.IO.File.Exists(File(n))))
                     foreach (string n in EzCrosshairPlugin.Names) System.IO.File.WriteAllBytes(File(n), Convert.FromBase64String(Images.Get(n)));
-                string[] found = System.IO.Directory.GetFiles(Folder, "*.png");
-                Array.Sort(found, StringComparer.OrdinalIgnoreCase);
+                var found = new List<string>(System.IO.Directory.GetFiles(Folder, "*.png"));
+                int old = 0;
+                if (!string.Equals(System.IO.Path.GetFullPath(Old), System.IO.Path.GetFullPath(Folder), StringComparison.OrdinalIgnoreCase) && System.IO.Directory.Exists(Old))
+                {
+                    var here = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (string f in found) here.Add(System.IO.Path.GetFileNameWithoutExtension(f));
+                    foreach (string f in System.IO.Directory.GetFiles(Old, "*.png"))
+                        if (here.Add(System.IO.Path.GetFileNameWithoutExtension(f))) { found.Add(f); old++; }
+                }
+                found.Sort((a, b) => StringComparer.OrdinalIgnoreCase.Compare(System.IO.Path.GetFileName(a), System.IO.Path.GetFileName(b)));
                 foreach (string f in found)
                 {
                     string name = System.IO.Path.GetFileNameWithoutExtension(f);
@@ -294,7 +314,7 @@ namespace EzCrosshair
                     if (name.Length > 0 && !all.Contains(name)) { all.Add(name); own++; }
                 }
                 if (all.Count > 0) All = WithGame(all);   // an empty folder: the ones in the dll
-                EzCrosshairPlugin.Log.LogInfo(all.Count + " crosshairs in " + Folder + (own > 0 ? " (" + own + " of your own)." : "."));
+                EzCrosshairPlugin.Log.LogInfo(all.Count + " crosshairs in " + Folder + (own > 0 ? " (" + own + " of your own)" : "") + (old > 0 ? ", " + old + " of them from " + Old : "") + ".");
             }
             catch (Exception e) { EzCrosshairPlugin.Log.LogWarning("The crosshair folder was not read, the built-in ones are used: " + e.Message); }
         }
