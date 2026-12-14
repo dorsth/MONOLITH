@@ -490,7 +490,7 @@ namespace Monolith
 
             // ---------------------------------------------------------------- viewmodel
             {
-                var p = new MenuPage(null, "Viewmodel", "Where your weapon sits and how it moves. The weapon camera is based on Minimal Viewmodels Reborn by kestrel.");
+                var p = new MenuPage(null, "Viewmodel", "The FOV, position, sway and bob of your weapon, for each weapon if you want. The weapon camera is based on Minimal Viewmodels Reborn by kestrel.");
                 ConfigEntryBase gone = E(View, "Viewmodel", "Invisible Viewmodel");
                 Func<string> seen = Unless(() => !On(gone), "Hide viewmodel is on.");
                 p.Head("Position")
@@ -568,7 +568,7 @@ namespace Monolith
 
             // ---------------------------------------------------------------- hud
             {
-                var p = new MenuPage(null, "HUD", "What shows on screen: prompts, match stats, FPS, ping, slide timer.");
+                var p = new MenuPage(null, "HUD", "Match stats between rounds, a slide cooldown timer, and hide FPS, ping or prompts.");
 
                 ConfigEntryBase noPick = E(Tweaks, "Interaction", "Hide Pickup Prompts"), noUse = E(Tweaks, "Interaction", "Hide Interaction Prompts");
                 Func<string> some = Unless(() => !(On(noPick) && On(noUse)), "Hide prompts is on.");
@@ -619,7 +619,7 @@ namespace Monolith
 
             // ---------------------------------------------------------------- players
             {
-                var p = new MenuPage(null, "Players", "Change the outfit and hat enemies and teammates wear, and mute players.");
+                var p = new MenuPage(null, "Players", "Change the outfit, hat and outline color of enemies and teammates, and mute voice chat, text chat or taunts.");
                 const string forced = "Only on your screen, from the next round.";
                 Action<UnityEngine.Rect, object> suit = (c, v) => BundleMenu.I.OutfitIcon(c, false, v), hat = (c, v) => BundleMenu.I.OutfitIcon(c, true, v);
                 p.Head("Enemies")
@@ -639,7 +639,7 @@ namespace Monolith
 
             // ---------------------------------------------------------------- sound
             {
-                var p = new MenuPage(null, "Audio", "Your own hit and kill sounds, and the gun volume.");
+                var p = new MenuPage(null, "Audio", "Your own hit, headshot and kill sounds, and the gun volume.");
                 // named as TF2 and Quake players know them
                 var named = new[] { "Hit Sound", "Hitsound", "Head Hit Sound", "Headshot hitsound", "Kill Sound", "Killsound", "Melee Kill Sound", "Melee killsound" };
                 for (int i = 0; i < named.Length; i += 2)
@@ -683,7 +683,7 @@ namespace Monolith
 
             // ---------------------------------------------------------------- performance
             {
-                var p = new MenuPage(null, "Performance", "Graphics and engine tweaks for more FPS, and an FPS cap.");
+                var p = new MenuPage(null, "Performance", "Lower effects and textures, engine tweaks for more FPS, and an FPS cap.");
                 p.Head("Graphics")
                  .Set("Reduce VFX+", E(Tweaks, "World", "Reduce VFX+"), null, "Fewer effects for more FPS: no shadows, rain or screen effects, fewer lights and particles.")
                  .Set("No post-processing", E(Tweaks, "World", "No Post-Processing"), null, "No color grading or screen effects. Menus lose their blur, and the brightness slider stops working.")
