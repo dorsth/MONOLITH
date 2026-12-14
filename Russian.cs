@@ -271,6 +271,7 @@ namespace Monolith
             { "Delete", "Удалить" },
             { "The config Dorsth plays with, except sensitivity and keybinds.", "Конфиг, с которым играет Dorsth, кроме чувствительности и клавиш." },
             { "The config vayknn plays with, except sensitivity and keybinds.", "Конфиг, с которым играет vayknn, кроме чувствительности и клавиш." },
+            { "The config SillyCitter69 plays with, except sensitivity and keybinds.", "Конфиг, с которым играет SillyCitter69, кроме чувствительности и клавиш." },
             { "Defaults", "По умолчанию" },
             { "Every mod setting back to its default, except keybinds and outline colors. The game's own settings stay as they are.", "Все настройки модов к значениям по умолчанию, кроме клавиш и цветов обводки. Настройки самой игры не меняются." },
             { ": E again", ": ещё раз E" },
