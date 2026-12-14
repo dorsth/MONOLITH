@@ -40,7 +40,8 @@ namespace EzCrosshair
         // in the order they're shown (Images.cs has each one's picture)
         internal static readonly string[] Names =
         {
-            "dot", "square", "circle", "diamond", "dark diamond", "pinhole", "plus", "outlined plus", "chunky plus", "cross", "star", "brackets"
+            "dot", "square", "circle", "diamond", "dark diamond", "pinhole", "plus", "outlined plus", "chunky plus", "cross", "star", "brackets",
+            "0snowi_softcross", "444", "A4", "aech-sharpdotx", "bluezeeqplus1glowcross", "CircleOpen", "CircleWithOutline", "clover-ascended", "clover-ascended-small", "clover-ascended-smaller", "default", "default2", "donk", "fatcross2", "fatcross3", "Freak", "gap4px", "gap4pxtransp", "gap4pxtransp2", "hash", "lmbDot", "lmbPlus", "lmbSmolPlus", "opcross", "OPDot", "PopDot", "prilika1aa", "prilika1inverted", "prilika1invertedaa", "prilika2-2inverted", "prilika3inverted", "prilika5", "prilika5-2invertedaa", "prilika6-2aa", "RingOutlined", "RoundDot1", "rxcrosspoopy", "x", "ZeeqPlus2"
         };
 
         internal static ManualLogSource Log;
@@ -230,6 +231,7 @@ namespace EzCrosshair
     internal static class Custom
     {
         internal const int Largest = 256;
+        private const int FirstOnes = 12;   // the crosshairs MONOLITH had until 2.9.5
         internal static readonly Dictionary<string, string> Files = new Dictionary<string, string>();
         internal const string Game = "Default";   // the choice that leaves the game's own crosshair on
         internal static string[] All = WithGame(EzCrosshairPlugin.Names);
@@ -284,11 +286,22 @@ namespace EzCrosshair
             try
             {
                 System.IO.Directory.CreateDirectory(Folder);
-                // The crosshairs that come with MONOLITH are files like any other: one you delete stays gone. With none
-                // of them there (the folder was emptied, or made by hand) they are written again, or the list would
-                // hold only your own.
-                if (!Array.Exists(EzCrosshairPlugin.Names, n => System.IO.File.Exists(File(n))))
-                    foreach (string n in EzCrosshairPlugin.Names) System.IO.File.WriteAllBytes(File(n), Convert.FromBase64String(Images.Get(n)));
+                // The crosshairs that come with MONOLITH are files like any other: one you delete stays gone. Each is
+                // written once, and .built-in lists the ones that were, so one added in a later version still shows up
+                // (a folder from before that list had the first 12). With none of them there (the folder was emptied,
+                // or made by hand) they are all written again, or the list would hold only your own.
+                string mark = System.IO.Path.Combine(Folder, ".built-in");
+                var written = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                if (Array.Exists(EzCrosshairPlugin.Names, n => System.IO.File.Exists(File(n))))
+                {
+                    if (System.IO.File.Exists(mark)) written.UnionWith(System.IO.File.ReadAllLines(mark));
+                    else for (int i = 0; i < FirstOnes; i++) written.Add(EzCrosshairPlugin.Names[i]);
+                }
+                int added = 0;
+                foreach (string n in EzCrosshairPlugin.Names)
+                    if (written.Add(n) && !System.IO.File.Exists(File(n))) { System.IO.File.WriteAllBytes(File(n), Convert.FromBase64String(Images.Get(n))); added++; }
+                System.IO.File.WriteAllLines(mark, written);
+                if (added > 0) EzCrosshairPlugin.Log.LogInfo("Wrote " + added + (added == 1 ? " crosshair" : " crosshairs") + " that came with MONOLITH into " + Folder + ".");
                 var found = new List<string>(System.IO.Directory.GetFiles(Folder, "*.png"));
                 int old = 0;
                 if (!string.Equals(System.IO.Path.GetFullPath(Old), System.IO.Path.GetFullPath(Folder), StringComparison.OrdinalIgnoreCase) && System.IO.Directory.Exists(Old))

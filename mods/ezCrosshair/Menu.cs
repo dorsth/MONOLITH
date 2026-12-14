@@ -44,6 +44,7 @@ namespace EzCrosshair
         private RawImage _preview;
         private TextBox _scaleBox;
         private RectTransform _tip;
+        private float _gridY = -1f;   // how far the crosshairs are scrolled, kept while the window is open
         private TextMeshProUGUI _tipText;
 
         private void Awake() { I = this; }
@@ -146,6 +147,7 @@ namespace EzCrosshair
         {
             if (!_open) return;
             _open = false;
+            _gridY = -1f;
             _rebinding = false;
             if (_canvas != null) Destroy(_canvas.gameObject);
             _canvas = null;
@@ -299,25 +301,60 @@ namespace EzCrosshair
             Ui.At(cap.rectTransform, GridX, CapY, 300f, 20f);
             string[] names = EzCrosshairPlugin.Names;
             Color tint = EzCrosshairPlugin.Tint.Value;
-            // all at one size, so they compare like they do in the game: as big as the biggest one fits, in whole pixels
+            // all at one size, so they compare like they do in the game: as big as the biggest one that fits allows, in whole
+            // pixels. One bigger than a tile is made smaller to fit it.
+            float room = TileH - 12f;
             int biggest = 1;
             foreach (string n in names)
             {
                 Texture2D t = global::EzCrosshair.Pictures.Get(n);
-                if (t != null) biggest = Mathf.Max(biggest, Mathf.Max(t.width, t.height));
+                if (t != null && Mathf.Max(t.width, t.height) <= room) biggest = Mathf.Max(biggest, Mathf.Max(t.width, t.height));
             }
-            int k = Mathf.Max(1, Mathf.FloorToInt((TileH - 12f) / biggest));
+            int k = Mathf.Max(1, Mathf.FloorToInt(room / biggest));
+
+            // two rows show; the rest are a scroll away (the wheel, or dragging the bar on the right)
+            int rows = (names.Length + Columns - 1) / Columns;
+            float viewH = 2f * TileH + Gap, gridW = W - Pad - GridX, fullH = rows * TileH + (rows - 1) * Gap;
+            var view = Ui.Node("crosshairs", w);
+            Ui.At(view, GridX, TopY, gridW, viewH);
+            view.gameObject.AddComponent<RectMask2D>();
+            var catcher = view.gameObject.AddComponent<Image>();
+            catcher.color = new Color(0f, 0f, 0f, 0f);
+            var content = Ui.Node("tiles", view);
+            Ui.At(content, 0f, 0f, gridW, fullH);
+            var scroll = view.gameObject.AddComponent<ScrollRect>();
+            scroll.content = content; scroll.viewport = view; scroll.horizontal = false; scroll.inertia = false;
+            scroll.movementType = ScrollRect.MovementType.Clamped; scroll.scrollSensitivity = TileH + Gap;
+            if (fullH > viewH)
+            {
+                // where it was before a click rebuilt the window, else on the row of the one in use
+                int at = Array.IndexOf(names, EzCrosshairPlugin.Pick.Value);
+                float y0 = _gridY >= 0f ? _gridY : at < 0 ? 0f : (at / Columns) * (TileH + Gap);
+                content.anchoredPosition = new Vector2(0f, Mathf.Clamp(y0, 0f, fullH - viewH));
+                var track = Ui.Panel(w, Ui.Tint(0.08f));
+                Ui.At(track.rectTransform, W - Pad + 8f, TopY, 4f, viewH);
+                var thumb = Ui.Panel(w, Ui.Tint(0.5f));
+                float thumbH = Mathf.Max(16f, viewH * viewH / fullH);
+                UnityAction<Vector2> moved = v =>
+                {
+                    float y = content.anchoredPosition.y;
+                    _gridY = y;
+                    Ui.At(thumb.rectTransform, W - Pad + 8f, TopY + (viewH - thumbH) * y / (fullH - viewH), 4f, thumbH);
+                };
+                scroll.onValueChanged.AddListener(moved);
+                moved(Vector2.zero);
+            }
             for (int i = 0; i < names.Length; i++)
             {
                 string name = names[i];
                 bool picked = name == EzCrosshairPlugin.Pick.Value;
-                float x = GridX + (i % Columns) * (TileW + Gap), y = TopY + (i / Columns) * (TileH + Gap);
+                float x = (i % Columns) * (TileW + Gap), y = (i / Columns) * (TileH + Gap);
                 if (picked)
                 {
-                    var hl = Ui.Accent(w);
+                    var hl = Ui.Accent(content);
                     Ui.At(hl.rectTransform, x, y, TileW, TileH);
                 }
-                var b = Ui.Btn(w, null, 0f, () => { EzCrosshairPlugin.Pick.Value = name; Rebuild(); });
+                var b = Ui.Btn(content, null, 0f, () => { EzCrosshairPlugin.Pick.Value = name; Rebuild(); });
                 Ui.At((RectTransform)b.transform, x, y, TileW, TileH);
                 b.gameObject.AddComponent<Hover>().Text = name;
                 Texture2D tex = global::EzCrosshair.Pictures.Get(name);
@@ -328,7 +365,8 @@ namespace EzCrosshair
                 pic.raycastTarget = false;
                 var rt = pic.rectTransform;
                 rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
-                rt.sizeDelta = new Vector2(tex.width * k, tex.height * k);
+                float s = Mathf.Max(tex.width, tex.height) > room ? room / Mathf.Max(tex.width, tex.height) : k;
+                rt.sizeDelta = new Vector2(tex.width * s, tex.height * s);
             }
         }
 

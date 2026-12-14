@@ -8,7 +8,7 @@ Only you see and hear it. Join message and Auto GG show in the lobby chat, and l
 
 ## What
 
-- Crosshair: pick one of 12 crosshairs or your own PNG, in any color and size.
+- Crosshair: pick one of 51 crosshairs or your own PNG, in any color and size.
 - Hitmarkers: set their length, thickness, gap, line ends, animation and colors.
 - Viewmodel: set the FOV, position, sway and bob of your weapon, and give any weapon its own FOV and position.
 - Camera: turn off tilt, shake and recoil recovery, and set how far your FOV widens on sprint and slide.

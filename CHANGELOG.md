@@ -1,7 +1,9 @@
 # MONOLITH changelog
 
 ## Unreleased
-Sharper crosshair sizes, and fixes.
+More crosshairs and sounds, and fixes.
+- Crosshair: 39 more crosshairs come with MONOLITH, 51 in all. They are added to your crosshair folder once, and one you delete stays gone.
+- Audio: 43 more hit sounds and 12 more kill sounds come with MONOLITH.
 - Crosshair > Size is a percent from 10 to 1000. 100 is one picture pixel to one screen pixel at any resolution, and 100, 200 and 300 stay perfectly sharp.
 - Your old crosshair size carries over (1 → 100), in saved configs too. On a screen other than 1080p the size differs from before: at 1440p, 133 gives the old size.
 - A 1 pixel crosshair line stays 1 pixel wide at every size.
