@@ -449,17 +449,17 @@ namespace Monolith
 
             // ---------------------------------------------------------------- crosshair
             {
-                var p = new MenuPage(null, "Crosshair", "Crosshair and hitmarkers.");
+                var p = new MenuPage(null, "Crosshair", "Your crosshair and hitmarkers.");
                 ConfigEntryBase pick = E(Cross, "Crosshair", "Crosshair"), hit = E(Cross, "Crosshair", "Hit Color");
                 // Default, the first of the list, is the game's own crosshair: nothing of ours to set then
                 Func<string> own = Unless(() => pick != null && !Is(pick, EzCrosshair.Custom.Game), "Style is Default.");
                 Func<string> hitOn = Unless(() => On(hit), "Change color on hit is off.");
                 p.Head("Crosshair")
-                 .Set("Style", pick, null, "Default is the game crosshair. The others are the PNGs in the crosshairs folder.", (c, v) => BundleMenu.I.CrosshairIcon(c, v))
+                 .Set("Style", pick, null, "Default is the game's crosshair. The rest are the PNGs in the crosshairs folder.", (c, v) => BundleMenu.I.CrosshairIcon(c, v))
                  .Set("Color", E(Cross, "Crosshair", "Color"), own, "White keeps the picture's own colors.")
-                 .Set("Size", E(Cross, "Crosshair", "Size"), own, "In percent. 100 is the picture's own size at any resolution.")
+                 .Set("Size", E(Cross, "Crosshair", "Size"), own, "In percent: 100 is the picture's own size at any resolution.")
                  .Set("Show when scoped", E(Cross, "Crosshair", "Show While Scoped"), own, "")
-                 .Set("Change color on hit", hit, own, "The crosshair changes color for a moment on a hit.")
+                 .Set("Change color on hit", hit, own, "The crosshair flashes a color on a hit.")
                  .Set("Hit color", E(Cross, "Crosshair", "Hit Color Value"), () => own() ?? hitOn(), "");
                 Opens(p, pick, EzCrosshair.Custom.Folder);
 
@@ -474,7 +474,7 @@ namespace Monolith
                  .Set("Length", E(Tweaks, "HUD", "Hitmarker Length"), shown, "")
                  .Set("Thickness", E(Tweaks, "HUD", "Hitmarker Width"), shown, "")
                  .Set("Gap", E(Tweaks, "HUD", "Hitmarker Gap"), shown, "")
-                 .Set("Animation", E(Tweaks, "HUD", "Hitmarker Animation"), shown, "How far they pop. At 0 they stay still and fade out.")
+                 .Set("Animation", E(Tweaks, "HUD", "Hitmarker Animation"), shown, "How far they pop. At 0 they stay still and fade.")
                  .Set("Same headshot animation", E(Tweaks, "HUD", "Same Headshot Animation"), () => shown() ?? moves(), "Headshots pop like bodyshots.")
                  .Set("Bodyshot color", E(Tweaks, "HUD", "Hitmarker Bodyshot Color"), shown, "")
                  .Set("Headshot color", E(Tweaks, "HUD", "Hitmarker Headshot Color"), shown, "");
@@ -490,7 +490,7 @@ namespace Monolith
 
             // ---------------------------------------------------------------- viewmodel
             {
-                var p = new MenuPage(null, "Viewmodel", "Weapon position, FOV, sway and bob. Weapon camera based on Minimal Viewmodels Reborn by kestrel.");
+                var p = new MenuPage(null, "Viewmodel", "Where your weapon sits and how it moves. The weapon camera is based on Minimal Viewmodels Reborn by kestrel.");
                 ConfigEntryBase gone = E(View, "Viewmodel", "Invisible Viewmodel");
                 Func<string> seen = Unless(() => !On(gone), "Hide viewmodel is on.");
                 p.Head("Position")
@@ -541,43 +541,43 @@ namespace Monolith
                 }
                 p.Go(per, () => { int n = 0; foreach (ConfigEntryBase e in picks) if (!Is(e, "None")) n++; return n == 0 ? "none" : Lang.Count(n, " weapon", " weapons", "weapons: "); }, seen);
                 p.Head("Motion")
-                 .Set("Weapon sway", E(View, "Viewmodel", "Viewmodel Sway Scale"), seen, "How far the weapon lags behind when you turn, jump and land. 0 is none.")
-                 .Set("Weapon bob", E(View, "Viewmodel", "Viewmodel Bob Scale"), seen, "How far the weapon moves up and down when you walk and stand. 0 is none.")
-                 .Set("No viewmodel climb", E(Tweaks, "Viewmodel", "No Viewmodel Climb"), seen, "No upward drift of the gun while you spray.")
+                 .Set("Weapon sway", E(View, "Viewmodel", "Viewmodel Sway Scale"), seen, "How far the weapon lags when you turn, jump and land. 0 is none.")
+                 .Set("Weapon bob", E(View, "Viewmodel", "Viewmodel Bob Scale"), seen, "How far the weapon bobs when you walk and stand. 0 is none.")
+                 .Set("No viewmodel climb", E(Tweaks, "Viewmodel", "No Viewmodel Climb"), seen, "Your gun stays in place while you spray.")
                  .Head("Hide")
                  .Part("Hide arms", E(View, "Viewmodel", "Invisible Arms"), seen, "")
-                 .Set("Hide viewmodel", gone, null, "Hides your weapon and arms.");
+                 .Set("Hide viewmodel", gone, null, "No weapon or arms on screen.");
                 if (p.Rows.Count > 3) cats.Add(p);
             }
 
             // ---------------------------------------------------------------- camera
             {
-                var p = new MenuPage(null, "Camera", "Screen tilt, shake, sprint and slide FOV, recoil. These steady your own camera. They change nothing for other players.");
+                var p = new MenuPage(null, "Camera", "A steady camera: no tilt or shake, your own sprint and slide FOV, recoil. Other players see no change.");
                 p.Head("Camera movement")
-                 .Set("No tilt", E(Cam, "Camera", "NoTilt"), null, "No roll when you strafe, slide or turn.")
+                 .Set("No tilt", E(Cam, "Camera", "NoTilt"), null, "The camera stays level when you strafe, slide or turn.")
                  .Set("No landing shake", E(Cam, "Camera", "NoFallShake"), null, "")
-                 .Set("No jump shake", E(Cam, "Camera", "NoJumpShake"), null, "Slide jumps, wall jumps and ceiling hits.")
+                 .Set("No jump shake", E(Cam, "Camera", "NoJumpShake"), null, "No shake on slide jumps, wall jumps and ceiling hits.")
                  .Set("No vault shake", E(Cam, "Camera", "NoVaultShake"), null, "")
                  .Set("No recoil recovery", E(Cam, "Camera", "NoRecoilRecovery"), null, "After a spray the camera stays where it is, instead of swinging down. AR, AK and Warden.")
                  .Head("FOV")
-                 .Set("Sprint FOV increase", E(Cam, "Camera", "SprintFovIncrease"), null, "Degrees your FOV widens when you sprint. 0: none.")
-                 .Set("Slide FOV increase", E(Cam, "Camera", "SlideFovIncrease"), null, "Degrees your FOV widens when you slide. 0: none.")
-                 .Set("Sprint slide FOV increase", E(Cam, "Camera", "SprintSlideFovIncrease"), null, "Degrees your FOV widens when you slide out of a sprint. 0: none.");
+                 .Set("Sprint FOV increase", E(Cam, "Camera", "SprintFovIncrease"), null, "How many degrees your FOV widens when you sprint. 0 is none.")
+                 .Set("Slide FOV increase", E(Cam, "Camera", "SlideFovIncrease"), null, "How many degrees your FOV widens when you slide. 0 is none.")
+                 .Set("Sprint slide FOV increase", E(Cam, "Camera", "SprintSlideFovIncrease"), null, "How many degrees your FOV widens when you slide out of a sprint. 0 is none.");
                 if (p.Rows.Count > 3) cats.Add(p);
             }
 
             // ---------------------------------------------------------------- hud
             {
-                var p = new MenuPage(null, "HUD", "Pickup prompts, match stats, FPS, ping, slide timer.");
+                var p = new MenuPage(null, "HUD", "What shows on screen: prompts, match stats, FPS, ping, slide timer.");
 
                 ConfigEntryBase noPick = E(Tweaks, "Interaction", "Hide Pickup Prompts"), noUse = E(Tweaks, "Interaction", "Hide Interaction Prompts");
                 Func<string> some = Unless(() => !(On(noPick) && On(noUse)), "Hide prompts is on.");
                 p.Head("Elements")
-                 .Set("Match stats", E(Match, "Match Stats", "Enabled"), null, "Kills, deaths and damage: after each round, on the Tab screen and after the match.")
+                 .Set("Match stats", E(Match, "Match Stats", "Enabled"), null, "Kills, deaths and damage after each round, on the Tab screen and after the match.")
                  .Set("Hide FPS", E(Tweaks, "HUD", "Hide FPS"), null, "")
                  .Set("Hide ping", E(Tweaks, "HUD", "Hide Ping"), null, "")
-                 .Set("Slide cooldown timer", E(Tweaks, "HUD", "Slide Cooldown Timer"), null, "Shows the time until you can slide again under the crosshair, as text or a bar.")
-                 .Set("Minimal HUD color", E(Tweaks, "HUD", "Minimal HUD Color"), null, "Color of the game's Minimalist HUD, the speedometer and the slide cooldown timer.")
+                 .Set("Slide cooldown timer", E(Tweaks, "HUD", "Slide Cooldown Timer"), null, "The time until you can slide again, under the crosshair, as text or a bar.")
+                 .Set("Minimal HUD color", E(Tweaks, "HUD", "Minimal HUD Color"), null, "The color of the game's Minimalist HUD, the speedometer and the slide cooldown timer.")
                  .Head("Prompts")
                  .All("Hide prompts", "On weapons, doors and buttons.", null, noPick, noUse)
                  .Part("Hide the key in a prompt", E(Tweaks, "Interaction", "Hide Key Prompt"), some, "Hides the [F] after a prompt.")
@@ -591,7 +591,7 @@ namespace Monolith
 
             // ---------------------------------------------------------------- effects
             {
-                var p = new MenuPage(null, "Effects", "Tracers, casings, bodies, blood, vignette.");
+                var p = new MenuPage(null, "Effects", "Less on screen: bullet trails, casings, bodies, blood, vignette.");
                 ConfigEntryBase mine = E(Tweaks, "Bullet Trails", "Hide My Trails"), others = E(Tweaks, "Bullet Trails", "Hide Other Players Trails");
                 Func<string> trails = Unless(() => !(On(mine) && On(others)), "All bullet trails are hidden.");
                 ConfigEntryBase bodies = E(Gore, "Bodies", "Hide Bodies"), blood = E(Gore, "Blood", "No Blood");
@@ -604,7 +604,7 @@ namespace Monolith
                  .Set("Width", E(Tweaks, "Bullet Trails", "Trail Width"), trails, "")
                  .Set("Opacity", E(Tweaks, "Bullet Trails", "Trail Opacity"), trails, "Lower is fainter.")
                  .Head("Bodies and blood")
-                 .Set("Hide bodies", bodies, null, "Hides ragdolls, gibs and shot-off hats. Turn it off to pick which.")
+                 .Set("Hide bodies", bodies, null, "No ragdolls, gibs or shot-off hats. Turn it off to pick which.")
                  .Part("Hide ragdolls", E(Gore, "Bodies", "Hide Ragdolls"), someBodies, "")
                  .Part("Hide dropped hats", E(Gore, "Bodies", "Hide Dropped Hats"), someBodies, "Hats that were shot off.")
                  .Set("No blood", blood, null, "Turn it off to pick which.")
@@ -612,14 +612,14 @@ namespace Monolith
                  .Part("No death blood", E(Gore, "Blood", "No Death Blood"), someBlood, "")
                  .Part("No blood decals", E(Gore, "Blood", "No Blood Stains"), someBlood, "")
                  .Head("Misc")
-                 .Set("No bullet casings", E(Tweaks, "Viewmodel", "No Bullet Casings"), null, "No casings from any gun, yours or other players. No casing sound.")
-                 .Set("No near miss vignette", E(Tweaks, "HUD", "Hide Near Miss Vignette"), null, "The dark edge when a shot passes close.");
+                 .Set("No bullet casings", E(Tweaks, "Viewmodel", "No Bullet Casings"), null, "No casings or casing sounds from any gun, yours or those of other players.")
+                 .Set("No near miss vignette", E(Tweaks, "HUD", "Hide Near Miss Vignette"), null, "No dark edge when a shot passes close.");
                 if (p.Rows.Count > 3) cats.Add(p);
             }
 
             // ---------------------------------------------------------------- players
             {
-                var p = new MenuPage(null, "Players", "Forced enemy and teammate outfits, outline colors, mutes.");
+                var p = new MenuPage(null, "Players", "One look for all enemies and one for all teammates, and mutes.");
                 const string forced = "Only on your screen, from the next round.";
                 Action<UnityEngine.Rect, object> suit = (c, v) => BundleMenu.I.OutfitIcon(c, false, v), hat = (c, v) => BundleMenu.I.OutfitIcon(c, true, v);
                 p.Head("Enemies")
@@ -633,13 +633,13 @@ namespace Monolith
                  .Head("Mute")
                  .Set("Voice chat", E(Tweaks, "Mute", "Voice Chat"), null, "You don't hear other players talk.")
                  .Set("Text chat", E(Tweaks, "Mute", "Text Chat"), null, "Chat messages of other players are not shown. Yours still are.")
-                 .Set("Taunts", E(Tweaks, "Mute", "Taunts"), null, "You don't hear other players taunt. Yours you still hear.");
+                 .Set("Taunts", E(Tweaks, "Mute", "Taunts"), null, "You don't hear other players taunt. You still hear your own.");
                 if (p.Rows.Count > 3) cats.Add(p);
             }
 
             // ---------------------------------------------------------------- sound
             {
-                var p = new MenuPage(null, "Audio", "Hitsounds, killsounds, gun volume.");
+                var p = new MenuPage(null, "Audio", "Your own hit and kill sounds, and the gun volume.");
                 // named as TF2 and Quake players know them
                 var named = new[] { "Hit Sound", "Hitsound", "Head Hit Sound", "Headshot hitsound", "Kill Sound", "Killsound", "Melee Kill Sound", "Melee killsound" };
                 for (int i = 0; i < named.Length; i += 2)
@@ -655,7 +655,7 @@ namespace Monolith
                     Opens(p, pick, all != null ? System.IO.Path.Combine(all, folder) : null);
                 }
                 p.Head("Guns")
-                 .Set("Gun sound volume", E(Sounds, "Guns", "Gun Sound Volume"), null, "Shots, reloads, clicks, casings.");
+                 .Set("Gun sound volume", E(Sounds, "Guns", "Gun Sound Volume"), null, "Shots, reloads, clicks and casings.");
                 if (p.Rows.Count > 3) cats.Add(p);
             }
 
@@ -665,11 +665,11 @@ namespace Monolith
                 ConfigEntryBase on = E(Sens, "Sensitivity", "Enabled");
                 Func<string> own = Unless(() => On(on), "Sensitivity in cm/360 is off.");
                 p.Head("Mouse")
-                 .Set("Sensitivity in cm/360", on, null, "Turn it off to use the game's sensitivity.")
+                 .Set("Sensitivity in cm/360", on, null, "Off: the game's own sensitivity.")
                  .Set("Mouse DPI", E(Sens, "Sensitivity", "Mouse DPI"), own, "The DPI of your mouse.")
                  .Set("cm/360", E(Sens, "Sensitivity", "cm/360"), own, "How far you move the mouse for one full turn.")
-                 .Set("ADS multiplier", E(Sens, "Sensitivity", "ADS Multiplier"), own, "1 feels the same as hip fire.")
-                 .Set("Scoped multiplier", E(Sens, "Sensitivity", "Scoped Multiplier"), own, "1 feels the same as hip fire.");
+                 .Set("ADS multiplier", E(Sens, "Sensitivity", "ADS Multiplier"), own, "At 1 it feels the same as hip fire.")
+                 .Set("Scoped multiplier", E(Sens, "Sensitivity", "Scoped Multiplier"), own, "At 1 it feels the same as hip fire.");
                 const string how = " Press E, then a key, mouse button or scroll.";
                 p.Head("Keybinds")
                  .Key("Second jump key", Keys.Jump1, "not set", "Works next to your own jump key." + how)
@@ -686,13 +686,13 @@ namespace Monolith
                 var p = new MenuPage(null, "Performance", "More FPS, steadier frames.");
                 p.Head("Graphics")
                  .Set("Reduce VFX+", E(Tweaks, "World", "Reduce VFX+"), null, "Fewer effects for more FPS: no shadows, rain or screen effects, fewer lights and particles.")
-                 .Set("No post-processing", E(Tweaks, "World", "No Post-Processing"), null, "Turns off color grading and screen effects. Menus lose their blur and the brightness slider stops working.")
+                 .Set("No post-processing", E(Tweaks, "World", "No Post-Processing"), null, "No color grading or screen effects. Menus lose their blur, and the brightness slider stops working.")
                  .Set("Lower textures", E(Tweaks, "World", "Lower Textures"), null, "Like picmip. 0 is full quality, 3 is the lowest.")
-                 .Set("Anisotropic filtering", E(Tweaks, "World", "Anisotropic Filtering"), null, "Keeps textures sharp when seen at an angle, such as a floor further away. The game leaves it off.")
+                 .Set("Anisotropic filtering", E(Tweaks, "World", "Anisotropic Filtering"), null, "Textures stay sharp at an angle, like a floor further away. The game leaves it off.")
                  .Head("Engine")
-                 .Set("Engine tweaks", E(Tweaks, "World", "Ultimate Tweaks"), null, "Fixes to the game's own code: more FPS and fewer stutters. Nothing you see, hear or send changes.")
-                 .Set("Single camera viewmodel", E(View, "Viewmodel", "One Camera"), null, "Draws your weapon with the main camera instead of a second one. Slightly more FPS. Not used while you hold a melee weapon.")
-                 .Set("FPS cap", FrameCap.On, null, "A steadier cap than the game's own: every frame is the same length. Not in the main menu.")
+                 .Set("Engine tweaks", E(Tweaks, "World", "Ultimate Tweaks"), null, "More FPS and fewer stutters, from fixes to the game's own code. Nothing you see, hear or send changes.")
+                 .Set("Single camera viewmodel", E(View, "Viewmodel", "One Camera"), null, "The main camera draws your weapon instead of a second one, for a little more FPS. Not while you hold a melee weapon.")
+                 .Set("FPS cap", FrameCap.On, null, "Every frame the same length, steadier than the game's own cap. Not in the main menu.")
                  .Set("Max FPS", FrameCap.Fps, Unless(() => On(FrameCap.On), "FPS cap is off."), "Set it a bit below what your PC holds on busy maps.");
                 if (p.Rows.Count > 3) cats.Add(p);
             }
@@ -721,7 +721,7 @@ namespace Monolith
                 p.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "No blood", Dyn = () => "scream", Info = "No blood was originally made by scream." });
                 p.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Interaction prompts", Dyn = () => "clodcan", Info = "Interaction prompt tweaks were originally made by clodcan." });
                 p.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Weapon outlines", Dyn = () => "clodcan", Info = "Weapon outline tweaks were originally made by clodcan." });
-                p.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Camera movement", Dyn = () => "Kevnator", Info = "No tilt and the shake switches build on NoCameraRoll by Kevnator." });
+                p.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Camera movement", Dyn = () => "Kevnator", Info = "No tilt and the shake toggles build on NoCameraRoll by Kevnator." });
                 p.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Weapon camera", Dyn = () => "kestrel", Info = "Weapon camera based on Minimal Viewmodels Reborn by kestrel." });
                 p.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Mod Menu support", Dyn = () => "kestrel", Info = "Works with mods made for Mod Menu by kestrel." });
                 if (p.Rows.Count > 3) cats.Add(p);

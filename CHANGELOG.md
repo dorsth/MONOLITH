@@ -19,6 +19,7 @@ More crosshairs and sounds, and fixes.
 - Down / up of a weapon you add under Per weapon: -0.1 → 0, the same as the general one.
 - With Match stats off, long names on the round-end and Tab screens stay as the game shows them.
 - The sound list tips name only the folder, like HitSounds (was plugins/MONOLITH/HitSounds, which a mod manager install does not have).
+- Menu: shorter, plainer tips and page lines, in English and Russian.
 
 ## 2.9.5
 The credit for Kevnator reads Camera movement.
