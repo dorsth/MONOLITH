@@ -15,7 +15,7 @@
 - Menu: the help of No recoil recovery is in Russian too.
 - Ultimate Tweaks: the test setting GC Between Takes is gone. It was off by default, and it made a longer stutter at the countdown and when you die.
 - The hidden test setting Detailed Log and the code for testing are gone.
-- Single camera viewmodel: the swing trail of your own katana, Flamberge and other blades shows again.
+- Single camera viewmodel: the swing trail of your own katana shows again.
 - Viewmodel, Per weapon: weapons go by their names in the game, like Pistol (was Gun), AK (was AK_K) and Torrent (was DF_Torrent). The weapons you set up stay as they are.
 - Menu: on a PC without the Consolas font, like on Linux, text is in the middle of its row. It sat too low, and letters could stick out under the bottom line.
 - Menu: the title of a page always shows the page's own name, like the weapon under Per weapon. A long one lost it at the end.
