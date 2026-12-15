@@ -3653,6 +3653,7 @@ namespace DorsthTweaks
                 if (r.Field == "explosiondecal" && OnlyAMark(r.Prefab)) Marks.Add(r.Prefab);
                 else if (r.Field.Contains("hitimpact") || r.Field == "genericimpact" || r.Field.Contains("decal")) Decals.Add(r.Prefab);
             }
+            foreach (GameObject prefab in Candidates) NoStopActions(prefab);
             if (Marks.Count > 0) DorsthTweaksPlugin.Note("Reduce VFX: the burn marks of explosions aren't made (" + Marks.Count + " kinds).");
         }
 
@@ -3672,6 +3673,26 @@ namespace DorsthTweaks
             return decal && only;
         }
 
+        // A sub-emitter can't have a stop action: Unity leaves it out, but writes a warning to the log every time. The
+        // charge of the hand canon wrote 25,000 in a minute.
+        private static void NoStopActions(GameObject prefab)
+        {
+            prefab.GetComponentsInChildren(true, Systems);
+            foreach (ParticleSystem ps in Systems)
+            {
+                var sub = ps.subEmitters;
+                if (!sub.enabled) continue;
+                for (int i = 0; i < sub.subEmittersCount; i++)
+                {
+                    ParticleSystem child = sub.GetSubEmitterSystem(i);
+                    if (child == null) continue;
+                    var main = child.main;
+                    main.stopAction = ParticleSystemStopAction.None;
+                }
+            }
+            Systems.Clear();
+        }
+
         private static bool CanReuse(GameObject prefab)
         {
             int id = prefab.GetInstanceID();
@@ -3682,24 +3703,6 @@ namespace DorsthTweaks
                 prefab.GetComponentsInChildren(true, Parts);
                 foreach (Component c in Parts) if (c == null || !Safe.Contains(c.GetType())) { ok = false; break; }
                 Parts.Clear();
-            }
-            // a sub-emitter with its own stop action: switched on again, Unity warns about it every time (thousands of
-            // log lines), so effects made like that are left to the game
-            if (ok)
-            {
-                prefab.GetComponentsInChildren(true, Systems);
-                foreach (ParticleSystem ps in Systems)
-                {
-                    var sub = ps.subEmitters;
-                    if (!sub.enabled) continue;
-                    for (int i = 0; i < sub.subEmittersCount; i++)
-                    {
-                        ParticleSystem child = sub.GetSubEmitterSystem(i);
-                        if (child != null && child.main.stopAction != ParticleSystemStopAction.None) { ok = false; break; }
-                    }
-                    if (!ok) break;
-                }
-                Systems.Clear();
             }
             Reusable[id] = ok;
             return ok;

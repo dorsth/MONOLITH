@@ -10,6 +10,7 @@
 - Menu: "not a picture" in the crosshair list is as small as "Default".
 - Menu: the search no longer shows two crosshair settings that did nothing.
 - Reduce VFX+: flickering lights flicker again after you turn it off.
+- Reduce VFX+: charging a hand canon no longer writes hundreds of warnings a second to the game's log.
 - Menu: sliders of other mods with very large numbers no longer jump to the wrong end.
 - Menu: the help of No recoil recovery is in Russian too.
 - Ultimate Tweaks: the test setting GC Between Takes is gone. It was off by default, and it made a longer stutter at the countdown and when you die.
