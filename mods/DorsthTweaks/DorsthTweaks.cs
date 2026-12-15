@@ -49,7 +49,6 @@ namespace DorsthTweaks
 
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> Detail;
-        internal static ConfigEntry<bool> GcBetweenTakes; internal static ConfigEntry<int> GcBetweenTakesCap;
         // the notes of the FPS work: only with Detailed Log on, so a normal game writes nothing it does not need
         internal static void Note(string s) { if (Detail != null && Detail.Value) Log.LogInfo(s); }
         internal static Harmony Harmony;
@@ -121,9 +120,6 @@ namespace DorsthTweaks
             Log.LogInfo(Name + " " + Version + " loaded. Dorsth was here.");
 #endif
             Detail = Config.Bind("Internal", "Detailed Log", false, "Writes what each tweak did to the log (for measuring). Off: only problems are written.");
-            // off until a match recording shows it helps (ULTIMATE-TWEAKS.md, GcBetweenTakes)
-            GcBetweenTakes = Config.Bind("Internal", "GC Between Takes", false, "Ultimate Tweaks, experimental: no garbage collection while you can move; it is done in the countdown and when you die instead.");
-            GcBetweenTakesCap = Config.Bind("Internal", "GC Between Takes Cap", 256, new ConfigDescription("MB the game may use over what it used at the start of a take before a collection runs anyway.", new AcceptableValueRange<int>(32, 2048)));
             // BepInEx's manager object (every plugin's home) is a plain object the game destroys on the way into a lobby,
             // unless something hides it (Mod Menu does, so does BepInEx's HideManagerGameObject). Hidden here too.
             gameObject.hideFlags = HideFlags.HideAndDontSave;
