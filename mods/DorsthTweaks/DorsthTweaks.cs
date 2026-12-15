@@ -191,6 +191,10 @@ namespace DorsthTweaks
 
         private static void ReplayBound() { Safe(() => Hitmarkers.Prepare(true)); }
 
+        // The thickness at which SolidDefault looks as the old Rounded did. Rounded was light all the way to where the dark
+        // rim ended, SolidDefault is only the light part of the line, half as thick. Past 1.5 it stays thinner: 3 is the most.
+        internal static float RoundedWidth(float width) { return Mathf.Min(width * 2f, 3f); }
+
         // Sections in the order Mod Menu shows them (A to Z), settings in the order they're bound. A setting that was
         // renamed or moved takes its value from the old line in the settings file (Old, Carry).
         private void BindSettings()
@@ -211,11 +215,13 @@ namespace DorsthTweaks
             HideHitmarkers = Config.Bind(Hud, "Hide Hitmarkers", false, "No hitmarkers.");
             string oldEnds = Old(Hud, "Hitmarker Shape");
             HitmarkerEnds = Config.Bind(Hud, "Hitmarker Shape", LineEnds.Default, "The shape of the lines. Default is the game's own. The Solid ones have no dark rim.");
-            // SpikedInward (a test build) is Spiked; Rounded (now gone; Solid in a test build) and Needle are
-            // Default, the game's own, round-ended line
+            // SpikedInward (a test build) is Spiked; Needle (a test build) is Default. Rounded (until DorsthTweaks 1.6.0;
+            // Solid in a test build) is SolidDefault, twice as thick (RoundedWidth, below)
             string shapeWas = oldEnds?.Trim();
             if (shapeWas == "SpikedInward") HitmarkerEnds.Value = LineEnds.Spiked;
-            if (shapeWas == "Rounded" || shapeWas == "Solid" || shapeWas == "Needle") HitmarkerEnds.Value = LineEnds.Default;
+            bool wasRounded = shapeWas == "Rounded" || shapeWas == "Solid";
+            if (wasRounded) HitmarkerEnds.Value = LineEnds.SolidDefault;
+            if (shapeWas == "Needle") HitmarkerEnds.Value = LineEnds.Default;
             if (!Enum.IsDefined(typeof(LineEnds), HitmarkerEnds.Value)) HitmarkerEnds.Value = LineEnds.Default;
             // an old length of 0 hid hitmarkers: that is Hide Hitmarkers, and the length starts at 0.1
             string oldLength = Old(Hud, "Hitmarker Length");
@@ -238,6 +244,7 @@ namespace DorsthTweaks
                 if (was <= 0.001f) HideHitmarkers.Value = true;
                 else { HitmarkerLength.Value = Mathf.Clamp(was, 0.1f, 3f); HitmarkerWidth.Value = Mathf.Clamp(was, 0.2f, 3f); }
             }
+            if (wasRounded) HitmarkerWidth.Value = RoundedWidth(HitmarkerWidth.Value);
             // 0 is no animation: hitmarkers stay still and fade out. Before 1.5.5 that was the Static Hitmarkers switch,
             // and before that a Hitmarker Pop of (nearly) 0. Test builds had Static as a Hitmarker Animation Style.
             string oldPop = Old(Hud, "Hitmarker Pop");

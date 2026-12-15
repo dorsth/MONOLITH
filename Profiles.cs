@@ -45,7 +45,7 @@ namespace Monolith
         // Hitmarkers that stay still were a switch of their own before 2.7.1. Since then that is Animation at 0.
         private static readonly uint SameHeadPop = IdOf("dorsth.straftat.dorsthtweaks", "HUD", "Same Headshot Animation");
         private static readonly uint StillHitmarkers = IdOf("dorsth.straftat.dorsthtweaks", "HUD", "Static Hitmarkers"), HitmarkerPop = IdOf("dorsth.straftat.dorsthtweaks", "HUD", "Hitmarker Animation"),
-            HitmarkerEnds = IdOf("dorsth.straftat.dorsthtweaks", "HUD", "Hitmarker Shape");
+            HitmarkerEnds = IdOf("dorsth.straftat.dorsthtweaks", "HUD", "Hitmarker Shape"), HitmarkerWidth = IdOf("dorsth.straftat.dorsthtweaks", "HUD", "Hitmarker Width");
 
         // The crosshair size was Scale until 2.9.5, where 1 was what Size 100 is now.
         private static readonly uint CrossScale = IdOf("dorsth.straftat.ezcrosshair", "Crosshair", "Scale"), CrossSize = IdOf("dorsth.straftat.ezcrosshair", "Crosshair", "Size");
@@ -68,8 +68,17 @@ namespace Monolith
             }
             p.Values.Remove(SameHeadPop);   // Same Headshot Animation, gone in 2.11.0
             if (p.Values.TryGetValue(StillHitmarkers, out still)) { p.Values.Remove(StillHitmarkers); if (still == "true") p.Values[HitmarkerPop] = "0"; }
-            string ends;
-            if (p.Values.TryGetValue(HitmarkerEnds, out ends)) { if (ends == "SpikedInward") p.Values[HitmarkerEnds] = "Spiked"; else if (ends == "Rounded" || ends == "Solid" || ends == "Needle") p.Values[HitmarkerEnds] = "Default"; }
+            string ends, wide;
+            p.Values.TryGetValue(HitmarkerEnds, out ends);
+            if (ends == "SpikedInward") p.Values[HitmarkerEnds] = "Spiked";
+            if (ends == "Needle") p.Values[HitmarkerEnds] = "Default";
+            if (ends == "Rounded" || ends == "Solid")
+            {
+                System.Globalization.CultureInfo inv = System.Globalization.CultureInfo.InvariantCulture;
+                // a config names only what is not at its default, and Thickness is 1 there
+                if (!p.Values.TryGetValue(HitmarkerWidth, out wide) || !float.TryParse(wide, System.Globalization.NumberStyles.Float, inv, out f)) f = 1f;
+                p.Values[HitmarkerEnds] = "SolidDefault"; p.Values[HitmarkerWidth] = DorsthTweaks.DorsthTweaksPlugin.RoundedWidth(f).ToString(inv);
+            }
             string recoil;
             if (p.Values.TryGetValue(OldRecoil, out recoil)) { p.Values.Remove(OldRecoil); p.Values[Recoil] = recoil; }
             if (!p.Values.ContainsKey(Recoil)) p.Values[Recoil] = "true";

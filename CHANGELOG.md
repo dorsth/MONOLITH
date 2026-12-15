@@ -28,7 +28,7 @@
 - Hitmarkers: Nail is new: like Spiked, but each line points at the middle of the screen.
 - Hitmarkers: Solid default, Solid squared, Solid spiked and Solid nail are new: the same four styles without the dark rim.
 - Hitmarkers: Squared and Spiked are as big as the game's hitmarker at 100%, with its dark rim, which gets thinner with Thickness. Before, they came out thicker and longer.
-- Hitmarkers: Rounded is gone. If you used it, you get Default, the game's own line, which has round ends.
+- Hitmarkers: Rounded is gone. If you used it, you get Solid default with twice the thickness, which looks like Rounded did. Saved and imported configs change the same way. Above 150% it comes out thinner, as thickness stops at 300%.
 - Hitmarkers: Animation is now Hitmarker animation.
 - Hitmarkers: Same headshot animation is gone. Headshots always pop bigger than bodyshots, as in the game.
 - Hitmarkers: the hitmarker you are setting up shows in the middle of the screen, where a hit shows it, and in the Hitmarker style list as the style the cursor is on.
