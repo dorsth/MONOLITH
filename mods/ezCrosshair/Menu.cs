@@ -295,7 +295,7 @@ namespace EzCrosshair
                         v = Mathf.Clamp(v, EzCrosshairPlugin.MinSize, EzCrosshairPlugin.MaxSize);
                         if (v != EzCrosshairPlugin.Size.Value) { EzCrosshairPlugin.Size.Value = v; Rebuild(); return; }
                     }
-                    if (box != null) box.SetTextWithoutNotify(shown);
+                    if (box != null) box.SetTextWithoutNotify(EzCrosshairPlugin.Size.Value.ToString(CultureInfo.InvariantCulture));
                 },
             });
             _scaleBox = box;

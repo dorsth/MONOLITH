@@ -19,7 +19,7 @@ using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 [assembly: AssemblyTitle("ezCrosshair")]
-[assembly: AssemblyDescription("Custom crosshairs, with 51 to pick from in any color and size.")]
+[assembly: AssemblyDescription("Custom crosshairs, with 40 to pick from in any color and size.")]
 [assembly: AssemblyVersion("1.4.0.0")]
 [assembly: AssemblyFileVersion("1.4.0.0")]
 
@@ -58,8 +58,10 @@ namespace EzCrosshair
         /// Screen pixels per picture pixel.
         internal static float Factor { get { return Mathf.Clamp(Size.Value, MinSize, MaxSize) / 100f; } }
         internal static ConfigEntry<bool> ShowScoped;
+#if !DORSTH_BUNDLE
         internal static ConfigEntry<KeyCode> MenuKey;
         internal static ConfigEntry<string> MenuSpot;
+#endif
 
         private void Awake()
         {
@@ -104,8 +106,10 @@ namespace EzCrosshair
             }
             catch (Exception e) { Log.LogWarning("The old crosshair scale was not carried over: " + e.Message); }
             ShowScoped = Config.Bind("Crosshair", "Show While Scoped", false, "Keeps the crosshair on while you look through a scope.");
+#if !DORSTH_BUNDLE   // of this mod's own window, which MONOLITH does not have
             MenuKey = Config.Bind("Keys", "Menu", KeyCode.F2, "Opens the crosshair menu.");
             MenuSpot = Config.Bind("Keys", "Menu Window", "0,0", "Where the menu window is, from the middle of the screen. Drag its top bar to move it, double-click the bar to center it.");
+#endif
 
             try
             {
@@ -196,13 +200,16 @@ namespace EzCrosshair
         // off here meant off and on again each frame, and the whole HUD was laid out and redrawn each frame for it.
         private static bool _hidGame;
 
+        // the crosshair picked has no picture that can be read: the game's own stays on until another one is picked
+        internal static string NoPicture;
+
         /// <summary>Whether a crosshair of this mod is shown in place of the game's.</summary>
         internal static bool Ours
         {
 #if DORSTH_BUNDLE
-            get { return On.Value && Pick.Value != Custom.Game; }
+            get { return On.Value && Pick.Value != Custom.Game && Pick.Value != NoPicture; }
 #else
-            get { return On.Value; }
+            get { return On.Value && Pick.Value != NoPicture; }
 #endif
         }
 
@@ -449,12 +456,13 @@ namespace EzCrosshair
             Dirty = false;
 
             // drawn just above the game's own crosshair, under any menu the game puts on top of it
-            Canvas game = Crosshair.Instance.image.canvas;
+            Crosshair c = Crosshair.Instance;   // a replay can have none
+            Canvas game = c != null && c.image != null ? c.image.canvas : null;
             int order = game != null ? game.rootCanvas.sortingOrder : 0;
             if (_canvas.sortingOrder != order) _canvas.sortingOrder = order;
 
             Texture2D tex = Pictures.Get(EzCrosshairPlugin.Pick.Value);
-            if (tex == null) { _image.enabled = false; _showing = false; return; }
+            if (tex == null) { EzCrosshairPlugin.NoPicture = EzCrosshairPlugin.Pick.Value; _image.enabled = false; _showing = false; return; }
             if (_image.texture != tex) _image.texture = tex;
             Color tint = flash ? EzCrosshairPlugin.HitTint.Value : EzCrosshairPlugin.Tint.Value;
             if (_image.color != tint) _image.color = tint;
