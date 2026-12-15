@@ -129,6 +129,7 @@ namespace TrueSens
         private string labelBefore;
         private float minBefore, maxBefore;
         private bool wholeBefore, applied, ready, busy;
+        private UnityEventCallState[] listenersBefore;
         private TypeIn typing;
         // the slider's own pictures (track, fill, handle), hidden for the settings that have no slider
         private readonly List<Graphic> hidden = new List<Graphic>();
@@ -210,8 +211,12 @@ namespace TrueSens
         {
             if (!applied)
             {
-                for (int i = 0; i < slider.onValueChanged.GetPersistentEventCount(); i++)
+                listenersBefore = new UnityEventCallState[slider.onValueChanged.GetPersistentEventCount()];
+                for (int i = 0; i < listenersBefore.Length; i++)
+                {
+                    listenersBefore[i] = slider.onValueChanged.GetPersistentListenerState(i);
                     slider.onValueChanged.SetPersistentListenerState(i, UnityEventCallState.Off);
+                }
                 if (gameText != null) gameText.enabled = false;
                 applied = true;
             }
@@ -261,8 +266,7 @@ namespace TrueSens
         {
             if (!applied) return;
             applied = false;
-            for (int i = 0; i < slider.onValueChanged.GetPersistentEventCount(); i++)
-                slider.onValueChanged.SetPersistentListenerState(i, UnityEventCallState.RuntimeOnly);
+            for (int i = 0; i < listenersBefore.Length; i++) slider.onValueChanged.SetPersistentListenerState(i, listenersBefore[i]);
             foreach (var g in hidden) if (g != null) g.enabled = true;
             hidden.Clear();
             if (moved)
