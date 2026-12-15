@@ -3,8 +3,7 @@
 // The menu is laid out by what a setting does, not by which mod it belongs to: the mods' names are not in it.
 // Rules it is written by:
 //  * One setting, one row, named for what it does. Rows are merged only where one switch is clearer than several.
-//  * A row that has no effect right now is not shown (the hitmarker's shape while hitmarkers are hidden, the parts
-//    of "hide bodies" while all bodies are hidden, a rate while the tweak it belongs to is off).
+//  * A row that has no effect right now is not shown (the hitmarker's style while hitmarkers are hidden).
 //  * A page has all its settings on it, under headings, as the settings of Quake Live, KovaaK's and the game have.
 //    A page under a page is only for a list of things: your weapons, your saved configs, your other mods.
 //  * The line under the page says what the row does, short. A mod's own long description is cut to its first
@@ -542,7 +541,7 @@ namespace Monolith
                  .Set("No landing shake", E(Cam, "Camera", "NoFallShake"), null, "")
                  .Set("No jump shake", E(Cam, "Camera", "NoJumpShake"), null, "No shake on slide jumps, wall jumps and ceiling hits.")
                  .Set("No vault shake", E(Cam, "Camera", "NoVaultShake"), null, "")
-                 .Set("No recoil recovery", E(Cam, "Camera", "NoRecoilRecovery"), null, "After a spray the camera stays where it is, instead of swinging down. Only on the AR, AK and Warden.")
+                 .Set("No recoil recovery", E(Cam, "Camera", "NoRecoilRecovery"), null, "After a spray the camera stays where it is, instead of swinging down. AR, AK and Warden.")
                  .Head("FOV")
                  .Set("Sprint FOV increase", E(Cam, "Camera", "SprintFovIncrease"), null, "Extra FOV while you sprint.")
                  .Set("Slide FOV increase", E(Cam, "Camera", "SlideFovIncrease"), null, "Extra FOV while you slide.")

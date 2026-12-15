@@ -7,6 +7,11 @@
 - Menu: the Hitmarker style row no longer changes the first time you open the menu.
 - Reduce VFX+: platforms that fall during a round come back the next round again. Animated parts of a map you can stand on or hit keep moving while off screen.
 - Hitmarkers: a hit never waits for the hitmarker to be drawn.
+- Crosshair: a crosshair whose picture can't be read shows the game's crosshair instead of none.
+- Menu: the search no longer shows two crosshair settings that did nothing.
+- Reduce VFX+: flickering lights flicker again after you turn it off.
+- Menu: sliders of other mods with very large numbers no longer jump to the wrong end.
+- Menu: the help of No recoil recovery is in Russian too.
 - Cleanup. Nothing changes in game.
 - Menu: dragging a slider or a popup is smoother. Settings are saved when you let go of a slider.
 - Menu: shorter descriptions.

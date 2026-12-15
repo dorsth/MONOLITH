@@ -1132,7 +1132,7 @@ namespace Monolith
             {
                 if (Mathf.Abs(f - df) * travel <= _cw * 0.4f) { row.Entry.BoxedValue = row.Entry.DefaultValue; return; }
                 float step = Nice((b - a) / 100f), v = a + Px(f * (b - a) / step) * step;
-                if (row.Entry.SettingType == typeof(int)) row.Entry.BoxedValue = Mathf.Clamp(Mathf.RoundToInt(v), (int)a, (int)b);
+                if (row.Entry.SettingType == typeof(int)) row.Entry.BoxedValue = (int)Math.Min(int.MaxValue, Math.Round((double)Mathf.Clamp(v, a, b)));
                 else row.Entry.BoxedValue = Px(Mathf.Clamp(v, a, b) * 1000f) / 1000f;
             }
             catch (Exception e) { Warn("dragging a slider", e); }
@@ -1751,9 +1751,9 @@ namespace Monolith
                 bool ranged = min != null && max != null;
                 if (t == typeof(int))
                 {
-                    int v = (int)e.BoxedValue, a = ranged ? (int)min.GetValue(av, null) : int.MinValue, b = ranged ? (int)max.GetValue(av, null) : int.MaxValue;
-                    int step = ranged && b - a > 1000 ? Mathf.Max(1, Mathf.RoundToInt(Nice((b - a) / 300f))) : 1;
-                    e.BoxedValue = Mathf.Clamp(v + dir * step * (big ? 10 : 1), a, b);
+                    long v = (int)e.BoxedValue, a = ranged ? (int)min.GetValue(av, null) : int.MinValue, b = ranged ? (int)max.GetValue(av, null) : int.MaxValue;
+                    long step = ranged && b - a > 1000 ? Mathf.Max(1, Mathf.RoundToInt(Nice((b - a) / 300f))) : 1;
+                    e.BoxedValue = (int)Math.Max(a, Math.Min(b, v + dir * step * (big ? 10 : 1)));
                 }
                 else
                 {
