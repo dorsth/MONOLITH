@@ -432,9 +432,10 @@ namespace Monolith
             float w = (title.Length + 2f * FrameRoom) * _cw, x = Px(r.x + (r.width - w) * 0.5f);
             // the title of the panel that has the keys sits on a mint badge, as in the theme
             bool badge = active && panel;
+            float y = r.y - _ch * 0.5f + g * 0.5f;
             // a badge is a whole cell; a plain title only hides the frame under it, so the ground above stays
-            if (badge) Fill(new Rect(x, r.y - _ch * 0.5f + g, w, _ch), Badge); else Fill(new Rect(x, r.y, w, _ch * 0.5f + g), Back);
-            Label(new Rect(x + FrameRoom * _cw, r.y - _ch * 0.5f + g * 0.5f, w, _ch), Rich(badge ? Ink : panel ? Head : Txt, title), _head);
+            if (badge) Fill(new Rect(x, y, w, _ch), Badge); else Fill(new Rect(x, r.y, w, _ch * 0.5f + g), Back);
+            Label(new Rect(x + FrameRoom * _cw, y, w, _ch), Rich(badge ? Ink : panel ? Head : Txt, title), _head);
         }
 
         // text being typed, as Far shows it: bright once typed in, grey while it is still the value the field opened

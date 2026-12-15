@@ -18,6 +18,7 @@
 - Single camera viewmodel: the swing trail of your own katana shows again.
 - Viewmodel, Per weapon: weapons go by their names in the game, like Pistol (was Gun), AK (was AK_K) and Torrent (was DF_Torrent). The weapons you set up stay as they are.
 - Menu: the font comes with MONOLITH now, so the menu looks the same on every PC, Linux too. It looks almost the same as Consolas, the font it had on Windows. General, Consolas font brings that one back.
+- Menu: the title of a page sits in the middle of its green box.
 - Menu: the title of a page always shows the page's own name, like the weapon under Per weapon. A long one lost it at the end.
 - Menu: a long search shows what you typed last.
 - Cleanup. Nothing changes in game.
