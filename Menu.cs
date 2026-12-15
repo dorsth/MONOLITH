@@ -321,24 +321,21 @@ namespace Monolith
         // ---- drawing
 
         private bool _byMouse;
-        private static Font _font;
-        private static GUIStyle _st, _small;   // _small: a name that is a letter or two too long for its cell
+        private static Font _font, _fontBold;
+        private static GUIStyle _st, _head, _small;   // _head: a title, a heading or the time; _small: a name that is a letter or two too long for its cell
         private static Texture2D _white, _dots;
         private static int _fontFor;
-        private static bool _fontSaid, _bold;
+        private static bool _fontSaid, _consolas;
         // Colored text, kept by its color and its words, so the same words drawn again make no new text. Emptied when
         // it has grown large: what is typed in the search shows in a title.
-        private static readonly Dictionary<string, Dictionary<string, string>> Plain = new Dictionary<string, Dictionary<string, string>>(), Bold = new Dictionary<string, Dictionary<string, string>>();
-        // strong: a title or a heading, bold where the font has a bold of its own
-        private static string Rich(string color, string text, bool strong = false)
+        private static readonly Dictionary<string, Dictionary<string, string>> Colored = new Dictionary<string, Dictionary<string, string>>();
+        private static string Rich(string color, string text)
         {
-            Dictionary<string, Dictionary<string, string>> all = strong ? Bold : Plain;
             Dictionary<string, string> of; string rich;
-            if (!all.TryGetValue(color, out of)) all[color] = of = new Dictionary<string, string>();
+            if (!Colored.TryGetValue(color, out of)) Colored[color] = of = new Dictionary<string, string>();
             if (of.TryGetValue(text, out rich)) return rich;
             if (of.Count >= 128) of.Clear();
-            rich = "<color=" + color + ">" + Esc(text) + "</color>";
-            return of[text] = strong && _bold ? "<b>" + rich + "</b>" : rich;
+            return of[text] = "<color=" + color + ">" + Esc(text) + "</color>";
         }
         // one cell of the text grid in pixels, and the window and its two panels
         private float _cw, _ch, _cwSmall;
@@ -378,13 +375,27 @@ namespace Monolith
 
         // Consolas first: every Windows PC has it, with a bold of its own, so the menu looks the same on all of them.
         // Cascadia Mono came first before, and where a PC had it its made-up bold came out much heavier. A PC
-        // without Consolas gets the next font it has and no bold at all.
+        // without Consolas (Linux) gets it from MONOLITH.font next to the dll, made by font/make.py; without that file
+        // the next font it has, and no bold at all.
         // Made when the game starts: it takes about 40 ms, which was part of the long frame of the menu's first open.
         private static void MakeFont(int size)
         {
             if (_font != null) return;
+            _consolas = Array.IndexOf(Font.GetOSInstalledFontNames(), "Consolas") >= 0;
+            if (!_consolas && FontFile()) { _consolas = true; return; }
             _font = Font.CreateDynamicFontFromOSFont(new[] { "Consolas", "Cascadia Mono", "Lucida Console", "Menlo", "Monaco", "Courier New", "DejaVu Sans Mono", "Liberation Mono" }, size);
-            _bold = Array.IndexOf(Font.GetOSInstalledFontNames(), "Consolas") >= 0;
+        }
+
+        private static bool FontFile()
+        {
+            string file = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(typeof(BundleMenu).Assembly.Location), "MONOLITH.font");
+            AssetBundle b = System.IO.File.Exists(file) ? AssetBundle.LoadFromFile(file) : null;
+            if (b == null) return false;
+            Font regular = b.LoadAsset<Font>("regular"), bold = b.LoadAsset<Font>("bold");
+            b.Unload(false);
+            if (regular == null || bold == null) return false;
+            _font = regular; _fontBold = bold;
+            return true;
         }
 
         private void Style()
@@ -402,7 +413,9 @@ namespace Monolith
             _small = new GUIStyle(_st) { fontSize = Mathf.RoundToInt(size * 0.75f) };
             _cwSmall = _small.CalcSize(new GUIContent("MMMMMMMMMMMMMMMMMMMM")).x / 20f;
             _ch = Mathf.Ceil(size * 1.32f);
-            if (!_bold) { Middle(_st); Middle(_small); }
+            if (!_consolas) { Middle(_st); Middle(_small); }
+            _head = new GUIStyle(_st);
+            if (_fontBold != null) _head.font = _fontBold; else if (_consolas) _head.fontStyle = FontStyle.Bold;
             float thin = _st.CalcSize(new GUIContent("iiiiiiiiiiiiiiiiiiii")).x / 20f;
             if (!_fontSaid)
             {
@@ -443,7 +456,7 @@ namespace Monolith
             bool badge = active && panel;
             // a badge is a whole cell; a plain title only hides the frame under it, so the ground above stays
             if (badge) Fill(new Rect(x, r.y - _ch * 0.5f + g, w, _ch), Badge); else Fill(new Rect(x, r.y, w, _ch * 0.5f + g), Back);
-            Label(new Rect(x + FrameRoom * _cw, r.y - _ch * 0.5f + g * 0.5f, w, _ch), Rich(badge ? Ink : panel ? Head : Txt, title, true), _st);
+            Label(new Rect(x + FrameRoom * _cw, r.y - _ch * 0.5f + g * 0.5f, w, _ch), Rich(badge ? Ink : panel ? Head : Txt, title), _head);
         }
 
         // text being typed, as Far shows it: bright once typed in, grey while it is still the value the field opened
@@ -536,7 +549,7 @@ namespace Monolith
         private void Heading(Rect row, string title, int cols)
         {
             title = Fit(title, cols);
-            Label(new Rect(row.x + _cw * 0.5f, row.y, title.Length * _cw + 2f, _ch), Rich(Hot, title, true), _st);
+            Label(new Rect(row.x + _cw * 0.5f, row.y, title.Length * _cw + 2f, _ch), Rich(Hot, title), _head);
         }
 
         // long enough for a join message with color tags in it
@@ -777,11 +790,11 @@ namespace Monolith
             {
                 _clockAt = at;
                 string now = DateTime.Now.ToShortTimeString();
-                _clockLen = now.Length; _clock = Rich(Hot, now, true);
+                _clockLen = now.Length; _clock = Rich(Hot, now);
             }
             float w = (_clockLen + 1) * _cw, x = _pageR.xMax - w;
             Fill(new Rect(x, _pageR.y, w, _ch * 0.5f + Thin * 2f), Back);   // over the frame only: above it is the ground
-            Label(new Rect(x + _cw, _pageR.y - _ch * 0.5f + Thin, w, _ch), _clock, _st);
+            Label(new Rect(x + _cw, _pageR.y - _ch * 0.5f + Thin, w, _ch), _clock, _head);
         }
 
         // ---- under the panels
