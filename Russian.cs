@@ -36,7 +36,7 @@ namespace Monolith
             { "Current", "Текущий конфиг" },
             { "Hitmarkers", "Хитмаркеры" },
             { "Prompts", "Подсказки" },
-            { "Per weapon", "Для отдельного оружия" },
+            { "Per weapon", "По оружию" },
             { "Taunts", "Насмешки" },
             { "search", "поиск" },
             { "Your crosshair and hitmarkers.", "Ваш прицел и хитмаркеры." },

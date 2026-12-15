@@ -18,6 +18,8 @@
 - Single camera viewmodel: the swing trail of your own katana, Flamberge and other blades shows again.
 - Viewmodel, Per weapon: weapons go by their names in the game, like Pistol (was Gun), AK (was AK_K) and Torrent (was DF_Torrent). The weapons you set up stay as they are.
 - Menu: on a PC without the Consolas font, like on Linux, text is in the middle of its row. It sat too low, and letters could stick out under the bottom line.
+- Menu: the title of a page always shows the page's own name, like the weapon under Per weapon. A long one lost it at the end.
+- Menu: a long search shows what you typed last.
 - Cleanup. Nothing changes in game.
 - Menu: dragging a slider or a popup is smoother. Settings are saved when you let go of a slider.
 - Menu: shorter descriptions.

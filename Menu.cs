@@ -759,7 +759,11 @@ namespace Monolith
             if (page == _titleFor && _titleStamp == _stamp) return _title;
             _titleFor = page; _titleStamp = _stamp;
             // as wide as leaves the corner on the right to the time (the title is in the middle, so as much on the left)
-            return _title = Fit(_searching ? Lang.T("search: ") + _query + "_" : PathText(page), (int)(_pageR.width / _cw) - 22);
+            int cols = (int)(_pageR.width / _cw) - 22;
+            if (!_searching) return _title = Fit(PathText(page, cols), cols);
+            // of a long search the end shows: what is typed last
+            string say = Lang.T("search: "), find = _query + "_"; int room = cols - say.Length;
+            return _title = say + (find.Length <= room ? find : "…" + find.Substring(find.Length - room + 1));
         }
 
         // The time on the page's top frame, as Far shows it: over the right corner, its last letter on the frame's
@@ -871,14 +875,16 @@ namespace Monolith
         private static string K(string key, string what) { return "<color=" + Hot + ">" + Lang.T(key) + "</color><color=" + Txt + "> " + Lang.T(what) + "</color>  "; }
 
         // "HUD \ Hitmarkers", each part in the menu's language (a profile's own name stays as it is); a weapon slot
-        // goes by its weapon
-        private static string PathText(MenuPage page)
+        // goes by its weapon. Wider than cols, it starts at a later part: the page's own name matters most
+        private static string PathText(MenuPage page, int cols = int.MaxValue)
         {
             var parts = new string[page.Path.Length];
             for (int i = 0; i < parts.Length; i++) parts[i] = Lang.T(page.Path[i]);
             string own = Own(page);
             if (own != null) parts[parts.Length - 1] = own;
-            return string.Join(" \\ ", parts);
+            string path = string.Join(" \\ ", parts);
+            for (int i = 1; i < parts.Length && path.Length > cols; i++) path = string.Join(" \\ ", parts, i, parts.Length - i);
+            return path;
         }
 
         private static string Own(MenuPage page)

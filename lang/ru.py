@@ -12,7 +12,7 @@ T = [
 ('Performance', 'Оптимизация', 'nav'), ('Other mods', 'Другие моды', 'nav'), ('Keybinds', 'Клавиши', 'L50'), ('Configs', 'Конфиги', 'nav'), ('General', 'Общее', 'nav'),
 ('Position', 'Положение', 'L30'), ('Motion', 'Движение', 'L30'), ('Hide', 'Скрытие', 'L30'), ('Camera movement', 'Движение камеры', 'L30'), ('Open MONOLITH', 'Открыть MONOLITH', 'L30'), ('Elements', 'Элементы', 'L30'), ('Misc', 'Прочее', 'L30'),
 ('Hits', 'Попадания', 'L30'), ('Kills', 'Убийства', 'L30'), ('Guns', 'Оружие', 'L30'), ('Graphics', 'Графика', 'L30'), ('Engine', 'Движок', 'L30'), ('Current', 'Текущий конфиг', 'L30'),
-('Hitmarkers', 'Хитмаркеры', 'L30'), ('Prompts', 'Подсказки', 'L30'), ('Per weapon', 'Для отдельного оружия', 'L30'),
+('Hitmarkers', 'Хитмаркеры', 'L30'), ('Prompts', 'Подсказки', 'L30'), ('Per weapon', 'По оружию', 'L30'),
 ('Taunts', 'Насмешки', 'L30'), ('search', 'поиск', 'W16'),
 ('Your crosshair and hitmarkers.', 'Ваш прицел и хитмаркеры.', 'info'),
 ('The FOV, position, sway and bob of your weapon, for each weapon if you want.', 'FOV, положение, покачивание и раскачка оружия, для каждого оружия по желанию.', 'info'),
