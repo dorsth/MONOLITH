@@ -321,11 +321,10 @@ namespace Monolith
         // ---- drawing
 
         private bool _byMouse;
-        private static Font _font, _fontBold;
+        private static Font _font;
         private static GUIStyle _st, _head, _small;   // _head: a title, a heading or the time; _small: a name that is a letter or two too long for its cell
         private static Texture2D _white, _dots;
         private static int _fontFor;
-        private static bool _fontSaid, _consolas;
         // Colored text, kept by its color and its words, so the same words drawn again make no new text. Emptied when
         // it has grown large: what is typed in the search shows in a title.
         private static readonly Dictionary<string, Dictionary<string, string>> Colored = new Dictionary<string, Dictionary<string, string>>();
@@ -373,29 +372,11 @@ namespace Monolith
 
         private static int FontSize { get { return Mathf.Clamp(Mathf.RoundToInt(Screen.height / 60f), 11, 30); } }
 
-        // Consolas first: every Windows PC has it, with a bold of its own, so the menu looks the same on all of them.
-        // Cascadia Mono came first before, and where a PC had it its made-up bold came out much heavier. A PC
-        // without Consolas (Linux) gets it from MONOLITH.font next to the dll, made by font/make.py; without that file
-        // the next font it has, and no bold at all.
+        // Consolas: every Windows PC has it, with a bold of its own. Courier New is for a PC without it.
         // Made when the game starts: it takes about 40 ms, which was part of the long frame of the menu's first open.
         private static void MakeFont(int size)
         {
-            if (_font != null) return;
-            _consolas = Array.IndexOf(Font.GetOSInstalledFontNames(), "Consolas") >= 0;
-            if (!_consolas && FontFile()) { _consolas = true; return; }
-            _font = Font.CreateDynamicFontFromOSFont(new[] { "Consolas", "Cascadia Mono", "Lucida Console", "Menlo", "Monaco", "Courier New", "DejaVu Sans Mono", "Liberation Mono" }, size);
-        }
-
-        private static bool FontFile()
-        {
-            string file = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(typeof(BundleMenu).Assembly.Location), "MONOLITH.font");
-            AssetBundle b = System.IO.File.Exists(file) ? AssetBundle.LoadFromFile(file) : null;
-            if (b == null) return false;
-            Font regular = b.LoadAsset<Font>("regular"), bold = b.LoadAsset<Font>("bold");
-            b.Unload(false);
-            if (regular == null || bold == null) return false;
-            _font = regular; _fontBold = bold;
-            return true;
+            if (_font == null) _font = Font.CreateDynamicFontFromOSFont(new[] { "Consolas", "Courier New" }, size);
         }
 
         private void Style()
@@ -413,25 +394,7 @@ namespace Monolith
             _small = new GUIStyle(_st) { fontSize = Mathf.RoundToInt(size * 0.75f) };
             _cwSmall = _small.CalcSize(new GUIContent("MMMMMMMMMMMMMMMMMMMM")).x / 20f;
             _ch = Mathf.Ceil(size * 1.32f);
-            if (!_consolas) { Middle(_st); Middle(_small); }
-            _head = new GUIStyle(_st);
-            if (_fontBold != null) _head.font = _fontBold; else if (_consolas) _head.fontStyle = FontStyle.Bold;
-            float thin = _st.CalcSize(new GUIContent("iiiiiiiiiiiiiiiiiiii")).x / 20f;
-            if (!_fontSaid)
-            {
-                _fontSaid = true;
-                if (Mathf.Abs(thin - _cw) > 0.5f) BundlePlugin.Log.LogWarning("Menu font " + string.Join(", ", _font.fontNames) + " is not fixed-width (no such font was found on this PC): the columns will not line up.");
-            }
-        }
-
-        // Capitals in the middle of a row, in a font other than Consolas. Unity puts the baseline at half the row and half of CalcSize's
-        // height, rounded up, which is lower in some fonts than in others. A letter's box is a pixel larger than the letter.
-        private void Middle(GUIStyle st)
-        {
-            CharacterInfo h;
-            _font.RequestCharactersInTexture("H", st.fontSize); _font.GetCharacterInfo('H', out h, st.fontSize);
-            float at = Mathf.Ceil((_ch + st.CalcSize(new GUIContent("H")).y) * 0.5f), want = Mathf.Floor((_ch + h.maxY - 1) * 0.5f);
-            st.contentOffset = new Vector2(0f, want - at);
+            _head = new GUIStyle(_st) { fontStyle = FontStyle.Bold };
         }
 
         private void Fill(Rect r, Color c) { Color o = GUI.color; GUI.color = c; GUI.DrawTexture(r, _white); GUI.color = o; }
