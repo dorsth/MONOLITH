@@ -24,18 +24,16 @@ namespace TrueSens
     {
         internal enum Kind { None, Cm, Ads, Scoped, Dpi, Sens }
 
-        private static AccessTools.FieldRef<DisplayLoadValues, bool> sensFlag, adsFlag, scopedFlag, twoAxisFlag, xFlag, yFlag;
-        private static readonly List<Takeover> live = new List<Takeover>();
-        private static readonly List<SwitchTakeover> switches = new List<SwitchTakeover>();
+        // the game's names for these, in the order of Kind (the first is the two axis switch): what it saves them under,
+        // and the flag that says which one a control is
+        internal static readonly string[] Names = { "toggleTwoAxis", "mouseSensitivity", "mouseAimSensitivity", "mouseAimScopeSensitivity", "mouseXSensitivity", "mouseYSensitivity" };
+        private static AccessTools.FieldRef<DisplayLoadValues, bool>[] flags;
+        /// <summary>Every control that was taken over shows its value again.</summary>
+        internal static event Action Refreshed;
 
         internal static void Install(Harmony harmony)
         {
-            sensFlag = AccessTools.FieldRefAccess<DisplayLoadValues, bool>("mouseSensitivity");
-            adsFlag = AccessTools.FieldRefAccess<DisplayLoadValues, bool>("mouseAimSensitivity");
-            scopedFlag = AccessTools.FieldRefAccess<DisplayLoadValues, bool>("mouseAimScopeSensitivity");
-            twoAxisFlag = AccessTools.FieldRefAccess<DisplayLoadValues, bool>("toggleTwoAxis");
-            xFlag = AccessTools.FieldRefAccess<DisplayLoadValues, bool>("mouseXSensitivity");
-            yFlag = AccessTools.FieldRefAccess<DisplayLoadValues, bool>("mouseYSensitivity");
+            flags = Array.ConvertAll(Names, n => AccessTools.FieldRefAccess<DisplayLoadValues, bool>(n));
             harmony.Patch(AccessTools.Method(typeof(DisplayLoadValues), "Start"), new HarmonyMethod(typeof(SettingsMenu), nameof(StartPrefix)));
             // a click on a slider's number is for typing, not for the slider under it
             var press = new HarmonyMethod(typeof(SettingsMenu), nameof(PressPrefix));
@@ -71,11 +69,7 @@ namespace TrueSens
 
         private static Kind KindOf(DisplayLoadValues d)
         {
-            if (sensFlag(d)) return Kind.Cm;
-            if (adsFlag(d)) return Kind.Ads;
-            if (scopedFlag(d)) return Kind.Scoped;
-            if (xFlag(d)) return Kind.Dpi;
-            if (yFlag(d)) return Kind.Sens;
+            for (int i = 1; i < flags.Length; i++) if (flags[i](d)) return (Kind)i;
             return Kind.None;
         }
 
@@ -85,7 +79,7 @@ namespace TrueSens
         {
             try
             {
-                if (twoAxisFlag(__instance))
+                if (flags[0](__instance))
                 {
                     var toggle = __instance.GetComponent<Toggle>();
                     if (toggle == null) return true;
@@ -108,24 +102,7 @@ namespace TrueSens
             }
         }
 
-        internal static void RefreshAll()
-        {
-            for (int i = live.Count - 1; i >= 0; i--)
-            {
-                if (live[i] == null) { live.RemoveAt(i); continue; }
-                live[i].Refresh();
-            }
-            for (int i = switches.Count - 1; i >= 0; i--)
-            {
-                if (switches[i] == null) { switches.RemoveAt(i); continue; }
-                switches[i].Refresh();
-            }
-        }
-
-        internal static void Add(Takeover t) { if (!live.Contains(t)) live.Add(t); }
-        internal static void Remove(Takeover t) { live.Remove(t); }
-        internal static void Add(SwitchTakeover t) { if (!switches.Contains(t)) switches.Add(t); }
-        internal static void Remove(SwitchTakeover t) { switches.Remove(t); }
+        internal static void RefreshAll() { Refreshed?.Invoke(); }
 
         internal static string Fmt(float v, string f) { return v.ToString(f, CultureInfo.InvariantCulture); }
 
@@ -191,11 +168,11 @@ namespace TrueSens
                 typing.Setup(value, kind == SettingsMenu.Kind.Dpi ? "0123456789" : "0123456789.", ShowValue, TypedValue);
             }
             ready = true;
-            SettingsMenu.Add(this);
+            SettingsMenu.Refreshed += Refresh;
             Refresh();
         }
 
-        private void OnDestroy() { SettingsMenu.Remove(this); }
+        private void OnDestroy() { SettingsMenu.Refreshed -= Refresh; }
 
         public bool OverNumber(Vector2 screen) { return typing != null && typing.Over(screen); }
 
@@ -299,7 +276,7 @@ namespace TrueSens
             slider.minValue = minBefore;
             slider.maxValue = maxBefore;
             slider.wholeNumbers = wholeBefore;
-            slider.SetValueWithoutNotify(PlayerPrefs.GetFloat(PrefKeys[(int)kind], slider.value));
+            slider.SetValueWithoutNotify(PlayerPrefs.GetFloat(SettingsMenu.Names[(int)kind], slider.value));
             if (label != null && labelBefore != null) label.text = labelBefore;
             if (gameText != null)
             {
@@ -307,9 +284,6 @@ namespace TrueSens
                 gameText.ChangeIntValue(slider);
             }
         }
-
-        // where the game keeps the slider's own value, in the order of Kind
-        private static readonly string[] PrefKeys = { "mouseYSensitivity", "mouseSensitivity", "mouseAimSensitivity", "mouseAimScopeSensitivity", "mouseXSensitivity", "mouseYSensitivity" };
 
         private float Current()
         {
@@ -384,11 +358,11 @@ namespace TrueSens
             label = SettingsMenu.FindLabel(t.transform, s => s.Contains("axis"));
             if (label != null) labelBefore = label.text;
             ready = true;
-            SettingsMenu.Add(this);
+            SettingsMenu.Refreshed += Refresh;
             Refresh();
         }
 
-        private void OnDestroy() { SettingsMenu.Remove(this); }
+        private void OnDestroy() { SettingsMenu.Refreshed -= Refresh; }
 
         public void Refresh()
         {

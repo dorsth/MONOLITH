@@ -57,21 +57,16 @@ namespace EzCrosshair
         }
 
         // lays the menu's picture over the screen by its see-through-ness
-        private static Material Over()
-        {
-            if (over == null) over = new Material(Shader.Find("UI/Default")) { hideFlags = HideFlags.HideAndDontSave };
-            return over;
-        }
+        private static Material Over() { return Flat(ref over, 15f); }
 
         // for the last thing on the window: makes it solid in the menu's picture (only the alpha, not the color)
-        public static Material AlphaOnly()
+        public static Material AlphaOnly() { return Flat(ref alphaOnly, 1f); }
+
+        // made once, drawing only these channels: 1 alpha, 14 color, 15 both
+        private static Material Flat(ref Material m, float channels)
         {
-            if (alphaOnly == null)
-            {
-                alphaOnly = new Material(Shader.Find("UI/Default")) { hideFlags = HideFlags.HideAndDontSave };
-                if (alphaOnly.HasProperty("_ColorMask")) alphaOnly.SetFloat("_ColorMask", 1f);
-            }
-            return alphaOnly;
+            if (m == null) { m = new Material(Shader.Find("UI/Default")) { hideFlags = HideFlags.HideAndDontSave }; m.SetFloat("_ColorMask", channels); }
+            return m;
         }
 
         // Behind one panel: the blurred picture, cut to the panel's shape, kept on the panel's spot.
@@ -135,20 +130,10 @@ namespace EzCrosshair
             return a;
         }
 
-        private static bool Ready()
-        {
-            if (mat != null) return true;
-            var sh = Shader.Find("UI/Default");
-            if (sh == null) return false;
-            mat = new Material(sh) { hideFlags = HideFlags.HideAndDontSave };
-            if (mat.HasProperty("_ColorMask")) mat.SetFloat("_ColorMask", 14f);
-            return true;
-        }
-
         private static void Pass(RenderTexture src, RenderTexture dst, bool across)
         {
             Graphics.Blit(src, dst);
-            if (!Ready()) return;
+            Flat(ref mat, 14f);
             var prev = RenderTexture.active;
             RenderTexture.active = dst;
             mat.mainTexture = src;
@@ -171,17 +156,21 @@ namespace EzCrosshair
             RenderTexture.active = prev;
         }
 
+        // the picture, made again when its size changes
+        private static void Sized(ref RenderTexture rt, int w, int h, int depth, string name)
+        {
+            if (rt != null && rt.width == w && rt.height == h) return;
+            if (rt != null) { rt.Release(); Object.Destroy(rt); }
+            rt = new RenderTexture(w, h, depth, RenderTextureFormat.ARGB32) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, name = name };
+            Object.DontDestroyOnLoad(rt);
+        }
+
         // The copy of the screen to a quarter, down to a sixteenth and back up step by step (fine bright detail spread
         // out first), then five Gaussian rounds: the same blur as the STRAFTH menu.
         private static void Process(Texture src, bool flip)
         {
             int w = Mathf.Max(8, src.width / 4), h = Mathf.Max(8, src.height / 4);
-            if (Result == null || Result.width != w || Result.height != h)
-            {
-                if (Result != null) { Result.Release(); Object.Destroy(Result); }
-                Result = new RenderTexture(w, h, 0, RenderTextureFormat.ARGB32) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, name = "ezCrosshair_Blur" };
-                Object.DontDestroyOnLoad(Result);
-            }
+            Sized(ref Result, w, h, 0, "ezCrosshair_Blur");
             var a = RenderTexture.GetTemporary(Mathf.Max(8, src.width / 2), Mathf.Max(8, src.height / 2), 0, RenderTextureFormat.ARGB32);
             var t = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32);
             var e8 = RenderTexture.GetTemporary(Mathf.Max(8, w / 2), Mathf.Max(8, h / 2), 0, RenderTextureFormat.ARGB32);
@@ -229,20 +218,11 @@ namespace EzCrosshair
                     try
                     {
                         int w = Screen.width, h = Screen.height;
-                        if (grab == null || grab.width != w || grab.height != h)
-                        {
-                            if (grab != null) { grab.Release(); Destroy(grab); }
-                            grab = new RenderTexture(w, h, 0, RenderTextureFormat.ARGB32) { name = "ezCrosshair_ScreenCopy" };
-                            DontDestroyOnLoad(grab);
-                        }
+                        Sized(ref grab, w, h, 0, "ezCrosshair_ScreenCopy");
                         ScreenCapture.CaptureScreenshotIntoRenderTexture(grab);
                         Process(grab, SystemInfo.graphicsUVStartsAtTop);
-                        if (menu == null || menu.width != w || menu.height != h)
-                        {
-                            if (menu != null) { Cam.targetTexture = null; menu.Release(); Destroy(menu); }
-                            menu = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32) { name = "ezCrosshair_MenuPicture" };
-                            DontDestroyOnLoad(menu);
-                        }
+                        if (menu != null && (menu.width != w || menu.height != h)) Cam.targetTexture = null;
+                        Sized(ref menu, w, h, 24, "ezCrosshair_MenuPicture");
                         if (Cam.targetTexture != menu) Cam.targetTexture = menu;
                         Cam.Render();
                         Graphics.Blit(menu, (RenderTexture)null, Over());

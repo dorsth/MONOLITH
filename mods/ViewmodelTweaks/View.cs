@@ -360,28 +360,20 @@ namespace ViewmodelTweaks
             {
                 string path = System.IO.Path.Combine(configDir, "kestrel.straftat.minimalviewmodels.cfg");
                 if (!System.IO.File.Exists(path)) return done;
-                var inv = System.Globalization.CultureInfo.InvariantCulture;
+                var into = new Dictionary<string, ConfigEntryBase>
+                {
+                    { "Viewmodel FOV", Fov }, { "Viewmodel X Offset", X }, { "Viewmodel Y Offset", Y }, { "Viewmodel Z Offset", Z },
+                    { "Viewmodel Sway Scale", Sway }, { "Viewmodel Bob Scale", Bob }, { "Invisible Viewmodels", NoWeapon },
+                    { "Invisible Arms", NoArms }, { "Mirror Viewmodel", Mirror },
+                };
                 int n = 0;
                 foreach (string raw in System.IO.File.ReadAllLines(path))
                 {
                     string line = raw.Trim();
                     int eq = line.IndexOf('=');
                     if (eq <= 0 || line[0] == '#' || line[0] == '[') continue;
-                    string key = line.Substring(0, eq).Trim(), val = line.Substring(eq + 1).Trim();
-                    float f; bool b;
-                    bool isF = float.TryParse(val, System.Globalization.NumberStyles.Float, inv, out f), isB = bool.TryParse(val, out b);
-                    switch (key)
-                    {
-                        case "Viewmodel FOV": if (isF) { Fov.Value = Mathf.Clamp(f, 30f, 120f); n++; } break;
-                        case "Viewmodel X Offset": if (isF) { X.Value = f; n++; } break;
-                        case "Viewmodel Y Offset": if (isF) { Y.Value = f; n++; } break;
-                        case "Viewmodel Z Offset": if (isF) { Z.Value = f; n++; } break;
-                        case "Viewmodel Sway Scale": if (isF) { Sway.Value = f; n++; } break;
-                        case "Viewmodel Bob Scale": if (isF) { Bob.Value = f; n++; } break;
-                        case "Invisible Viewmodels": if (isB) { NoWeapon.Value = b; n++; } break;
-                        case "Invisible Arms": if (isB) { NoArms.Value = b; n++; } break;
-                        case "Mirror Viewmodel": if (isB) { Mirror.Value = b; n++; } break;
-                    }
+                    ConfigEntryBase e;
+                    if (into.TryGetValue(line.Substring(0, eq).Trim(), out e)) { e.SetSerializedValue(line.Substring(eq + 1).Trim()); n++; }
                 }
                 ViewmodelTweaksPlugin.Log.LogInfo("Took over " + n + " settings from Minimal Viewmodels Reborn (once). Hide Bullet Trails is DorsthTweaks' Hide My Trails; the run and slide FOV are CameraTweaks'.");
             }

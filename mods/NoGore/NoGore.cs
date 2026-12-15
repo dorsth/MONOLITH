@@ -339,10 +339,9 @@ namespace NoGore
     {
         private static GameObject _placeholder;
         private static AccessTools.FieldRef<MeleeChildCollision, MeleeWeapon> _meleeWeapon;
-        private static readonly Dictionary<MethodBase, AccessTools.FieldRef<object, GameObject>[]> SpawnFields =
-            new Dictionary<MethodBase, AccessTools.FieldRef<object, GameObject>[]>();
-        // per field of SpawnFields: true = a stain (No Blood Stains), false = blood from a hit (No Hit Blood)
-        private static readonly Dictionary<MethodBase, bool[]> SpawnStains = new Dictionary<MethodBase, bool[]>();
+        // per method its blood fields. Stain: true = a stain (No Blood Stains), false = blood from a hit (No Hit Blood)
+        private static readonly Dictionary<MethodBase, (AccessTools.FieldRef<object, GameObject> Field, bool Stain)[]> SpawnFields =
+            new Dictionary<MethodBase, (AccessTools.FieldRef<object, GameObject> Field, bool Stain)[]>();
 
         internal struct Saved
         {
@@ -389,17 +388,14 @@ namespace NoGore
 
         private static void SwapOnSpawn(Harmony harmony, MethodInfo method, Type type, string[] fields)
         {
-            var refs = new AccessTools.FieldRef<object, GameObject>[fields.Length];
-            var stains = new bool[fields.Length];
+            var refs = new (AccessTools.FieldRef<object, GameObject> Field, bool Stain)[fields.Length];
             for (int i = 0; i < fields.Length; i++)
             {
                 FieldInfo f = AccessTools.Field(type, fields[i]);
                 if (f == null) throw new MissingFieldException(type.Name, fields[i]);
-                refs[i] = AccessTools.FieldRefAccess<object, GameObject>(f);
-                stains[i] = fields[i] == "bloodSplatter";
+                refs[i] = (AccessTools.FieldRefAccess<object, GameObject>(f), fields[i] == "bloodSplatter");
             }
             SpawnFields[method] = refs;
-            SpawnStains[method] = stains;
             harmony.Patch(method, NoGorePlugin.Patch(typeof(Blood), "SpawnPrefix"));
         }
 
@@ -440,10 +436,8 @@ namespace NoGore
                 bool sprays = NoGorePlugin.NoHitBlood.Value, stains = NoGorePlugin.NoBloodStains.Value;
                 if (!sprays && !stains) return;
                 GameObject p = Placeholder();
-                AccessTools.FieldRef<object, GameObject>[] fields = SpawnFields[__originalMethod];
-                bool[] isStain = SpawnStains[__originalMethod];
-                for (int i = 0; i < fields.Length; i++)
-                    if (isStain[i] ? stains : sprays) fields[i](__instance) = p;
+                foreach (var blood in SpawnFields[__originalMethod])
+                    if (blood.Stain ? stains : sprays) blood.Field(__instance) = p;
             }
             catch (Exception e) { NoGorePlugin.LogErrorOnce(e); }
         }

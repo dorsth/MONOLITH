@@ -321,11 +321,7 @@ namespace EzCrosshair
                 var all = new List<string>();
                 foreach (string n in EzCrosshairPlugin.Names) if (Files.ContainsKey(n)) all.Add(n);
                 int own = 0;
-                foreach (string f in found)
-                {
-                    string name = System.IO.Path.GetFileNameWithoutExtension(f);
-                    if (name.Length > 0 && !all.Contains(name)) { all.Add(name); own++; }
-                }
+                foreach (string name in Files.Keys) if (!all.Contains(name)) { all.Add(name); own++; }
                 if (all.Count > 0) All = WithGame(all);   // an empty folder: the ones in the dll
                 EzCrosshairPlugin.Log.LogInfo(all.Count + " crosshairs in " + Folder + (own > 0 ? " (" + own + " of your own)" : "") + (old > 0 ? ", " + old + " of them from " + Old : "") + ".");
             }

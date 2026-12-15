@@ -27,15 +27,15 @@ namespace CombatSounds
     [BepInPlugin(Guid, Name, Version)]
     public sealed class CombatSoundsPlugin : BaseUnityPlugin
     {
-#if DORSTH_BUNDLE
-        /// <summary>Set while settings are changed by something other than the user picking a sound: no preview is played.</summary>
-        internal static bool Quiet;
-#endif
+        /// <summary>Set (by MONOLITH) while settings are changed by something other than the user picking a sound: no preview is played.</summary>
+        internal static bool Quiet = false;
         public const string Guid = "dorsth.straftat.combatsounds";
         public const string Name = "CombatSounds";
         public const string Version = "1.3.0";
 
         internal static ManualLogSource Log;
+        private static readonly HashSet<string> Logged = new HashSet<string>();
+        internal static void LogOnce(string what, Exception e) { if (Logged.Add(what)) Log.LogError(what + " (further errors are not logged): " + e); }
         internal static SoundSlot Hit, HeadHit, Kill, MeleeKill;
         /// <summary>The folder the four sound folders are in.</summary>
         internal static string Folder;
@@ -212,17 +212,11 @@ namespace CombatSounds
             _volume = config.Bind("Sounds", name + " Volume", 100, new ConfigDescription(
                 "100 is normal, 200 is twice as loud.", new AcceptableValueRange<int>(0, 200)));
 
-#if DORSTH_BUNDLE
             // a profile being loaded changes many settings at once: nothing is played for those
             _choice.SettingChanged += (s, e) => Load(!CombatSoundsPlugin.Quiet);
-#else
-            _choice.SettingChanged += (s, e) => Load(true);
-#endif
             _volume.SettingChanged += (s, e) =>
             {
-#if DORSTH_BUNDLE
                 if (CombatSoundsPlugin.Quiet) return;
-#endif
                 if (Time.unscaledTime < _nextPreview) return; // the slider fires many changes: preview a few times a second
                 _nextPreview = Time.unscaledTime + 0.3f;
                 Preview();
@@ -411,7 +405,6 @@ namespace CombatSounds
         private static int _frame = -1;
         private static SoundSlot _hit, _kill; // what played this frame
         private static int _headLayerFrame = -1, _meleeKillFrame = -1;
-        private static bool _errorLogged;
 
         internal static void Install(Harmony harmony)
         {
@@ -462,14 +455,7 @@ namespace CombatSounds
                 _hit = slot;
                 if (slot.HasSound && !slot.SameSound(_kill)) slot.Play();
             }
-            catch (Exception e) { LogOnce(e); }
-        }
-
-        private static void LogOnce(Exception e)
-        {
-            if (_errorLogged) return;
-            _errorLogged = true;
-            CombatSoundsPlugin.Log.LogError("Error (further errors are not logged): " + e);
+            catch (Exception e) { CombatSoundsPlugin.LogOnce("Error", e); }
         }
 
         /// <summary>
@@ -507,7 +493,7 @@ namespace CombatSounds
                 if (slot.ReplacesGameSound) return false;
                 return !slot.PlayGame(__instance != null ? __instance.audio : null, clip);
             }
-            catch (Exception e) { LogOnce(e); return true; }
+            catch (Exception e) { CombatSoundsPlugin.LogOnce("Error", e); return true; }
         }
     }
 
@@ -522,7 +508,6 @@ namespace CombatSounds
         private static readonly Dictionary<AudioSource, float> Noted = new Dictionary<AudioSource, float>();
         private static AccessTools.FieldRef<SetEffectVolume, AudioSource> _effectFrom, _effectTo;
         private static AccessTools.FieldRef<SetPlayerVolume, AudioSource> _playerFrom, _playerTo;
-        private static bool _errorLogged;
 
         private static float Scale { get { return CombatSoundsPlugin.GunVolume.Value / 100f; } }
 
@@ -550,13 +535,13 @@ namespace CombatSounds
         private static void GunMadePostfix(Weapon __instance)
         {
             try { if (__instance != null) Note(__instance.audio); }
-            catch (Exception e) { LogOnce(e); }
+            catch (Exception e) { CombatSoundsPlugin.LogOnce("Gun sound volume error", e); }
         }
 
         private static void CasingMadePostfix(EjectedCaseScript __instance)
         {
             try { if (__instance != null) Note(__instance.GetComponent<AudioSource>()); }
-            catch (Exception e) { LogOnce(e); }
+            catch (Exception e) { CombatSoundsPlugin.LogOnce("Gun sound volume error", e); }
         }
 
         private static int _pruneAt = 256;
@@ -591,7 +576,7 @@ namespace CombatSounds
                 float scale = Scale;
                 foreach (var kv in Noted) kv.Key.volume = kv.Value * scale;
             }
-            catch (Exception e) { LogOnce(e); }
+            catch (Exception e) { CombatSoundsPlugin.LogOnce("Gun sound volume error", e); }
         }
 
         // a noted gun or casing: the effects volume with this setting on top (and the original isn't run)
@@ -612,13 +597,6 @@ namespace CombatSounds
             float want = from.volume * Scale;
             if (to.volume != want) to.volume = want;
             return false;
-        }
-
-        private static void LogOnce(Exception e)
-        {
-            if (_errorLogged) return;
-            _errorLogged = true;
-            CombatSoundsPlugin.Log.LogError("Gun sound volume error (further errors are not logged): " + e);
         }
     }
 }

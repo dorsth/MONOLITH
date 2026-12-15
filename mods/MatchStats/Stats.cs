@@ -267,13 +267,10 @@ namespace MatchStats
         {
             try
             {
-                if (Counting)
-                {
-                    Fit(RoundSelf(__instance));
-                    TextMeshProUGUI[] others = RoundOthers(__instance);
-                    if (others != null) foreach (var t in others) Fit(t);
-                }
-                Names();
+                if (!Counting) return;
+                Fit(RoundSelf(__instance));
+                TextMeshProUGUI[] others = RoundOthers(__instance);
+                if (others != null) foreach (var t in others) Fit(t);
             }
             catch (Exception e) { Quiet(e); }
         }
@@ -484,8 +481,7 @@ namespace MatchStats
         internal static bool Solo(List<KeyValuePair<int, P>> l)
         {
             var seen = new HashSet<int>();
-            foreach (var kv in l) if (!seen.Add(Team(kv.Key))) return false;
-            return true;
+            return l.TrueForAll(kv => seen.Add(Team(kv.Key)));
         }
 
         // The boards in the game's own look: the font of its round-end screen, text with a light shadow on one dark

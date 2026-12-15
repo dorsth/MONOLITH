@@ -21,8 +21,7 @@ namespace ViewmodelTweaks
         internal static readonly List<KeyValuePair<Slot, List<GameObject>>> Rows = new List<KeyValuePair<Slot, List<GameObject>>>();
         internal static GameObject AddRow;
 
-        internal static void Register() => Page.Register();
-        internal static void HideOld(ConfigEntryBase[] entries) => Page.HideOld(entries);
+        internal static void Register(ConfigEntryBase old) => Page.Register(old);
 
         internal static void Keep()
         {
@@ -51,9 +50,9 @@ namespace ViewmodelTweaks
 
     internal static class Page
     {
-        internal static void Register()
+        internal static void Register(ConfigEntryBase old)
         {
-            ModMenuCustomisation.HideEntries(ViewmodelTweaksPlugin.Slots.SelectMany(s => s.Entries));
+            ModMenuCustomisation.HideEntries(ViewmodelTweaksPlugin.Slots.SelectMany(s => s.Entries).Append(old));
             ModMenuCustomisation.SetPluginDescription("Viewmodel FOV, position, sway and bob, with values per weapon. Below: weapons with their own values; every other weapon uses the general ones.");
             ModMenuCustomisation.RegisterContentBuilder(Build);
             // Mod Menu skips the custom page and says "No options found" when a mod has no visible config entries,
@@ -71,8 +70,6 @@ namespace ViewmodelTweaks
         {
             if (!__result && (string)guid.GetValue(info.GetValue(__instance)) == ViewmodelTweaksPlugin.Guid) __result = true;
         }
-
-        internal static void HideOld(ConfigEntryBase[] entries) => ModMenuCustomisation.HideEntries(entries);
 
         private static void Build(OptionListContext c)
         {

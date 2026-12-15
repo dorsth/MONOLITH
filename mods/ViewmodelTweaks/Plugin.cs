@@ -342,6 +342,11 @@ namespace ViewmodelTweaks
             catch (Exception e) { WarnOnce("One Camera, a weapon's effects: " + e.Message); }
         }
 
+        private static FieldInfo[] EffectFieldsOf(Type t)
+        {
+            return Array.FindAll(Array.ConvertAll(EffectFields, name => AccessTools.FindIncludingBaseTypes(t, x => x.GetField(name, AccessTools.allDeclared))), f => f != null);
+        }
+
         private static void MarkEffects(GameObject weapon)
         {
             if (weapon == null) return;
@@ -349,18 +354,7 @@ namespace ViewmodelTweaks
             if (w == null) return;
             Type t = w.GetType();
             FieldInfo[] fs;
-            if (!_effectFields.TryGetValue(t, out fs))
-            {
-                var found = new List<FieldInfo>();
-                const BindingFlags all = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
-                foreach (string name in EffectFields)
-                    for (Type x = t; x != null && x != typeof(MonoBehaviour); x = x.BaseType)
-                    {
-                        FieldInfo f = x.GetField(name, all);
-                        if (f != null) { found.Add(f); break; }
-                    }
-                _effectFields[t] = fs = found.ToArray();
-            }
+            if (!_effectFields.TryGetValue(t, out fs)) _effectFields[t] = fs = EffectFieldsOf(t);
             for (int i = 0; i < fs.Length; i++)
             {
                 object v = fs[i].GetValue(w);
@@ -726,7 +720,6 @@ namespace ViewmodelTweaks
             foreach (Slot s in Slots) if (!s.Used && s.Y.Value == -0.1f) s.Y.Value = 0f;
             View.Bind(Config);
             ConfigEntryBase took = View.TakeOver(Config, Paths.ConfigPath);
-            if (Chainloader.PluginInfos.ContainsKey(ModMenuGuid)) Menu.HideOld(new[] { took });
             OneCamera = Config.Bind("Viewmodel", "One Camera", false, "Your weapon and arms are drawn by the main camera and the game's second camera is switched off; they look the same (viewmodel FOV, offset, never inside a wall). Having the second camera on costs about 4% of the frame rate. The loose effects of your own weapon (muzzle effect, ejected case or pin, a launcher's smoke) can only be drawn by the second camera: see the next setting. Your shots, hits and what other players see are not changed.");
 #if !DORSTH_BUNDLE
             HideEffects = Config.Bind("Viewmodel", "One Camera Hides Weapon Effects", true, "Only matters with One Camera on. On (default): the loose effects of your own weapon (muzzle effect, ejected case or pin, a launcher's smoke at the gun) are not drawn, so the second camera never has to come on. Their sounds and the muzzle light stay. Off: they are drawn as always, by switching the second camera back on for the frames in which one is showing; in those frames One Camera gains nothing. Effects of other players, explosions, smoke grenades and everything else in the world are never hidden by this.");
@@ -772,7 +765,7 @@ namespace ViewmodelTweaks
             // in Mod Menu: a list of the weapons you added, each with its settings, and a button to add one
             if (Chainloader.PluginInfos.ContainsKey(ModMenuGuid))
             {
-                try { Menu.Register(); }
+                try { Menu.Register(took); }
                 catch (Exception e) { Log.LogWarning("Mod Menu page left as a plain list: " + e.Message); }
             }
 #endif
@@ -963,11 +956,8 @@ namespace ViewmodelTweaks
         // a few weapons go by another name in the game
         private static readonly Dictionary<string, Weapon> Aliases = new Dictionary<string, Weapon>(StringComparer.OrdinalIgnoreCase)
         {
-            { "sword", Weapon.Flamberge }, { "pistol", Weapon.Gun }, { "ak", Weapon.AK_K }, { "ak-k", Weapon.AK_K }, { "ar", Weapon.AR15 }, { "torrent", Weapon.DF_Torrent },
-            { "golden impetus", Weapon.Impetus }, { "smith carbine", Weapon.SmithCarbine }, { "sawed off", Weapon.SawedOff },
-            { "beam load", Weapon.BeamLoad }, { "hand canon", Weapon.HandCanon }, { "blank state", Weapon.BlankState },
-            { "dual launcher", Weapon.DualLauncher }, { "glaive gun", Weapon.GlaiveGun }, { "rocket launcher", Weapon.RocketLauncher },
-            { "gamma gen 2", Weapon.GammaGen2 }, { "hk caws", Weapon.HK_Caws }, { "hill h15", Weapon.Hill_H15 },
+            { "sword", Weapon.Flamberge }, { "pistol", Weapon.Gun }, { "ak", Weapon.AK_K }, { "ar", Weapon.AR15 }, { "torrent", Weapon.DF_Torrent },
+            { "golden impetus", Weapon.Impetus }, { "hk caws", Weapon.HK_Caws }, { "hill h15", Weapon.Hill_H15 },
         };
 
         // every weapon by its own name, made once
