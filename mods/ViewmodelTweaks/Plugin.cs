@@ -26,10 +26,10 @@ namespace ViewmodelTweaks
     public enum Weapon
     {
         None, Katana, Flamberge,
-        AAA12, AK_K, AR15, Bayshore, BeamLoad, Bender, BlankState, Bukanee, Crisis, DF_Torrent, DualLauncher, Elephant,
+        AAA12, AK_K, AR15, Bayshore, BeamLoad, Bender, BlankState, Bukanee, Crisis, DualLauncher, Elephant,
         FG42, Gamma, GammaGen2, GlaiveGun, Glock, Gust, HandCanon, Havoc, Hill_H15, HK_Caws, HK_G11, Impetus, Kanye,
         Keso, Kusma, M2000, Mac10, Minigun, Mortini, Oklahoma, Phoenix, Gun, Prophet, QCW05, Revolver, RocketLauncher, SawedOff,
-        Serac, Shotgun, Silenzzio, SmithCarbine, SMG, Tromblonj, Warden, Webley, Yangtse,
+        Serac, Shotgun, Silenzzio, SMG, SmithCarbine, DF_Torrent, Tromblonj, Warden, Webley, Yangtse,
     }
 
     /// <summary>One weapon's own viewmodel: which weapon, its FOV, X/Y/Z offset and whether your arms show.</summary>
@@ -945,7 +945,16 @@ namespace ViewmodelTweaks
             return d;
         }
 
-        internal static string Label(Weapon w) => w == Weapon.AK_K ? "AK-K" : w == Weapon.Gun ? "Pistol" : w.ToString().Replace('_', ' ');
+        // what the game calls a weapon when you look at it (ItemBehaviour.weaponName), where that isn't the name above
+        private static readonly Dictionary<Weapon, string> Labels = new Dictionary<Weapon, string>
+        {
+            { Weapon.AK_K, "AK" }, { Weapon.AR15, "AR" }, { Weapon.Gun, "Pistol" }, { Weapon.DF_Torrent, "Torrent" }, { Weapon.BeamLoad, "Beam Load" },
+            { Weapon.BlankState, "Blank State" }, { Weapon.DualLauncher, "Dual Launcher" }, { Weapon.GammaGen2, "Gamma Gen 2" }, { Weapon.GlaiveGun, "Glaive Gun" },
+            { Weapon.HandCanon, "Hand Canon" }, { Weapon.Hill_H15, "Hill H15" }, { Weapon.HK_Caws, "HK Caws" }, { Weapon.HK_G11, "HK G11" },
+            { Weapon.RocketLauncher, "Rocket Launcher" }, { Weapon.SawedOff, "Sawed Off" }, { Weapon.SmithCarbine, "Smith Carbine" },
+        };
+
+        internal static string Label(Weapon w) => Labels.TryGetValue(w, out string s) ? s : w.ToString();
 
         internal static string Bare(string name) { return name.Replace("(Clone)", "").Trim(); }
 

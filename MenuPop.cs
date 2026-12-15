@@ -79,15 +79,16 @@ namespace Monolith
             Open(p);
         }
 
-        // The list again, with only what holds the query. The cursor stays on the choice in use when it is still
-        // there; else it is on none, so typing plays no sound and changes nothing until a name is picked.
+        // The list again, with only what holds the query, in its label or its own name. The cursor stays on the choice
+        // in use when it is still there; else it is on none, so typing plays no sound and changes nothing until a name
+        // is picked.
         private void PopFind(Pop p)
         {
             var values = new List<object>(); var labels = new List<string>();
             for (int i = 0; i < p.AllValues.Length; i++)
             {
                 bool folder = p.AllValues[i] == FolderItem;
-                if (p.Query.Length == 0 || (!folder && p.AllLabels[i].IndexOf(p.Query, StringComparison.OrdinalIgnoreCase) >= 0)) { values.Add(p.AllValues[i]); labels.Add(p.AllLabels[i]); }
+                if (p.Query.Length == 0 || (!folder && (Has(p.AllLabels[i], p.Query) || Has(p.AllValues[i].ToString(), p.Query)))) { values.Add(p.AllValues[i]); labels.Add(p.AllLabels[i]); }
             }
             p.Values = values.ToArray(); p.Labels = labels.ToArray();
             int at = Array.IndexOf(p.Values, p.Row.Entry.BoxedValue);
