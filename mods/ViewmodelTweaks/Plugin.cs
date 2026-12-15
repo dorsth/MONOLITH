@@ -409,7 +409,7 @@ namespace ViewmodelTweaks
             _heldParts.Clear();
             _heldR = r; _heldL = l; _heldHide = hide; _heldFx = false;
             _heldMelee = Melee(r) || Melee(l);
-            if (!_oneOn) return;
+            if (!_oneOn || _heldMelee) return;     // with a melee weapon nothing is hidden: a blade's swing trail is such an effect
             HeldParts(r, hide); HeldParts(l, hide);
         }
 
