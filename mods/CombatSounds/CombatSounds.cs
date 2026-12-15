@@ -6,6 +6,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using BepInEx;
 using BepInEx.Configuration;
@@ -125,7 +126,7 @@ namespace CombatSounds
                 foreach (string file in Directory.GetFiles(from))
                 {
                     string name = Path.GetFileNameWithoutExtension(file), ext = Path.GetExtension(file), target = Path.Combine(to, Path.GetFileName(file));
-                    if (File.Exists(target) && SameBytes(file, target)) { File.Delete(file); continue; }
+                    if (File.Exists(target) && File.ReadAllBytes(file).SequenceEqual(File.ReadAllBytes(target))) { File.Delete(file); continue; }
                     if (File.Exists(target) || Taken(to, name))
                     {
                         string free = name + " (" + tag + ")";
@@ -148,14 +149,6 @@ namespace CombatSounds
         {
             foreach (string ext in new[] { ".wav", ".ogg", ".mp3" }) if (File.Exists(Path.Combine(folder, name + ext))) return true;
             return false;
-        }
-
-        private static bool SameBytes(string a, string b)
-        {
-            if (new FileInfo(a).Length != new FileInfo(b).Length) return false;
-            byte[] x = File.ReadAllBytes(a), y = File.ReadAllBytes(b);
-            for (int i = 0; i < x.Length; i++) if (x[i] != y[i]) return false;
-            return true;
         }
     }
 

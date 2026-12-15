@@ -10,27 +10,14 @@ namespace UltimateTweaks
     /// Unity's Input System, by reflection) and takes off the ones whose object is destroyed.
     internal static class InputCallbacks
     {
-        static FieldInfo[] lists; static PropertyInfo length, item; static bool looked, ok;
+        const BindingFlags F = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+        static readonly FieldInfo[] lists = Array.ConvertAll(new[] { "m_OnStarted", "m_OnPerformed", "m_OnCanceled" }, n => typeof(UnityEngine.InputSystem.InputAction).GetField(n, F));
+        static readonly PropertyInfo length = lists[0]?.FieldType.GetProperty("length", F), item = lists[0]?.FieldType.GetProperty("Item", F);
         static readonly List<KeyValuePair<int, Delegate>> dead = new List<KeyValuePair<int, Delegate>>();
-
-        static bool Ready()
-        {
-            if (looked) return ok; looked = true;
-            try
-            {
-                var t = typeof(UnityEngine.InputSystem.InputAction); const BindingFlags F = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
-                lists = new[] { t.GetField("m_OnStarted", F), t.GetField("m_OnPerformed", F), t.GetField("m_OnCanceled", F) };
-                if (lists[0] == null || lists[1] == null || lists[2] == null) return false;
-                length = lists[0].FieldType.GetProperty("length", F); item = lists[0].FieldType.GetProperty("Item", F);
-                ok = length != null && item != null;
-            }
-            catch { ok = false; }
-            return ok;
-        }
 
         public static void TakeOffDead()
         {
-            var set = global::InputManager.inputActions; if (set == null || !Ready()) return;
+            var set = global::InputManager.inputActions; if (set == null || length == null || item == null || Array.IndexOf(lists, null) >= 0) return;
             var index = new object[1];
             foreach (UnityEngine.InputSystem.InputAction a in set.asset)
             {

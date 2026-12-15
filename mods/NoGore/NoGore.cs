@@ -137,11 +137,6 @@ namespace NoGore
                 if (m.Name.StartsWith("RpcLogic___" + name + "_", StringComparison.Ordinal)) return m;
             throw new MissingMethodException(type.Name, "RpcLogic___" + name);
         }
-
-        internal static HarmonyMethod Patch(Type type, string name)
-        {
-            return new HarmonyMethod(Method(type, name));
-        }
     }
 
     // ==================================================================== deaths: ragdolls, gibs, hats
@@ -190,12 +185,12 @@ namespace NoGore
             _bloodFX = AccessTools.FieldRefAccess<PlayerHealth, GameObject>("bloodFX");
             _killCam = AccessTools.FieldRefAccess<PlayerHealth, KillCam>("killCamScript");
             MethodInfo death = NoGorePlugin.Rpc(typeof(PlayerHealth), "ExplodeForAll");
-            harmony.Patch(death, NoGorePlugin.Patch(typeof(Deaths), "DeathPrefix"), NoGorePlugin.Patch(typeof(Deaths), "DeathPostfix"));
-            try { harmony.Patch(death, null, null, NoGorePlugin.Patch(typeof(Deaths), "DeathTranspiler")); }
+            harmony.Patch(death, new HarmonyMethod(typeof(Deaths), "DeathPrefix"), new HarmonyMethod(typeof(Deaths), "DeathPostfix"));
+            try { harmony.Patch(death, null, null, new HarmonyMethod(typeof(Deaths), "DeathTranspiler")); }
             catch (Exception e) { _ownSpawn = false; NoGorePlugin.Log.LogWarning("Death blood is handled the old way in this game version. (" + e.Message + ")"); }
-            harmony.Patch(NoGorePlugin.Method(typeof(PlayerHealth), "Hat"), null, NoGorePlugin.Patch(typeof(Deaths), "HatPostfix"));
+            harmony.Patch(NoGorePlugin.Method(typeof(PlayerHealth), "Hat"), null, new HarmonyMethod(typeof(Deaths), "HatPostfix"));
             // a hat shot off a living player
-            harmony.Patch(NoGorePlugin.Method(typeof(Weapon), "TriggerEnvironment"), null, NoGorePlugin.Patch(typeof(Deaths), "ShotHatPostfix"));
+            harmony.Patch(NoGorePlugin.Method(typeof(Weapon), "TriggerEnvironment"), null, new HarmonyMethod(typeof(Deaths), "ShotHatPostfix"));
         }
 
         /// <summary>The one call in the death method that spawns something onto a parent (the death blood) is ours from here on.</summary>
@@ -352,13 +347,14 @@ namespace NoGore
         internal static void Install(Harmony harmony)
         {
             _meleeWeapon = AccessTools.FieldRefAccess<MeleeChildCollision, MeleeWeapon>("weaponScript");
-            HarmonyMethod prefix = NoGorePlugin.Patch(typeof(Blood), "WeaponPrefix"), restore = NoGorePlugin.Patch(typeof(Blood), "WeaponFinalizer");
+            HarmonyMethod prefix = new HarmonyMethod(typeof(Blood), "WeaponPrefix"), restore = new HarmonyMethod(typeof(Blood), "WeaponFinalizer");
             var missing = new List<string>();
-            Action<Func<MethodInfo>, HarmonyMethod> hook = (find, pre) =>
+            Action<Action> attempt = patch =>
             {
-                try { harmony.Patch(find(), pre, finalizer: restore); }
+                try { patch(); }
                 catch (Exception e) { missing.Add(e.Message); }
             };
+            Action<Func<MethodInfo>, HarmonyMethod> hook = (find, pre) => attempt(() => harmony.Patch(find(), pre, finalizer: restore));
             foreach (Type gun in new[] { typeof(Gun), typeof(BeamGun), typeof(ChargeGun), typeof(Minigun), typeof(Shotgun), typeof(LargeRaycastGun) })
             {
                 hook(() => NoGorePlugin.Method(gun, "ShootServer"), prefix);
@@ -371,17 +367,12 @@ namespace NoGore
             hook(() => NoGorePlugin.Rpc(typeof(Taser), "SpawnVFX"), prefix);
             hook(() => NoGorePlugin.Rpc(typeof(RepulsiveGun), "SpawnVFX"), prefix);
             hook(() => NoGorePlugin.Method(typeof(Weapon), "TriggerEnvironment"), prefix);
-            hook(() => NoGorePlugin.Method(typeof(MeleeChildCollision), "OnCollisionEnter"), NoGorePlugin.Patch(typeof(Blood), "MeleePrefix"));
+            hook(() => NoGorePlugin.Method(typeof(MeleeChildCollision), "OnCollisionEnter"), new HarmonyMethod(typeof(Blood), "MeleePrefix"));
 
-            Action<Func<MethodInfo>, Type, string[]> onSpawn = (find, type, fields) =>
-            {
-                try { SwapOnSpawn(harmony, find(), type, fields); }
-                catch (Exception e) { missing.Add(e.Message); }
-            };
-            onSpawn(() => NoGorePlugin.Method(typeof(PredictedProjectile), "Awake"), typeof(PredictedProjectile), new[] { "bloodVfx", "headBloodVfx", "bloodSplatter" });
-            onSpawn(() => NoGorePlugin.Method(typeof(ShrapnelBallistic), "Awake"), typeof(ShrapnelBallistic), new[] { "bloodSplatter" });
-            onSpawn(() => NoGorePlugin.Rpc(typeof(PhysicsGrenade), "HandleExplosion"), typeof(PhysicsGrenade), new[] { "bloodSplatter" });
-            onSpawn(() => NoGorePlugin.Method(typeof(PhysicsProp), "Start"), typeof(PhysicsProp), new[] { "bloodImpact" });
+            attempt(() => SwapOnSpawn(harmony, NoGorePlugin.Method(typeof(PredictedProjectile), "Awake"), typeof(PredictedProjectile), new[] { "bloodVfx", "headBloodVfx", "bloodSplatter" }));
+            attempt(() => SwapOnSpawn(harmony, NoGorePlugin.Method(typeof(ShrapnelBallistic), "Awake"), typeof(ShrapnelBallistic), new[] { "bloodSplatter" }));
+            attempt(() => SwapOnSpawn(harmony, NoGorePlugin.Rpc(typeof(PhysicsGrenade), "HandleExplosion"), typeof(PhysicsGrenade), new[] { "bloodSplatter" }));
+            attempt(() => SwapOnSpawn(harmony, NoGorePlugin.Method(typeof(PhysicsProp), "Start"), typeof(PhysicsProp), new[] { "bloodImpact" }));
 
             if (missing.Count > 0) NoGorePlugin.Log.LogWarning("NoBlood skipped what's not in this game version: " + string.Join("; ", missing.ToArray()));
         }
@@ -396,7 +387,7 @@ namespace NoGore
                 refs[i] = (AccessTools.FieldRefAccess<object, GameObject>(f), fields[i] == "bloodSplatter");
             }
             SpawnFields[method] = refs;
-            harmony.Patch(method, NoGorePlugin.Patch(typeof(Blood), "SpawnPrefix"));
+            harmony.Patch(method, new HarmonyMethod(typeof(Blood), "SpawnPrefix"));
         }
 
         private static void WeaponPrefix(Weapon __instance, out Saved __state) { Swap(__instance, out __state); }

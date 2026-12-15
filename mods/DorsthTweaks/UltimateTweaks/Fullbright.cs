@@ -82,6 +82,10 @@ namespace UltimateTweaks
         static string dullMap; static readonly HashSet<int> liveScenes = new HashSet<int>();
         // the scenes that are loaded besides the maps
         static bool NotAMap(string n) { return n == "MainMenu" || n == "EmptyScene" || n == "VictoryScene" || n == "MovedObjectsHolder" || n == "DontDestroyOnLoad"; }
+        static IEnumerable<Scene> Maps()
+        {
+            for (int i = 0; i < SceneManager.sceneCount; i++) { Scene sc = SceneManager.GetSceneAt(i); if (sc.isLoaded && !NotAMap(sc.name)) yield return sc; }
+        }
         static void QueueNewScenes()
         {
             for (int i = 0; i < SceneManager.sceneCount; i++)
@@ -145,14 +149,8 @@ namespace UltimateTweaks
         static readonly HashSet<int> sunScenes = new HashSet<int>(); static readonly List<Light> lightBuf = new List<Light>(); static readonly List<DetachableObject> chunkBuf = new List<DetachableObject>();
         static void SunCheck()
         {
-            if (fill == null) return;
             bool looked = false, sun = false;
-            for (int i = 0; i < SceneManager.sceneCount; i++)
-            {
-                var sc = SceneManager.GetSceneAt(i); string n = sc.name;
-                if (!sc.isLoaded || NotAMap(n)) continue;
-                if (sunScenes.Add(sc.handle)) looked = true;
-            }
+            foreach (Scene sc in Maps()) if (sunScenes.Add(sc.handle)) looked = true;
             if (!looked) return;
             if (sunScenes.Count > 64) sunScenes.Clear();
             // With the fill light off everywhere a sun exists, maps like Prison get very dark: where the lighting is
@@ -160,10 +158,7 @@ namespace UltimateTweaks
             // not needed or costs far too much: a map with a sun and no lightmaps (lit by that sun as it is), or a map
             // with many chunks that can be shot off.
             int chunks = 0;
-            for (int i = 0; i < SceneManager.sceneCount; i++)
-            {
-                var sc = SceneManager.GetSceneAt(i); string n = sc.name;
-                if (!sc.isLoaded || NotAMap(n)) continue;
+            foreach (Scene sc in Maps())
                 foreach (var root in sc.GetRootGameObjects())
                 {
                     root.GetComponentsInChildren(false, lightBuf);
@@ -174,7 +169,6 @@ namespace UltimateTweaks
                     lightBuf.Clear();
                     root.GetComponentsInChildren(false, chunkBuf); chunks += chunkBuf.Count; chunkBuf.Clear();
                 }
-            }
             int maps = LightmapSettings.lightmaps.Length;
             // 50 chunks, not 100: Chateaux_06_NoGrass has 99 (858 draw calls a frame with the fill light against 451
             // without). Putting the lift into the lightmaps instead of a light gains nothing (Prison_00: 1397 against
