@@ -6,7 +6,6 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
@@ -98,11 +97,7 @@ namespace DorsthTweaks
         /// <summary>When Reduce VFX+ is applied, after the hooks are updated.</summary>
         internal static void OnFewer(Action apply)
         {
-            FewerChanged += () =>
-            {
-                try { apply(); }
-                catch (Exception e) { LogErrorOnce(e); }
-            };
+            FewerChanged += () => Safe(apply);
         }
 
         internal static ConfigEntry<int> LowerTextures;
@@ -145,6 +140,8 @@ namespace DorsthTweaks
             catch (Exception e) { Log.LogError("Settings: " + e); }
             Config.SaveOnConfigSet = true;
 
+            // after each setting's own handlers: the hooks that are needed now
+            Config.SettingChanged += (sender, args) => GameHook.RefreshAll();
             Harmony = new Harmony(Guid);
             Install("effect prefabs", EffectPrefabs.Install);
             Install("hitmarkers", Hitmarkers.Install);
@@ -200,11 +197,7 @@ namespace DorsthTweaks
             catch (Exception e) { Log.LogWarning("STREPLAY replays show the game's hitmarkers: " + e.Message); }
         }
 
-        private static void ReplayBound()
-        {
-            try { Hitmarkers.Prepare(true); }
-            catch (Exception e) { LogErrorOnce(e); }
-        }
+        private static void ReplayBound() { Safe(() => Hitmarkers.Prepare(true)); }
 
         // Sections in the order Mod Menu shows them (A to Z), settings in the order they're bound. A setting that was
         // renamed or moved takes its value from the old line in the settings file (Old, Carry).
@@ -342,8 +335,9 @@ namespace DorsthTweaks
 
         private static void Install(string feature, Action install)
         {
-            try { install(); }
-            catch (Exception e) { Log.LogWarning(feature + " is off: it doesn't fit this game version. (" + e.Message + ")"); }
+            // what a feature reads of the game is looked up first, so one that doesn't fit stays off as a whole
+            try { RuntimeHelpers.RunClassConstructor(install.Method.DeclaringType.TypeHandle); install(); }
+            catch (Exception e) { Log.LogWarning(feature + " is off: it doesn't fit this game version. (" + e.GetBaseException().Message + ")"); }
         }
 
         // Every place that can fail logs its first error, with where it was: one feature's error doesn't hide another's,
@@ -369,8 +363,7 @@ namespace DorsthTweaks
             setting.SettingChanged += (sender, args) =>
             {
                 GameHook.RefreshAll();
-                try { apply(); }
-                catch (Exception e) { LogErrorOnce(e); }
+                Safe(apply);
             };
         }
 
@@ -424,8 +417,7 @@ namespace DorsthTweaks
             _entry.SettingChanged += (sender, args) =>
             {
                 Read();
-                try { Changed?.Invoke(); }
-                catch (Exception e) { DorsthTweaksPlugin.LogErrorOnce(e); }
+                if (Changed != null) DorsthTweaksPlugin.Safe(Changed);
             };
         }
 
@@ -488,6 +480,9 @@ namespace DorsthTweaks
             All.Add(new GameHook(target, pre, post, last, needed));
         }
 
+        /// <summary>A prefix for a game method that should not run. Only one hook per method may use it: taking one off takes it off the method.</summary>
+        internal static bool Skip() { return false; }
+
         internal static void RefreshAll()
         {
             foreach (GameHook hook in All) hook.Refresh();
@@ -520,15 +515,12 @@ namespace DorsthTweaks
             ConfigEntry<bool> voice = DorsthTweaksPlugin.MuteVoice, text = DorsthTweaksPlugin.MuteText, taunts = DorsthTweaksPlugin.MuteTaunts;
             // the voice of another player arrives in one of these two: in the menus on the player's ClientInstance, in a
             // match on the player's body. The names carry the network library's hash of the call.
-            GameHook.Add(typeof(ClientInstance), "RpcLogic___PlayVoiceChatObservers_3345084894", null, typeof(Mute), "Skip", null, () => voice.Value);
-            GameHook.Add(typeof(FirstPersonController), "RpcLogic___PlayVoiceChatObservers_3345084894", null, typeof(Mute), "Skip", null, () => voice.Value);
+            GameHook.Add(typeof(ClientInstance), "RpcLogic___PlayVoiceChatObservers_3345084894", null, typeof(GameHook), "Skip", null, () => voice.Value);
+            GameHook.Add(typeof(FirstPersonController), "RpcLogic___PlayVoiceChatObservers_3345084894", null, typeof(GameHook), "Skip", null, () => voice.Value);
             GameHook.Add(typeof(HeathenEngineering.DEMO.LobbyChatUILogic), "HandleChatMessage", null, typeof(Mute), "TextPrefix", null, () => text.Value);
             GameHook.Add(typeof(FirstPersonController), "RpcLogic___AboubiPlayObservers_3316948804", null, typeof(Mute), "TauntPrefix", null, () => taunts.Value);
-            foreach (ConfigEntry<bool> e in new[] { voice, text, taunts }) e.SettingChanged += (sender, args) => GameHook.RefreshAll();
             GameHook.RefreshAll();
         }
-
-        private static bool Skip() { return false; }
 
         private static bool TextPrefix(HeathenEngineering.SteamworksIntegration.LobbyChatMsg message)
         {
@@ -672,8 +664,7 @@ namespace DorsthTweaks
                 if (Added.Count > 0)
                 {
                     foreach (Type type in Added) _go.AddComponent(type);
-                    try { Recreated?.Invoke(); }
-                    catch (Exception e) { DorsthTweaksPlugin.LogErrorOnce(e); }
+                    if (Recreated != null) DorsthTweaksPlugin.Safe(Recreated);
                 }
             }
             return _go;
@@ -711,7 +702,7 @@ namespace DorsthTweaks
             foreach (Delegate d in all.GetInvocationList())
             {
                 try { ((Action<Scene, LoadSceneMode>)d)(scene, mode); }
-                catch (Exception e) { DorsthTweaksPlugin.LogErrorOnce(e); }
+                catch (Exception e) { DorsthTweaksPlugin.LogErrorOnce(e, d.Method.DeclaringType?.Name + "." + d.Method.Name, 0); }
             }
         }
 
@@ -742,22 +733,14 @@ namespace DorsthTweaks
         /// <summary>Forgets saved objects that were destroyed.</summary>
         internal static void PruneGone<TKey, TValue>(Dictionary<TKey, TValue> saved) where TKey : UnityEngine.Object
         {
-            var gone = new List<TKey>();
-            foreach (TKey key in saved.Keys)
-                if (key == null) gone.Add(key);
-            foreach (TKey key in gone) saved.Remove(key);
+            foreach (TKey key in saved.Keys.Where(k => k == null).ToArray()) saved.Remove(key);
         }
 
         /// <summary>The same for what is saved by material id.</summary>
         internal static void PruneGoneMaterials<TValue>(Dictionary<int, TValue> saved)
         {
-            var alive = new HashSet<int>();
-            foreach (Material m in Resources.FindObjectsOfTypeAll<Material>())
-                if (m != null) alive.Add(m.GetInstanceID());
-            var gone = new List<int>();
-            foreach (int id in saved.Keys)
-                if (!alive.Contains(id)) gone.Add(id);
-            foreach (int id in gone) saved.Remove(id);
+            var alive = new HashSet<int>(Resources.FindObjectsOfTypeAll<Material>().Where(m => m != null).Select(m => m.GetInstanceID()));
+            foreach (int id in saved.Keys.Where(k => !alive.Contains(k)).ToArray()) saved.Remove(id);
         }
     }
 
@@ -804,12 +787,8 @@ namespace DorsthTweaks
                 DorsthTweaksPlugin.BulletTrailColor.Entry, DorsthTweaksPlugin.TrailWidth, DorsthTweaksPlugin.TrailOpacity);
 
             // the list is filtered again when one of the settings that hide others changes
-            ConfigEntryBase[] switches =
-            {
-                DorsthTweaksPlugin.HideHitmarkers, DorsthTweaksPlugin.HideMyTrails, DorsthTweaksPlugin.HideOthersTrails,
-            };
-            foreach (ConfigEntryBase e in switches)
-                e.ConfigFile.SettingChanged += (sender, args) => { if (args.ChangedSetting == e) Refresh(); };
+            foreach (var hides in new[] { DorsthTweaksPlugin.HideHitmarkers, DorsthTweaksPlugin.HideMyTrails, DorsthTweaksPlugin.HideOthersTrails })
+                hides.SettingChanged += (sender, args) => Refresh();
             // and when the animation becomes 0 or stops being 0
             bool still = Hitmarkers.Still;
             DorsthTweaksPlugin.HitmarkerPop.SettingChanged += (sender, args) => { if (still != Hitmarkers.Still) { still = !still; Refresh(); } };
@@ -906,12 +885,6 @@ namespace DorsthTweaks
             foreach (ConfigEntryBase e in new ConfigEntryBase[] { DorsthTweaksPlugin.HitmarkerWidth, DorsthTweaksPlugin.HitmarkerLength, DorsthTweaksPlugin.HitmarkerGap, DorsthTweaksPlugin.HitmarkerEnds })
                 e.ConfigFile.SettingChanged += (sender, args) => { if (args.ChangedSetting == e) _prepareAt = Time.unscaledTime + 0.3f; };
             Host.Add<PrepareClock>();
-            foreach (ConfigEntry<float> e in new[] { DorsthTweaksPlugin.HitmarkerWidth, DorsthTweaksPlugin.HitmarkerPop, DorsthTweaksPlugin.HitmarkerGap, DorsthTweaksPlugin.HitmarkerLength })
-                e.SettingChanged += (sender, args) => GameHook.RefreshAll();
-            DorsthTweaksPlugin.HideHitmarkers.SettingChanged += (sender, args) => GameHook.RefreshAll();
-            DorsthTweaksPlugin.HitmarkerEnds.SettingChanged += (sender, args) => GameHook.RefreshAll();
-            DorsthTweaksPlugin.BodyshotColor.Changed += GameHook.RefreshAll;
-            DorsthTweaksPlugin.HeadshotColor.Changed += GameHook.RefreshAll;
         }
 
         // colored just before the frame is drawn, after the game has set its own color
@@ -1983,28 +1956,30 @@ namespace DorsthTweaks
             var eq = AccessTools.Method(typeof(string), "op_Equality", new[] { typeof(string), typeof(string) });
             var tr = new HarmonyMethod(AccessTools.Method(typeof(NeckHits), nameof(Transpiler)));
             int patched = 0;
-            foreach (Type type in AccessTools.GetTypesFromAssembly(typeof(Weapon).Assembly))
+            foreach (MethodInfo m in WeaponMethods())
             {
-                if (!typeof(Weapon).IsAssignableFrom(type)) continue;
-                foreach (MethodInfo m in AccessTools.GetDeclaredMethods(type))
+                if (m.IsAbstract || m.GetMethodBody() == null) continue;
+                List<CodeInstruction> code;
+                try { code = PatchProcessor.GetOriginalInstructions(m); } catch { continue; }
+                bool neck = false, head = false;
+                for (int i = 0; i < code.Count; i++)
                 {
-                    if (m.IsAbstract || m.GetMethodBody() == null) continue;
-                    List<CodeInstruction> code;
-                    try { code = PatchProcessor.GetOriginalInstructions(m); } catch { continue; }
-                    bool neck = false, head = false;
-                    for (int i = 0; i < code.Count; i++)
-                    {
-                        if (code[i].opcode != OpCodes.Ldstr) continue;
-                        string str = code[i].operand as string;
-                        if (str == "Neck_1_Col") neck = true;
-                        if (str == "Head_Col" && i + 1 < code.Count && code[i + 1].Calls(eq)) head = true;
-                    }
-                    if (!neck || !head) continue;
-                    DorsthTweaksPlugin.Harmony.Patch(m, transpiler: tr);
-                    patched++;
+                    if (code[i].opcode != OpCodes.Ldstr) continue;
+                    string str = code[i].operand as string;
+                    if (str == "Neck_1_Col") neck = true;
+                    if (str == "Head_Col" && i + 1 < code.Count && code[i + 1].Calls(eq)) head = true;
                 }
+                if (!neck || !head) continue;
+                DorsthTweaksPlugin.Harmony.Patch(m, transpiler: tr);
+                patched++;
             }
             DorsthTweaksPlugin.Note("Neck hitmarkers: " + patched + " shot methods");
+        }
+
+        /// <summary>Every method of every kind of weapon, each from the class that declares it.</summary>
+        internal static IEnumerable<MethodInfo> WeaponMethods()
+        {
+            return AccessTools.GetTypesFromAssembly(typeof(Weapon).Assembly).Where(t => typeof(Weapon).IsAssignableFrom(t)).SelectMany(AccessTools.GetDeclaredMethods);
         }
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
@@ -2029,7 +2004,7 @@ namespace DorsthTweaks
 
     /// <summary>
     /// Hide My Trails and Hide Other Players Trails: every gun spawns its trail in its own SpawnBulletTrail RPC, and the
-    /// trail is all that method makes, so for a hidden kind of shot it isn't run. Only hooked while one is on.
+    /// trail is all that method makes, so for a hidden kind of shot it isn't run.
     ///
     /// Trail Color: each gun's trail is a copy of the gun's own trail, a line whose color the game's LineFade
     /// fades out. Just before a gun makes one, its trail gets the color (as bright as the gun's own, so glowing trails
@@ -2041,32 +2016,20 @@ namespace DorsthTweaks
         {
             // each gun has its own SpawnBulletTrail RPC, "RpcLogic___SpawnBulletTrail_<hash>": that's what runs on your client
             int found = 0;
-            foreach (Type type in AccessTools.GetTypesFromAssembly(typeof(Weapon).Assembly))
+            foreach (MethodInfo m in NeckHits.WeaponMethods())
             {
-                if (!typeof(Weapon).IsAssignableFrom(type)) continue;
-                foreach (MethodInfo m in AccessTools.GetDeclaredMethods(type))
-                {
-                    if (!m.Name.StartsWith("RpcLogic___SpawnBulletTrail_", StringComparison.Ordinal)) continue;
-                    GameHook.Add(type, m.Name, null, typeof(BulletTrails), "SkipPrefix", null, AnyHidden, Priority.First);
-                    GameHook.Add(type, m.Name, null, typeof(BulletTrails), "TintPrefix", null,
-                        () => !DorsthTweaksPlugin.BulletTrailColor.IsDefault && !AllHidden());
-                    // always, after the color: one straight trail per bullet, at the width and opacity set (see StraightPrefix)
-                    GameHook.Add(type, m.Name, null, typeof(BulletTrails), "StraightPrefix", null,
-                        () => !AllHidden(), Priority.Low);
-                    found++;
-                }
+                if (!m.Name.StartsWith("RpcLogic___SpawnBulletTrail_", StringComparison.Ordinal)) continue;
+                GameHook.Add(m.DeclaringType, m.Name, null, typeof(BulletTrails), "TintPrefix", null, () => !DorsthTweaksPlugin.BulletTrailColor.IsDefault);
+                // always, after the color: none for a hidden kind of shot, else one straight trail per bullet, at the width and opacity set
+                GameHook.Add(m.DeclaringType, m.Name, null, typeof(BulletTrails), "StraightPrefix", null, () => true, Priority.Low);
+                found++;
             }
             if (found == 0) throw new MissingMethodException("Weapon", "SpawnBulletTrail");
-            DorsthTweaksPlugin.OnChange(DorsthTweaksPlugin.HideMyTrails, () => { });
-            DorsthTweaksPlugin.OnChange(DorsthTweaksPlugin.HideOthersTrails, () => { });
-            DorsthTweaksPlugin.BulletTrailColor.Changed += () => { GameHook.RefreshAll(); Repaint(); };
+            DorsthTweaksPlugin.BulletTrailColor.Changed += Repaint;
         }
 
-        private static bool AnyHidden() { return DorsthTweaksPlugin.HideMyTrails.Value || DorsthTweaksPlugin.HideOthersTrails.Value; }
-        private static bool AllHidden() { return DorsthTweaksPlugin.HideMyTrails.Value && DorsthTweaksPlugin.HideOthersTrails.Value; }
-
         /// <summary>Hide My Trails and Hide Other Players Trails: false (no trail) for a shot whose kind is hidden.</summary>
-        private static bool SkipPrefix(Weapon __instance)
+        private static bool Shown(Weapon __instance)
         {
             if (__instance == null) return true;
             return !(__instance.IsOwner ? DorsthTweaksPlugin.HideMyTrails.Value : DorsthTweaksPlugin.HideOthersTrails.Value);
@@ -2113,9 +2076,9 @@ namespace DorsthTweaks
         {
             try
             {
+                if (!Shown(__instance)) return false;
                 if (__instance == null || __instance.bulletTrailLocal == null || __instance.shootPoint == null) return true;
-                // a hidden kind of trail (the skip hook is off while only one kind is hidden and this one runs first)
-                if (!SkipPrefix(__instance) || (__instance.IsOwner && MvrHides())) return false;
+                if (__instance.IsOwner && MvrHides()) return false;
                 Vector3 from = __instance.shootPoint.position;
                 int key = __instance.GetInstanceID();
                 // (the same frame only: a fast gun's next shot can come a few hundredths of a second later; another
@@ -2237,13 +2200,8 @@ namespace DorsthTweaks
         // a new color on every trail already seen; white puts the guns' own colors back
         private static void Repaint()
         {
-            var gone = new List<int>();
-            foreach (var kv in Trails)
-            {
-                if (kv.Value.Line == null) { gone.Add(kv.Key); continue; }
-                Paint(kv.Value);
-            }
-            foreach (int id in gone) Trails.Remove(id);
+            foreach (int id in Trails.Where(kv => kv.Value.Line == null).Select(kv => kv.Key).ToArray()) Trails.Remove(id);
+            foreach (var own in Trails.Values) Paint(own);
             if (DorsthTweaksPlugin.BulletTrailColor.IsDefault) Trails.Clear();
         }
     }
@@ -2258,16 +2216,13 @@ namespace DorsthTweaks
     /// </summary>
     internal static class ViewmodelClimb
     {
-        private static AccessTools.FieldRef<Weapon, bool> _comeback;
+        private static readonly AccessTools.FieldRef<Weapon, bool> _comeback = AccessTools.FieldRefAccess<Weapon, bool>("instantComebackOnFire");
 
         internal static void Install()
         {
-            _comeback = AccessTools.FieldRefAccess<Weapon, bool>("instantComebackOnFire");
             // a finalizer and not a postfix: it also runs when the game's method throws, so the gun's flag is always put back
             GameHook.Add(typeof(Weapon), "WeaponAnimation", null, typeof(ViewmodelClimb), "AnimationPrefix", null,
                 () => DorsthTweaksPlugin.NoViewmodelClimb.Value, finalizer: "AnimationFinalizer");
-            // switched in game: the hook comes on or off right away
-            DorsthTweaksPlugin.OnChange(DorsthTweaksPlugin.NoViewmodelClimb, () => { });
         }
 
         private static void AnimationPrefix(Weapon __instance, out bool __state)
@@ -2303,8 +2258,7 @@ namespace DorsthTweaks
         {
             Func<bool> on = () => DorsthTweaksPlugin.NoBulletCasings.Value;
             GameHook.Add(typeof(EjectedCaseScript), "Awake", null, typeof(BulletCasings), null, "MadePostfix", on);
-            GameHook.Add(typeof(EjectedCaseScript), "OnParticleCollision", null, typeof(BulletCasings), "LandedPrefix", null, on);
-            DorsthTweaksPlugin.OnChange(DorsthTweaksPlugin.NoBulletCasings, () => { });
+            GameHook.Add(typeof(EjectedCaseScript), "OnParticleCollision", null, typeof(GameHook), "Skip", null, on);
         }
 
         private static void MadePostfix(EjectedCaseScript __instance)
@@ -2312,8 +2266,6 @@ namespace DorsthTweaks
             try { if (__instance != null) UnityEngine.Object.Destroy(__instance.gameObject); }
             catch (Exception e) { DorsthTweaksPlugin.LogErrorOnce(e); }
         }
-
-        private static bool LandedPrefix() { return false; }
     }
 
     // ==================================================================== FPS and ping counters
@@ -2406,11 +2358,8 @@ namespace DorsthTweaks
             DorsthTweaksPlugin.Harmony.Patch(DorsthTweaksPlugin.Target(typeof(FirstPersonController), "Awake___UserLogic"), null, DorsthTweaksPlugin.Patch(typeof(TextColors), "PlayerPostfix"));
             DorsthTweaksPlugin.MinimalHudColor.Changed += ApplyHud;
             DorsthTweaksPlugin.PromptColor.Changed += ApplyPrompts;
-            DorsthTweaksPlugin.HidePickupPrompts.SettingChanged += (s, e) => ApplyPrompts();
-            DorsthTweaksPlugin.HideInteractionPrompts.SettingChanged += (s, e) => ApplyPrompts();
-            DorsthTweaksPlugin.PromptX.SettingChanged += (s, e) => ApplyPrompts();
-            DorsthTweaksPlugin.PromptY.SettingChanged += (s, e) => ApplyPrompts();
-            DorsthTweaksPlugin.PromptScale.SettingChanged += (s, e) => ApplyPrompts();
+            foreach (var hide in new[] { DorsthTweaksPlugin.HidePickupPrompts, DorsthTweaksPlugin.HideInteractionPrompts }) hide.SettingChanged += (s, e) => ApplyPrompts();
+            foreach (var place in new[] { DorsthTweaksPlugin.PromptX, DorsthTweaksPlugin.PromptY, DorsthTweaksPlugin.PromptScale }) place.SettingChanged += (s, e) => ApplyPrompts();
         }
 
         // The speedometer is in each map, not with the rest of the minimal HUD: the player finds it when it's made.
@@ -2567,26 +2516,19 @@ namespace DorsthTweaks
     {
         // by material id: every weapon has its own copies of its materials, and a kept reference would keep them all in memory
         private static readonly Dictionary<int, Color> Originals = new Dictionary<int, Color>();
-        private static AccessTools.FieldRef<ItemBehaviour, List<Material>> _materials;
-        private static int _outlineColor;
+        private static readonly AccessTools.FieldRef<ItemBehaviour, List<Material>> _materials = AccessTools.FieldRefAccess<ItemBehaviour, List<Material>>("hoveredObjectMat");
+        private static readonly int _outlineColor = Shader.PropertyToID("_Color_Outline");
 
         internal static void Install()
         {
-            _materials = AccessTools.FieldRefAccess<ItemBehaviour, List<Material>>("hoveredObjectMat");
-            _outlineColor = Shader.PropertyToID("_Color_Outline");
             // only hooked while the color isn't the default. Back to default: the outlines get their own color back at once
             GameHook.Add(typeof(ItemBehaviour), "OnFocus", null, typeof(WeaponHighlight), null, "FocusPostfix",
                 () => !DorsthTweaksPlugin.WeaponHighlightColor.IsDefault, -1, Priority.Last);
-            DorsthTweaksPlugin.WeaponHighlightColor.Changed += () =>
-            {
-                if (DorsthTweaksPlugin.WeaponHighlightColor.IsDefault) Restore();
-                GameHook.RefreshAll();
-            };
+            DorsthTweaksPlugin.WeaponHighlightColor.Changed += () => { if (DorsthTweaksPlugin.WeaponHighlightColor.IsDefault) Restore(); };
             // weapons of the last map are gone with it: only the colors of materials that still exist are kept
             Scenes.Loaded += (scene, mode) =>
             {
-                if (DorsthTweaksPlugin.WeaponHighlightColor.IsDefault || Originals.Count == 0) { Originals.Clear(); return; }
-                Scenes.PruneGoneMaterials(Originals);
+                if (Originals.Count > 0) Scenes.PruneGoneMaterials(Originals);
             };
         }
 
@@ -2605,7 +2547,6 @@ namespace DorsthTweaks
             try
             {
                 ColorSetting setting = DorsthTweaksPlugin.WeaponHighlightColor;
-                if (setting.IsDefault && Originals.Count == 0) return;
                 List<Material> materials = _materials(__instance);
                 if (materials == null) return;
                 foreach (Material m in materials)
@@ -2614,14 +2555,8 @@ namespace DorsthTweaks
                     int id = m.GetInstanceID();
                     if (!Originals.TryGetValue(id, out Color original))
                     {
-                        if (setting.IsDefault || !m.HasProperty(_outlineColor)) continue;
+                        if (!m.HasProperty(_outlineColor)) continue;
                         Originals[id] = original = m.GetColor(_outlineColor);
-                    }
-                    else if (setting.IsDefault)
-                    {
-                        m.SetColor(_outlineColor, original);
-                        Originals.Remove(id);
-                        continue;
                     }
                     m.SetColor(_outlineColor, setting.Like(original));
                 }
@@ -2646,7 +2581,6 @@ namespace DorsthTweaks
         {
             GameHook.Add(typeof(PauseManager), "WriteLog", new[] { typeof(string) }, typeof(JoinLine), "WriteLogPrefix", null,
                 () => !string.IsNullOrWhiteSpace(DorsthTweaksPlugin.JoinMessage.Value));
-            DorsthTweaksPlugin.JoinMessage.SettingChanged += (sender, args) => GameHook.RefreshAll();
         }
 
         private static void WriteLogPrefix(ref string text)
@@ -2690,12 +2624,9 @@ namespace DorsthTweaks
     {
         internal static void Install()
         {
-            GameHook.Add(typeof(CameraEffect), "TrigSup", null, typeof(NearMiss), "VignettePrefix", null,
+            GameHook.Add(typeof(CameraEffect), "TrigSup", null, typeof(GameHook), "Skip", null,
                 () => DorsthTweaksPlugin.HideNearMissVignette.Value);
-            DorsthTweaksPlugin.HideNearMissVignette.SettingChanged += (sender, args) => GameHook.RefreshAll();
         }
-
-        private static bool VignettePrefix() { return false; }
     }
 
     /// <summary>
@@ -2756,30 +2687,17 @@ namespace DorsthTweaks
     {
         private static readonly Func<bool> On = () => DorsthTweaksPlugin.ReduceUIAnimations.Value;
 
-        private static AccessTools.FieldRef<HUD, TMP_Text> _hudText;
-        private static AccessTools.FieldRef<HUD, PauseManager> _hudPause;
-        private static AccessTools.FieldRef<HUD, bool> _ammoRight, _ammoLeft;
-        private static AccessTools.FieldRef<HealthTween, TMP_Text> _healthText;
-        private static AccessTools.FieldRef<HealthTween, Color> _firstColor, _lastColor;
-        private static AccessTools.FieldRef<HUDTween, Transform> _hudUp, _hudDown;
-        private static AccessTools.FieldRef<HUDTween, bool> _slidIn;
-        private static AccessTools.FieldRef<HUDTween, ClientInstance> _client;
         private static int _healthShownBy, _healthShown = int.MinValue;
 
-        private static AccessTools.FieldRef<ButtonSizeTween, Vector3> _restScale;
-        private static AccessTools.FieldRef<ButtonSizeTween, bool> _scaleTextOnly, _scaleParent;
-        private static AccessTools.FieldRef<ButtonSizeTween, TextMeshProUGUI> _scaledText;
-        private static AccessTools.FieldRef<ModelButtonTween, Vector3> _modelRest;
-        private static AccessTools.FieldRef<ScaleTweenLoop, bool> _loopOnStart;
-        private static AccessTools.FieldRef<AlphaYoyo, TextMeshProUGUI> _yoyoText;
-        private static AccessTools.FieldRef<AlphaYoyo, Color> _yoyoColor;
-        private static AccessTools.FieldRef<AboubiPreviewLobby, bool> _runningIn;
-        private static MethodInfo _loopStart;
-
-        private struct ParticleState
-        {
-            public bool Emission, Playing;
-        }
+        private static readonly AccessTools.FieldRef<ButtonSizeTween, Vector3> _restScale = AccessTools.FieldRefAccess<ButtonSizeTween, Vector3>("initScale");
+        private static readonly AccessTools.FieldRef<ButtonSizeTween, bool> _scaleTextOnly = AccessTools.FieldRefAccess<ButtonSizeTween, bool>("scaleTextOnly");
+        private static readonly AccessTools.FieldRef<ButtonSizeTween, bool> _scaleParent = AccessTools.FieldRefAccess<ButtonSizeTween, bool>("parentScale");
+        private static readonly AccessTools.FieldRef<ButtonSizeTween, TextMeshProUGUI> _scaledText = AccessTools.FieldRefAccess<ButtonSizeTween, TextMeshProUGUI>("textChild");
+        private static readonly AccessTools.FieldRef<ModelButtonTween, Vector3> _modelRest = AccessTools.FieldRefAccess<ModelButtonTween, Vector3>("initialPosition");
+        private static readonly AccessTools.FieldRef<ScaleTweenLoop, bool> _loopOnStart = AccessTools.FieldRefAccess<ScaleTweenLoop, bool>("loopOnStart");
+        private static readonly AccessTools.FieldRef<AlphaYoyo, TextMeshProUGUI> _yoyoText = AccessTools.FieldRefAccess<AlphaYoyo, TextMeshProUGUI>("text");
+        private static readonly AccessTools.FieldRef<AlphaYoyo, Color> _yoyoColor = AccessTools.FieldRefAccess<AlphaYoyo, Color>("initialColor");
+        private static readonly MethodInfo _loopStart = DorsthTweaksPlugin.Target(typeof(ScaleTweenLoop), "Start");
 
         private static readonly Dictionary<Selectable, float> Fades = new Dictionary<Selectable, float>();
         private static readonly Dictionary<Toggle, Toggle.ToggleTransition> ToggleFades = new Dictionary<Toggle, Toggle.ToggleTransition>();
@@ -2790,28 +2708,6 @@ namespace DorsthTweaks
 
         internal static void Install()
         {
-            _hudText = AccessTools.FieldRefAccess<HUD, TMP_Text>("text");
-            _hudPause = AccessTools.FieldRefAccess<HUD, PauseManager>("pauseManager");
-            _ammoRight = AccessTools.FieldRefAccess<HUD, bool>("ammoRight");
-            _ammoLeft = AccessTools.FieldRefAccess<HUD, bool>("ammoLeft");
-            _healthText = AccessTools.FieldRefAccess<HealthTween, TMP_Text>("text");
-            _firstColor = AccessTools.FieldRefAccess<HealthTween, Color>("firstColor");
-            _lastColor = AccessTools.FieldRefAccess<HealthTween, Color>("lastColor");
-            _hudUp = AccessTools.FieldRefAccess<HUDTween, Transform>("hudUp");
-            _hudDown = AccessTools.FieldRefAccess<HUDTween, Transform>("hudDown");
-            _slidIn = AccessTools.FieldRefAccess<HUDTween, bool>("trigger");
-            _client = AccessTools.FieldRefAccess<HUDTween, ClientInstance>("clientScript");
-            _restScale = AccessTools.FieldRefAccess<ButtonSizeTween, Vector3>("initScale");
-            _scaleTextOnly = AccessTools.FieldRefAccess<ButtonSizeTween, bool>("scaleTextOnly");
-            _scaleParent = AccessTools.FieldRefAccess<ButtonSizeTween, bool>("parentScale");
-            _scaledText = AccessTools.FieldRefAccess<ButtonSizeTween, TextMeshProUGUI>("textChild");
-            _modelRest = AccessTools.FieldRefAccess<ModelButtonTween, Vector3>("initialPosition");
-            _loopOnStart = AccessTools.FieldRefAccess<ScaleTweenLoop, bool>("loopOnStart");
-            _yoyoText = AccessTools.FieldRefAccess<AlphaYoyo, TextMeshProUGUI>("text");
-            _yoyoColor = AccessTools.FieldRefAccess<AlphaYoyo, Color>("initialColor");
-            _runningIn = AccessTools.FieldRefAccess<AboubiPreviewLobby, bool>("isRunning");
-            _loopStart = DorsthTweaksPlugin.Target(typeof(ScaleTweenLoop), "Start");
-
             Type me = typeof(StaticUI);
             GameHook.Add(typeof(HUD), "Update", null, me, "AmmoPrefix", null, On);
             GameHook.Add(typeof(HealthTween), "Update", null, me, "HeartbeatPrefix", null, On);
@@ -2822,14 +2718,14 @@ namespace DorsthTweaks
             foreach (string m in new[] { "OnPointerEnter", "OnPointerExit", "OnSelect", "OnDeselect" })
                 GameHook.Add(typeof(ButtonSizeTween), m, null, me, null, "StayPostfix", On);
             foreach (string m in new[] { "Hover", "Leave", "Press", "Release" })
-                GameHook.Add(typeof(ModelButtonTween), m, null, me, "Skip", null, On);
+                GameHook.Add(typeof(ModelButtonTween), m, null, typeof(GameHook), "Skip", null, On);
             // pulsing, blinking, spinning
             GameHook.Add(typeof(ScaleTweenLoop), "Start", null, me, "LoopStartPrefix", null, On);
-            GameHook.Add(typeof(ScaleTweenLoop), "TempTween", null, me, "Skip", null, On);
-            GameHook.Add(typeof(AlphaYoyo), "Update", null, me, "Skip", null, On);
-            GameHook.Add(typeof(AboubiPreview), "Update", null, me, "Skip", null, On);
+            GameHook.Add(typeof(ScaleTweenLoop), "TempTween", null, typeof(GameHook), "Skip", null, On);
+            GameHook.Add(typeof(AlphaYoyo), "Update", null, typeof(GameHook), "Skip", null, On);
+            GameHook.Add(typeof(AboubiPreview), "Update", null, typeof(GameHook), "Skip", null, On);
             GameHook.Add(typeof(AboubiPreviewLobby), "Update", null, me, null, "LobbyPostfix", On);
-            GameHook.Add(typeof(MenuAnimation), "Update", null, me, "Skip", null, On);
+            GameHook.Add(typeof(MenuAnimation), "Update", null, typeof(GameHook), "Skip", null, On);
             GameHook.Add(typeof(Rotate), "Update", null, me, "SkipInMenu", null, On);
             // sliding panels
             foreach (string m in new[] { "ChangeState", "SetEnabled", "SetDisabled" })
@@ -2864,8 +2760,7 @@ namespace DorsthTweaks
             // everything they point to) in memory for the whole session.
             PruneGone();
             if (!On() || scene.name != Scenes.MainMenu) return;
-            try { Still(); }
-            catch (Exception e) { DorsthTweaksPlugin.LogErrorOnce(e); }
+            Still();
         }
 
         private static bool InMenu(Component c) { return c != null && Scenes.IsMenu(c.gameObject.scene); }
@@ -2889,7 +2784,7 @@ namespace DorsthTweaks
             foreach (Selectable s in Scenes.FindAll(typeof(Selectable)))
                 if (InMenu(s)) StillSelectable(s);
             foreach (ParticleSystem ps in Scenes.FindAll(typeof(ParticleSystem)))
-                if (InMainMenuScene(ps)) StillParticles(ps);
+                if (InMainMenuScene(ps)) ParticleState.Stop(ps, Particles, false);
             foreach (Renderer r in Scenes.FindAll(typeof(Renderer)))
             {
                 if (r is ParticleSystemRenderer || !InMainMenuScene(r)) continue;
@@ -2971,15 +2866,6 @@ namespace DorsthTweaks
             }
         }
 
-        private static void StillParticles(ParticleSystem ps)
-        {
-            if (Particles.ContainsKey(ps)) return;
-            ParticleSystem.EmissionModule emission = ps.emission;
-            Particles[ps] = new ParticleState { Emission = emission.enabled, Playing = ps.isPlaying };
-            emission.enabled = false;
-            ps.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
-        }
-
         private static void Restore()
         {
             foreach (KeyValuePair<Selectable, float> kv in Fades)
@@ -3004,22 +2890,12 @@ namespace DorsthTweaks
             foreach (KeyValuePair<TMP_InputField, float> kv in Carets)
                 if (kv.Key != null) kv.Key.caretBlinkRate = kv.Value;
             Carets.Clear();
-            foreach (KeyValuePair<ParticleSystem, ParticleState> kv in Particles)
-            {
-                ParticleSystem ps = kv.Key;
-                if (ps == null) continue;
-                ParticleSystem.EmissionModule emission = ps.emission;
-                emission.enabled = kv.Value.Emission;
-                if (kv.Value.Playing) ps.Play(false);
-            }
-            Particles.Clear();
+            ParticleState.Restore(Particles);
             Stills.Release(Stills.Menu);
             foreach (ScaleTweenLoop loop in StoppedLoops)
                 if (loop != null && loop.isActiveAndEnabled && !DOTween.IsTweening(loop.transform)) _loopStart.Invoke(loop, null);
             StoppedLoops.Clear();
         }
-
-        private static bool Skip() { return false; }
 
         private static bool SkipInMenu() { return !Scenes.InMainMenu(); }
 
@@ -3047,9 +2923,9 @@ namespace DorsthTweaks
         }
 
         /// <summary>Lobby player previews stop turning and face the front.</summary>
-        private static void LobbyPostfix(AboubiPreviewLobby __instance)
+        private static void LobbyPostfix(AboubiPreviewLobby __instance, bool ___isRunning)
         {
-            if (!_runningIn(__instance)) __instance.transform.forward = -Vector3.forward;
+            if (!___isRunning) __instance.transform.forward = -Vector3.forward;
         }
 
         /// <summary>A button that pulses for attention doesn't start; it's noted so it can start when this is turned off.</summary>
@@ -3129,18 +3005,14 @@ namespace DorsthTweaks
         }
 
         /// <summary>HUD.Update for the ammo counters: copy the ammo text, no tweens. Other counters run as normal.</summary>
-        private static bool AmmoPrefix(HUD __instance)
+        private static bool AmmoPrefix(TMP_Text ___text, PauseManager ___pauseManager, bool ___ammoRight, bool ___ammoLeft)
         {
             try
             {
-                bool right = _ammoRight(__instance), left = _ammoLeft(__instance);
-                if (!right && !left) return true;
-                PauseManager pm = _hudPause(__instance);
-                TMP_Text text = _hudText(__instance);
-                if (pm == null || text == null) return true;
+                if ((!___ammoRight && !___ammoLeft) || ___pauseManager == null || ___text == null) return true;
                 // every frame: only written when it changed, so the text isn't rebuilt for nothing
-                string ammo = right ? pm.rightGunAmmo.text : pm.leftGunAmmo.text;
-                if (text.text != ammo) text.text = ammo;
+                string ammo = ___ammoRight ? ___pauseManager.rightGunAmmo.text : ___pauseManager.leftGunAmmo.text;
+                if (___text.text != ammo) ___text.text = ammo;
                 return false;
             }
             catch (Exception e)
@@ -3151,17 +3023,16 @@ namespace DorsthTweaks
         }
 
         /// <summary>HealthTween.Update: the health number without the heartbeat, only rewritten when it changes.</summary>
-        private static bool HeartbeatPrefix(HealthTween __instance)
+        private static bool HeartbeatPrefix(HealthTween __instance, TMP_Text ___text)
         {
             try
             {
-                TMP_Text text = _healthText(__instance);
-                if (text == null) return true;
+                if (___text == null) return true;
                 int value = (int)Mathf.Ceil(__instance.health / 4f * 100f);
                 int id = __instance.GetInstanceID();
                 if (value != _healthShown || id != _healthShownBy)
                 {
-                    text.text = value.ToString(CultureInfo.InvariantCulture);
+                    ___text.text = value.ToString(CultureInfo.InvariantCulture);
                     _healthShown = value;
                     _healthShownBy = id;
                 }
@@ -3175,18 +3046,17 @@ namespace DorsthTweaks
         }
 
         /// <summary>HealthTween.ChangeState: the health color change without the bounce.</summary>
-        private static bool HealthChangePrefix(HealthTween __instance)
+        private static bool HealthChangePrefix(HealthTween __instance, TMP_Text ___text, Color ___firstColor, Color ___lastColor)
         {
             try
             {
-                TMP_Text text = _healthText(__instance);
-                if (text == null) return true;
+                if (___text == null) return true;
                 __instance.transform.DOKill();
                 __instance.transform.localScale = Vector3.one;
-                Color color = Color.Lerp(_firstColor(__instance), _lastColor(__instance), 1f - __instance.health / 4f);
-                text.color = color;
-                text.fontSharedMaterial.SetColor(ShaderUtilities.ID_GlowColor, color);
-                text.outlineColor = color;
+                Color color = Color.Lerp(___firstColor, ___lastColor, 1f - __instance.health / 4f);
+                ___text.color = color;
+                ___text.fontSharedMaterial.SetColor(ShaderUtilities.ID_GlowColor, color);
+                ___text.outlineColor = color;
                 _healthShown = int.MinValue; // rewrite the number next frame
                 return false;
             }
@@ -3198,16 +3068,15 @@ namespace DorsthTweaks
         }
 
         /// <summary>HUDTween.Update: the HUD appears in place at round start instead of sliding in.</summary>
-        private static bool SlideInPrefix(HUDTween __instance)
+        private static bool SlideInPrefix(Transform ___hudUp, Transform ___hudDown, ClientInstance ___clientScript, ref bool ___trigger)
         {
             try
             {
-                ClientInstance client = _client(__instance);
-                if (client != null && client.nonSteamworksTransport) Snap(__instance);
-                if (!_slidIn(__instance) && PauseManager.Instance != null && PauseManager.Instance.onStartRoundScreen)
+                if (___clientScript != null && ___clientScript.nonSteamworksTransport) Snap(___hudUp, ___hudDown);
+                if (!___trigger && PauseManager.Instance != null && PauseManager.Instance.onStartRoundScreen)
                 {
-                    _slidIn(__instance) = true;
-                    Snap(__instance);
+                    ___trigger = true;
+                    Snap(___hudUp, ___hudDown);
                 }
                 return false;
             }
@@ -3218,11 +3087,11 @@ namespace DorsthTweaks
             }
         }
 
-        private static bool MoveUpPrefix(HUDTween __instance)
+        private static bool MoveUpPrefix(Transform ___hudUp, Transform ___hudDown)
         {
             try
             {
-                Snap(__instance);
+                Snap(___hudUp, ___hudDown);
                 return false;
             }
             catch (Exception e)
@@ -3233,10 +3102,10 @@ namespace DorsthTweaks
         }
 
         // called every frame offline: nothing made, and only a part not already in place is touched
-        private static void Snap(HUDTween tween)
+        private static void Snap(Transform up, Transform down)
         {
-            SnapPart(_hudUp(tween));
-            SnapPart(_hudDown(tween));
+            SnapPart(up);
+            SnapPart(down);
         }
 
         private static void SnapPart(Transform t)
@@ -3355,14 +3224,11 @@ namespace DorsthTweaks
                 // and its scripts' leftovers make each garbage collection longer. While the map is still settling, so the
                 // moment it takes is part of loading. Not on every round: on the same map there's little to free and it
                 // froze the game for up to a few hundred ms, and no garbage collection of its own on top. Always on.
-                try { Quality.BeforeUnload(); }
-                catch (Exception e) { DorsthTweaksPlugin.LogErrorOnce(e); }
-                try { Effects.ReleasePrefabLights(); }
-                catch (Exception e) { DorsthTweaksPlugin.LogErrorOnce(e); }
+                DorsthTweaksPlugin.Safe(Quality.BeforeUnload);
+                DorsthTweaksPlugin.Safe(Effects.ReleasePrefabLights);
                 EffectPrefabs.Forget();
                 // the long sounds stay (see KeptSounds): freed here, the game decodes them again at a later map
-                try { KeptSounds.Keep(); }
-                catch (Exception e) { DorsthTweaksPlugin.LogErrorOnce(e); }
+                DorsthTweaksPlugin.Safe(KeptSounds.Keep);
                 float t0 = Time.realtimeSinceStartup;
                 AsyncOperation unload = null;
                 try { unload = Resources.UnloadUnusedAssets(); } catch (Exception e) { DorsthTweaksPlugin.LogErrorOnce(e); }
@@ -3370,13 +3236,11 @@ namespace DorsthTweaks
                 DorsthTweaksPlugin.Note("Last map's leftovers freed in " + ((Time.realtimeSinceStartup - t0) * 1000f).ToString("F0", CultureInfo.InvariantCulture) + " ms");
             }
             Settled = true;
-            try { Stills.ForgetGone(); }
-            catch (Exception e) { DorsthTweaksPlugin.LogErrorOnce(e); }
-            try { Quality.AfterLoad(); } catch (Exception e) { DorsthTweaksPlugin.LogErrorOnce(e); }
-            try { Effects.AfterLoad(); } catch (Exception e) { DorsthTweaksPlugin.LogErrorOnce(e); }
+            DorsthTweaksPlugin.Safe(Stills.ForgetGone);
+            DorsthTweaksPlugin.Safe(Quality.AfterLoad);
+            DorsthTweaksPlugin.Safe(Effects.AfterLoad);
             // DorsthTweaks' own: the resized hitmarker pictures, made now instead of on the first hit (always, it's cheap)
-            try { Hitmarkers.Prepare(); }
-            catch (Exception e) { DorsthTweaksPlugin.LogErrorOnce(e); }
+            DorsthTweaksPlugin.Safe(() => Hitmarkers.Prepare());
             if (!DorsthTweaksPlugin.Fewer) yield break;
             try
             {
@@ -3544,18 +3408,9 @@ namespace DorsthTweaks
                 var camGo = new GameObject("DorsthTweaks warm up camera");
                 camGo.hideFlags = HideFlags.HideAndDontSave;
                 camGo.transform.SetParent(holder.transform, false);
-                var cam = camGo.AddComponent<Camera>();
-                cam.enabled = false;
-                Camera main = Camera.main;
-                if (main != null) cam.CopyFrom(main);
-                camGo.transform.SetPositionAndRotation(at, Quaternion.identity);
-                cam.cullingMask = ~0;
-                cam.fieldOfView = 90f;
-                cam.nearClipPlane = 0.05f;
-                cam.farClipPlane = 30f;
-                cam.useOcclusionCulling = false;
                 rt = RenderTexture.GetTemporary(64, 64, 24);
-                cam.targetTexture = rt;
+                Camera cam = HiddenCamera(camGo, at, ~0, rt);
+                cam.fieldOfView = 90f;
                 cam.Render();
                 cam.targetTexture = null;
             }
@@ -3564,6 +3419,22 @@ namespace DorsthTweaks
                 if (rt != null) RenderTexture.ReleaseTemporary(rt);
                 UnityEngine.Object.Destroy(holder);
             }
+        }
+
+        // a camera that draws like yours, but only when told to and into rt
+        private static Camera HiddenCamera(GameObject on, Vector3 at, int mask, RenderTexture rt)
+        {
+            var cam = on.AddComponent<Camera>();
+            cam.enabled = false;
+            Camera main = Camera.main;
+            if (main != null) cam.CopyFrom(main);
+            on.transform.SetPositionAndRotation(at, Quaternion.identity);
+            cam.cullingMask = mask;
+            cam.nearClipPlane = 0.05f;
+            cam.farClipPlane = 30f;
+            cam.useOcclusionCulling = false;
+            cam.targetTexture = rt;
+            return cam;
         }
 
         private static bool IsUnity(MonoBehaviour b)
@@ -3623,8 +3494,9 @@ namespace DorsthTweaks
         /// </summary>
         private static void Models()
         {
-            var parts = new List<KeyValuePair<Mesh, Material>>();
-            var subs = new List<int>();
+            Vector3 at = new Vector3(0f, -10000f, 0f);
+            Matrix4x4 place = Matrix4x4.TRS(at + Vector3.forward * 3f, Quaternion.identity, Vector3.one * 0.1f);
+            var cb = new CommandBuffer { name = "DorsthTweaks warm up parts" };
             var roots = new List<GameObject>();
             foreach (Weapon w in Found.Of(typeof(Weapon))) if (w != null && !w.gameObject.scene.IsValid()) roots.Add(w.gameObject);
             foreach (FirstPersonController p in Found.Of(typeof(FirstPersonController))) if (p != null && !p.gameObject.scene.IsValid()) roots.Add(p.gameObject);
@@ -3645,37 +3517,15 @@ namespace DorsthTweaks
                         if (mats[i] == null) continue;
                         long key = ((long)mesh.GetInstanceID() << 32) ^ (uint)mats[i].GetInstanceID();
                         if (!ModelsWarmed.Add(key)) continue;
-                        parts.Add(new KeyValuePair<Mesh, Material>(mesh, mats[i]));
-                        subs.Add(i);
+                        for (int pass = 0; pass < mats[i].passCount; pass++) cb.DrawMesh(mesh, place, mats[i], i, pass);
                     }
                 }
             }
-            if (parts.Count == 0) return;
+            if (cb.sizeInBytes == 0) { cb.Release(); return; }
             var holder = new GameObject("DorsthTweaks warm up parts");
             holder.hideFlags = HideFlags.HideAndDontSave;
-            Vector3 at = new Vector3(0f, -10000f, 0f);
-            var cam = holder.AddComponent<Camera>();
-            cam.enabled = false;
-            Camera main = Camera.main;
-            if (main != null) cam.CopyFrom(main);
-            holder.transform.SetPositionAndRotation(at, Quaternion.identity);
-            cam.cullingMask = 0;
-            cam.nearClipPlane = 0.05f;
-            cam.farClipPlane = 30f;
-            cam.useOcclusionCulling = false;
             var rt = RenderTexture.GetTemporary(64, 64, 24);
-            cam.targetTexture = rt;
-            var cb = new CommandBuffer { name = "DorsthTweaks warm up parts" };
-            Matrix4x4 place = Matrix4x4.TRS(at + Vector3.forward * 3f, Quaternion.identity, Vector3.one * 0.1f);
-            for (int i = 0; i < parts.Count; i++)
-            {
-                try
-                {
-                    Material m = parts[i].Value;
-                    for (int pass = 0; pass < m.passCount; pass++) cb.DrawMesh(parts[i].Key, place, m, subs[i], pass);
-                }
-                catch (Exception ex) { DorsthTweaksPlugin.LogErrorOnce(ex); }
-            }
+            Camera cam = HiddenCamera(holder, at, 0, rt);
             RenderOnce(cam, cb, rt, holder);
         }
 
@@ -4151,8 +4001,6 @@ namespace DorsthTweaks
                 || name.IndexOf("Debris", StringComparison.OrdinalIgnoreCase) >= 0;
         }
         private static readonly List<Renderer> Hidden = new List<Renderer>();
-        private static AccessTools.FieldRef<UnityStandardAssets.Effects.FireLight, Light> _fireLight;
-        private static AccessTools.FieldRef<UnityStandardAssets.Effects.FireLight, bool> _burning;
 
         internal static void Install()
         {
@@ -4161,7 +4009,7 @@ namespace DorsthTweaks
             foreach (MethodInfo m in AccessTools.GetDeclaredMethods(typeof(FirstPersonController)))
                 if (m.Name.StartsWith("RpcLogic___SpawnVFXObservers_", StringComparison.Ordinal))
                 {
-                    GameHook.Add(typeof(FirstPersonController), m.Name, null, me, "Skip", null, On, Priority.First);
+                    GameHook.Add(typeof(FirstPersonController), m.Name, null, typeof(GameHook), "Skip", null, On, Priority.First);
                     dust++;
                 }
             if (dust == 0) GameHook.Missing.Add("FirstPersonController.SpawnVFXObservers");
@@ -4169,22 +4017,18 @@ namespace DorsthTweaks
             // a light fade still runs (it can be what removes its effect at the end), its light just stays off
             GameHook.Add(typeof(CFX_LightIntensityFade), "OnEnable", null, me, null, "DarkPostfix", On);
             // a blade's trail only shows while it swings: your own swing, and other players' (their swing's effect)
-            _fireTimer = AccessTools.FieldRefAccess<MeleeWeapon, float>("fireTimer");
             GameHook.Add(typeof(MeleeWeapon), "Fire", null, me, "SwingPrefix", "SwingPostfix", On);
             foreach (MethodInfo m in AccessTools.GetDeclaredMethods(typeof(MeleeWeapon)))
                 if (m.Name.StartsWith("RpcLogic___ShootObserversEffect_", StringComparison.Ordinal))
                     GameHook.Add(typeof(MeleeWeapon), m.Name, null, me, null, "SwungPostfix", On);
             Host.Add<SwingClock>();
             // a broken pane of glass makes no pieces (see GlassPrefix)
-            _glassSound = AccessTools.FieldRefAccess<ShatterableGlass, AudioSource>("SoundEmitter");
             GameHook.Add(typeof(ShatterableGlass), "Shatter", new[] { typeof(Vector2), typeof(Vector3) }, me, "GlassPrefix", null, On);
             // chunks shot off scenery, and broken pots (see ChunkPrefix)
             GameHook.Add(typeof(DetachableObject), "Detach", null, me, "ChunkPrefix", null, On);
             GameHook.Add(typeof(Pot), "Die", null, me, "PotPrefix", null, On);
             GameHook.Add(typeof(CFX_LightIntensityFade), "Update", null, me, null, "DarkPostfix", On);
             GameHook.Add(typeof(WFX_LightFlicker), "Start", null, me, "FlickerPrefix", null, On);
-            _fireLight = AccessTools.FieldRefAccess<UnityStandardAssets.Effects.FireLight, Light>("m_Light");
-            _burning = AccessTools.FieldRefAccess<UnityStandardAssets.Effects.FireLight, bool>("m_Burning");
             GameHook.Add(typeof(UnityStandardAssets.Effects.FireLight), "Update", null, me, "FirePrefix", null, On);
             // every kind of kill (guns, explosives, props) has its own KillShockWave that greys the screen out
             foreach (Type t in AccessTools.GetTypesFromAssembly(typeof(Weapon).Assembly))
@@ -4212,14 +4056,13 @@ namespace DorsthTweaks
         // breaks as in the game (its picture and colliders go, the sound plays, the object goes when the sound is over)
         // but no pieces are made. A pane that only cracks and stays (ShatterButNotBreak) is left to the game: its pieces
         // are the pane.
-        private static AccessTools.FieldRef<ShatterableGlass, AudioSource> _glassSound;
 
-        private static bool GlassPrefix(ShatterableGlass __instance)
+        private static bool GlassPrefix(ShatterableGlass __instance, AudioSource ___SoundEmitter)
         {
             try
             {
                 if (__instance.ShatterButNotBreak) return true;
-                AudioSource sound = _glassSound(__instance);
+                AudioSource sound = ___SoundEmitter;
                 GameObject g = __instance.gameObject;
                 if (sound != null) sound.Play();
                 Renderer r = g.GetComponent<Renderer>(); if (r != null) UnityEngine.Object.Destroy(r);
@@ -4402,7 +4245,6 @@ namespace DorsthTweaks
             return owner.Replace("(Clone)", "").Trim() + "/" + ps.name;
         }
         private static readonly Dictionary<ParticleSystem, float> Swinging = new Dictionary<ParticleSystem, float>();
-        private static AccessTools.FieldRef<MeleeWeapon, float> _fireTimer;
         private const float SwingShown = 0.6f;
         // the light of each light fade (asked for every frame it runs), and the flickers that were never started
         private static readonly Dictionary<int, Light> FadeLights = new Dictionary<int, Light>();
@@ -4473,15 +4315,12 @@ namespace DorsthTweaks
             }
         }
 
-        private static void SwingPrefix(MeleeWeapon __instance, out float __state)
-        {
-            __state = __instance != null && _fireTimer != null ? _fireTimer(__instance) : 1f;
-        }
+        private static void SwingPrefix(float ___fireTimer, out float __state) { __state = ___fireTimer; }
 
         // a swing started: the wait between swings was over and now runs again
-        private static void SwingPostfix(MeleeWeapon __instance, float __state)
+        private static void SwingPostfix(MeleeWeapon __instance, float ___fireTimer, float __state)
         {
-            try { if (__state <= 0f && _fireTimer(__instance) > 0f) Show(__instance); }
+            try { if (__state <= 0f && ___fireTimer > 0f) Show(__instance); }
             catch (Exception e) { DorsthTweaksPlugin.LogErrorOnce(e); }
         }
 
@@ -4568,8 +4407,6 @@ namespace DorsthTweaks
             catch (Exception e) { DorsthTweaksPlugin.LogErrorOnce(e); }
         }
 
-        private static bool Skip() { return false; }
-
         // the gun is still put away as the game does, only without its puff
         private static bool DespawnPrefix(Weapon __instance)
         {
@@ -4600,13 +4437,12 @@ namespace DorsthTweaks
         }
 
         // a fire's light stays at its middle brightness and in its place instead of flickering
-        private static bool FirePrefix(UnityStandardAssets.Effects.FireLight __instance)
+        private static bool FirePrefix(UnityStandardAssets.Effects.FireLight __instance, Light ___m_Light, bool ___m_Burning)
         {
             try
             {
-                Light l = _fireLight(__instance);
-                if (l == null || !_burning(__instance)) return false;
-                if (l.intensity != 1f) l.intensity = 1f;
+                if (___m_Light == null || !___m_Burning) return false;
+                if (___m_Light.intensity != 1f) ___m_Light.intensity = 1f;
                 if (__instance.transform.localPosition != Vector3.up) __instance.transform.localPosition = Vector3.up;
             }
             catch (Exception e) { DorsthTweaksPlugin.LogErrorOnce(e); }
@@ -4631,8 +4467,7 @@ namespace DorsthTweaks
         private static bool On() { return DorsthTweaksPlugin.Fewer; }
 
         private static readonly HashSet<Animator> Culled = new HashSet<Animator>();
-        private static readonly HashSet<ParticleSystemRenderer> ParticlesOff = new HashSet<ParticleSystemRenderer>();
-        private static readonly HashSet<Renderer> RaysOff = new HashSet<Renderer>();
+        private static readonly HashSet<Renderer> NotDrawn = new HashSet<Renderer>();
         // light rays and shafts some maps draw as see-through meshes (the sun's beams through fog)
         private static readonly Regex RayWords = new Regex(
             @"god ?rays?|light ?rays?|light ?shafts?|sun ?shafts?|sun ?beams?|light ?beams?|volumetric|shaft|lightcone|light ?cone",
@@ -4663,8 +4498,7 @@ namespace DorsthTweaks
                 Owned.Clear();
                 LayersOff.RemoveWhere(x => x == null);
                 Culled.RemoveWhere(x => x == null);
-                ParticlesOff.RemoveWhere(x => x == null);
-                RaysOff.RemoveWhere(x => x == null);
+                NotDrawn.RemoveWhere(x => x == null);
                 Scenes.PruneGone(GunCams);
                 // (not for FishNet's holder scene, which loads along with every map)
                 if (On() && !Scenes.IsMenu(scene) && scene.name != "MovedObjectsHolder") Host.Run(Scans());
@@ -4723,7 +4557,7 @@ namespace DorsthTweaks
                 if (a.cullingMode == AnimatorCullingMode.AlwaysAnimate && !Mine(a) && a.GetComponentInChildren<Collider>(true) == null) { a.cullingMode = AnimatorCullingMode.CullUpdateTransforms; Culled.Add(a); }
             // (an effect that's kept to be used again is the game's own, made by a gun: left alone)
             foreach (ParticleSystemRenderer r in UnityEngine.Object.FindObjectsOfType<ParticleSystemRenderer>())
-                if (r.enabled && !Mine(r) && !ShotEffects.IsKept(r.transform.root.gameObject)) { r.enabled = false; ParticlesOff.Add(r); }
+                if (r.enabled && !Mine(r) && !ShotEffects.IsKept(r.transform.root.gameObject)) { r.enabled = false; NotDrawn.Add(r); }
             // light rays: see-through map meshes named for it (their object, material or shader)
             foreach (MeshRenderer r in UnityEngine.Object.FindObjectsOfType<MeshRenderer>())
             {
@@ -4733,7 +4567,7 @@ namespace DorsthTweaks
                 int id = m.GetInstanceID();
                 if (!RayMaterial.TryGetValue(id, out bool rays))
                     RayMaterial[id] = rays = RayWords.IsMatch(m.name) || (m.shader != null && RayWords.IsMatch(m.shader.name));
-                if (rays || RayWords.IsMatch(r.name)) { r.enabled = false; RaysOff.Add(r); }
+                if (rays || RayWords.IsMatch(r.name)) { r.enabled = false; NotDrawn.Add(r); }
             }
         }
 
@@ -4779,10 +4613,8 @@ namespace DorsthTweaks
         {
             foreach (var a in Culled) if (a != null) a.cullingMode = AnimatorCullingMode.AlwaysAnimate;
             Culled.Clear();
-            foreach (var r in ParticlesOff) if (r != null) r.enabled = true;
-            ParticlesOff.Clear();
-            foreach (var r in RaysOff) if (r != null) r.enabled = true;
-            RaysOff.Clear();
+            foreach (var r in NotDrawn) if (r != null) r.enabled = true;
+            NotDrawn.Clear();
             Small();
         }
     }
@@ -4821,7 +4653,7 @@ namespace DorsthTweaks
             // copies still waiting to be made were for the map that's going
             _run++;
             Queue.Clear();
-            if (Swapped.Count > 0 || Originals.Count > 0) Release();
+            Release();
         }
 
         /// <summary>
@@ -4831,9 +4663,7 @@ namespace DorsthTweaks
         /// </summary>
         internal static void AfterLoad()
         {
-            if (Swapped.Count == 0 && DorsthTweaksPlugin.LowerTextures.Value <= 0) return;
-            Swapped.RemoveAll(sw => sw.Mat == null);
-            DorsthTweaksPlugin.Safe(ApplyLower);
+            if (DorsthTweaksPlugin.LowerTextures.Value > 0) DorsthTweaksPlugin.Safe(ApplyLower);
         }
 
         // the game just set its own values: those are the ones to keep now
@@ -4891,7 +4721,6 @@ namespace DorsthTweaks
         // a texture's id to its copy (null: it has no smaller version). Kept from map to map; by id, so the texture
         // itself isn't held on to
         private static readonly Dictionary<int, Texture2D> Copies = new Dictionary<int, Texture2D>();
-        private static readonly HashSet<int> CopyIds = new HashSet<int>();
         // a copy's id to the texture it was made from. Only while materials hold the copy: this does hold the texture,
         // so it's emptied before a map is freed (Release)
         private static readonly Dictionary<int, Texture2D> Originals = new Dictionary<int, Texture2D>();
@@ -4906,7 +4735,6 @@ namespace DorsthTweaks
         private static readonly HashSet<int> Fresh = new HashSet<int>();
         private static readonly List<int> Drop = new List<int>();
         private struct Swap { public Material Mat; public int Prop; public Texture2D Own; }
-        private static readonly List<Swap> Swapped = new List<Swap>();
         // places waiting for a copy that has to be made first
         private static readonly List<Swap> Queue = new List<Swap>();
         // copies made in one frame at most: making all of a map's at once was one frame of about 120 ms
@@ -4926,13 +4754,6 @@ namespace DorsthTweaks
             }
         }
 
-        private static bool UnderCanvas(Transform t)
-        {
-            for (; t != null; t = t.parent)
-                if (t.GetComponent<Canvas>() != null) return true;
-            return false;
-        }
-
         // everything the menus, HUD and fonts draw with
         private static void UiParts(HashSet<Texture> textures, HashSet<Material> materials)
         {
@@ -4942,7 +4763,7 @@ namespace DorsthTweaks
                 {
                     if (r == null) continue;
                     GameObject go = r.gameObject;
-                    if (go.layer != 5 && go.GetComponent<TMP_Text>() == null && !UnderCanvas(go.transform)) continue;
+                    if (go.layer != 5 && go.GetComponent<TMP_Text>() == null && go.GetComponentInParent<Canvas>(true) == null) continue;
                     foreach (Material m in r.sharedMaterials) if (m != null) { materials.Add(m); AddTextures(m, textures); }
                 }
                 catch (Exception ex) { DorsthTweaksPlugin.LogErrorOnce(ex); }
@@ -5015,7 +4836,7 @@ namespace DorsthTweaks
                         if (t == null) continue;
                         int id = t.GetInstanceID();
                         // already a copy in that place: the texture it was made from is still in use
-                        if (CopyIds.Contains(id)) { int own; if (OwnIdOf.TryGetValue(id, out own)) Used.Add(own); continue; }
+                        if (OwnIdOf.TryGetValue(id, out int own)) { Used.Add(own); continue; }
                         if (uiTextures.Contains(t)) continue;
                         Used.Add(id);
                         if (!Kept(t, id, out Texture2D copy))
@@ -5028,7 +4849,6 @@ namespace DorsthTweaks
                         if (copy == null) continue;
                         m.SetTexture(prop, copy);
                         Originals[copy.GetInstanceID()] = t;
-                        Swapped.Add(new Swap { Mat = m, Prop = prop, Own = t });
                         swapped++;
                     }
                 }
@@ -5071,7 +4891,6 @@ namespace DorsthTweaks
             if ((object)made != null)
             {
                 int cid = made.GetInstanceID();
-                CopyIds.Remove(cid);
                 OwnIdOf.Remove(cid);
                 Originals.Remove(cid);
                 if (made) UnityEngine.Object.Destroy(made);
@@ -5102,7 +4921,6 @@ namespace DorsthTweaks
                         if (copy == null) continue;
                         q.Mat.SetTexture(q.Prop, copy);
                         Originals[copy.GetInstanceID()] = q.Own;
-                        Swapped.Add(q);
                     }
                     catch (Exception ex) { DorsthTweaksPlugin.LogErrorOnce(ex); }
                 }
@@ -5162,7 +4980,7 @@ namespace DorsthTweaks
             }
             Copies[id] = copy;
             Note(t, id);
-            if (copy != null) { CopyIds.Add(copy.GetInstanceID()); OwnIdOf[copy.GetInstanceID()] = id; }
+            if (copy != null) OwnIdOf[copy.GetInstanceID()] = id;
             return copy;
         }
 
@@ -5178,15 +4996,9 @@ namespace DorsthTweaks
         /// </summary>
         private static void Release()
         {
-            foreach (Swap sw in Swapped)
-            {
-                try { if (sw.Mat != null && sw.Own != null && sw.Mat.GetTexture(sw.Prop) is Texture2D now && CopyIds.Contains(now.GetInstanceID())) sw.Mat.SetTexture(sw.Prop, sw.Own); }
-                catch (Exception ex) { DorsthTweaksPlugin.LogErrorOnce(ex); }
-            }
-            Swapped.Clear();
-            // a gun or player that came in after the swap made its own copy of the material, with the smaller texture
-            // in it: those get theirs back too, before the smaller ones are thrown away (they'd draw broken textures
-            // until the gun came back otherwise)
+            // every material there is, not only the ones swapped here: a gun or player that came in after the swap made its own
+            // copy of the material, with the smaller texture in it. Those get theirs back too, before the smaller ones are
+            // thrown away (they'd draw broken textures until the gun came back otherwise)
             if (Originals.Count > 0)
                 foreach (Material m in Resources.FindObjectsOfTypeAll<Material>())
                 {
@@ -5212,7 +5024,6 @@ namespace DorsthTweaks
             Release();
             foreach (Texture2D c in Copies.Values) if (c) UnityEngine.Object.Destroy(c);
             Copies.Clear();
-            CopyIds.Clear();
             OwnIdOf.Clear();
             ShapeOf.Clear();
         }
@@ -5226,36 +5037,24 @@ namespace DorsthTweaks
     ///
     /// Reduce VFX+, still textures: in maps, animated materials get their speed settings zeroed, the water scripts stop, the water drops
     /// its reflection and refraction cameras (each one renders the scene again every frame, which is where most of the FPS
-    /// comes from), light beam noise and the sky stop. All of it comes back when it's turned off.
+    /// comes from) and the sky stop. All of it comes back when it's turned off.
     /// </summary>
     internal static class World
     {
         private static readonly Func<bool> Textures = () => DorsthTweaksPlugin.Fewer;
 
-        private struct BeamNoise
-        {
-            public bool UseGlobal;
-            public Vector3 Local;
-        }
-
-        private struct RainState
-        {
-            public bool Emission, Drawn, Playing;
-        }
-
         private static readonly Dictionary<Water, Water.WaterMode> WaterModes = new Dictionary<Water, Water.WaterMode>();
         private static readonly List<PlanarReflection> Reflections = new List<PlanarReflection>();
-        private static readonly Dictionary<VLB.VolumetricLightBeam, BeamNoise> Beams = new Dictionary<VLB.VolumetricLightBeam, BeamNoise>();
-        private static readonly Dictionary<ParticleSystem, RainState> RainParticles = new Dictionary<ParticleSystem, RainState>();
+        private static readonly Dictionary<ParticleSystem, ParticleState> RainParticles = new Dictionary<ParticleSystem, ParticleState>();
         private static readonly List<AudioSource> RainSounds = new List<AudioSource>();
 
         internal static void Install()
         {
             Type me = typeof(World);
-            GameHook.Add(typeof(Water), "Update", null, me, "Skip", null, Textures);
-            GameHook.Add(typeof(WaterBasic), "Update", null, me, "Skip", null, Textures);
-            GameHook.Add(typeof(PlanarReflection), "WaterTileBeingRendered", null, me, "Skip", null, Textures);
-            GameHook.Add(typeof(Wobble), "Update", null, me, "Skip", null, Textures);
+            GameHook.Add(typeof(Water), "Update", null, typeof(GameHook), "Skip", null, Textures);
+            GameHook.Add(typeof(WaterBasic), "Update", null, typeof(GameHook), "Skip", null, Textures);
+            GameHook.Add(typeof(PlanarReflection), "WaterTileBeingRendered", null, typeof(GameHook), "Skip", null, Textures);
+            GameHook.Add(typeof(Wobble), "Update", null, typeof(GameHook), "Skip", null, Textures);
             GameHook.Add(typeof(DF_SkyRotation), "Update", null, me, "SkyPrefix", null,
                 () => DorsthTweaksPlugin.Fewer || DorsthTweaksPlugin.ReduceUIAnimations.Value);
 
@@ -5275,8 +5074,6 @@ namespace DorsthTweaks
             };
         }
 
-        private static bool Skip() { return false; }
-
         /// <summary>The active scene's sky stands still: in the menus with Reduce UI Animations, in maps with Reduce VFX+.</summary>
         internal static void StillSky()
         {
@@ -5294,14 +5091,9 @@ namespace DorsthTweaks
 
         private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
         {
-            try
-            {
-                if (Scenes.IsMenu(scene)) return;
-                if (DorsthTweaksPlugin.Fewer) RemoveRain(scene);
-                if (!Textures()) return;
-                StillTextures(scene);
-            }
-            catch (Exception e) { DorsthTweaksPlugin.LogErrorOnce(e); }
+            if (!Textures() || Scenes.IsMenu(scene)) return;
+            RemoveRain(scene);
+            StillTextures(scene);
         }
 
         private static void ApplyTextures()
@@ -5320,7 +5112,6 @@ namespace DorsthTweaks
         private static void StillTextures(Scene? only)
         {
             Scenes.PruneGone(WaterModes);
-            Scenes.PruneGone(Beams);
             Reflections.RemoveAll(p => p == null);
             foreach (Renderer r in Scenes.FindAll(typeof(Renderer)))
             {
@@ -5340,14 +5131,6 @@ namespace DorsthTweaks
                 p.enabled = false; // also switches the water shader to its simple look
                 Reflections.Add(p);
             }
-            foreach (VLB.VolumetricLightBeam b in Scenes.FindAll(typeof(VLB.VolumetricLightBeam)))
-            {
-                if (!InMap(b, only) || Beams.ContainsKey(b) || b.noiseMode == VLB.NoiseMode.Disabled) continue;
-                Beams[b] = new BeamNoise { UseGlobal = b.noiseVelocityUseGlobal, Local = b.noiseVelocityLocal };
-                b.noiseVelocityUseGlobal = false;
-                b.noiseVelocityLocal = Vector3.zero;
-                b.UpdateAfterManualPropertyChange();
-            }
         }
 
         private static void RestoreTextures()
@@ -5359,15 +5142,6 @@ namespace DorsthTweaks
             foreach (PlanarReflection p in Reflections)
                 if (p != null) p.enabled = true;
             Reflections.Clear();
-            foreach (KeyValuePair<VLB.VolumetricLightBeam, BeamNoise> kv in Beams)
-            {
-                VLB.VolumetricLightBeam b = kv.Key;
-                if (b == null) continue;
-                b.noiseVelocityUseGlobal = kv.Value.UseGlobal;
-                b.noiseVelocityLocal = kv.Value.Local;
-                b.UpdateAfterManualPropertyChange();
-            }
-            Beams.Clear();
         }
 
         private static void ApplyRain()
@@ -5377,17 +5151,7 @@ namespace DorsthTweaks
                 RemoveRain(null);
                 return;
             }
-            foreach (KeyValuePair<ParticleSystem, RainState> kv in RainParticles)
-            {
-                ParticleSystem ps = kv.Key;
-                if (ps == null) continue;
-                ParticleSystem.EmissionModule emission = ps.emission;
-                emission.enabled = kv.Value.Emission;
-                var drawn = ps.GetComponent<ParticleSystemRenderer>();
-                if (drawn != null) drawn.enabled = kv.Value.Drawn;
-                if (kv.Value.Playing) ps.Play(false);
-            }
-            RainParticles.Clear();
+            ParticleState.Restore(RainParticles);
             foreach (AudioSource a in RainSounds)
                 if (a != null) a.enabled = true;
             RainSounds.Clear();
@@ -5399,15 +5163,7 @@ namespace DorsthTweaks
             Scenes.PruneGone(RainParticles);
             RainSounds.RemoveAll(a => a == null);
             foreach (ParticleSystem ps in Scenes.FindAll(typeof(ParticleSystem)))
-            {
-                if (!InMap(ps, only) || RainParticles.ContainsKey(ps) || !RainNamed(ps)) continue;
-                ParticleSystem.EmissionModule emission = ps.emission;
-                var drawn = ps.GetComponent<ParticleSystemRenderer>();
-                RainParticles[ps] = new RainState { Emission = emission.enabled, Drawn = drawn != null && drawn.enabled, Playing = ps.isPlaying };
-                emission.enabled = false;
-                if (drawn != null) drawn.enabled = false;
-                ps.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
-            }
+                if (InMap(ps, only) && RainNamed(ps)) ParticleState.Stop(ps, RainParticles, true);
             foreach (AudioSource sound in Scenes.FindAll(typeof(AudioSource)))
             {
                 if (!InMap(sound, only) || !sound.enabled) continue;
@@ -5438,6 +5194,41 @@ namespace DorsthTweaks
                 if (wordStart && string.CompareOrdinal(lower, i, "rainbow", 0, 7) != 0) return true;
             }
             return false;
+        }
+    }
+
+    // ==================================================================== shared: stopped particles
+
+    /// <summary>How a particle effect was before it was stopped and cleared here.</summary>
+    internal struct ParticleState
+    {
+        private bool _emission, _playing;
+        private Renderer _hidden;
+
+        /// <summary>hide: it isn't drawn either.</summary>
+        internal static void Stop(ParticleSystem ps, Dictionary<ParticleSystem, ParticleState> saved, bool hide)
+        {
+            if (saved.ContainsKey(ps)) return;
+            ParticleSystem.EmissionModule emission = ps.emission;
+            var drawn = hide ? ps.GetComponent<ParticleSystemRenderer>() : null;
+            if (drawn != null && !drawn.enabled) drawn = null;
+            saved[ps] = new ParticleState { _emission = emission.enabled, _playing = ps.isPlaying, _hidden = drawn };
+            emission.enabled = false;
+            if (drawn != null) drawn.enabled = false;
+            ps.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
+        }
+
+        internal static void Restore(Dictionary<ParticleSystem, ParticleState> saved)
+        {
+            foreach (var kv in saved)
+            {
+                if (kv.Key == null) continue;
+                ParticleSystem.EmissionModule emission = kv.Key.emission;
+                emission.enabled = kv.Value._emission;
+                if (kv.Value._hidden != null) kv.Value._hidden.enabled = true;
+                if (kv.Value._playing) kv.Key.Play(false);
+            }
+            saved.Clear();
         }
     }
 
@@ -5572,7 +5363,7 @@ namespace DorsthTweaks
             Harmony h = DorsthTweaksPlugin.Harmony;
             h.Patch(_addPresets, DorsthTweaksPlugin.Patch(typeof(Playlists), "AddPresetsPrefix"));
             h.Patch(DorsthTweaksPlugin.Target(typeof(MapsManager), "LoadState"), null, DorsthTweaksPlugin.Patch(typeof(Playlists), "LoadStatePostfix"));
-            DorsthTweaksPlugin.HideDefaultPlaylists.SettingChanged += (sender, args) => SettingChanged();
+            DorsthTweaksPlugin.HideDefaultPlaylists.SettingChanged += (sender, args) => DorsthTweaksPlugin.Safe(SettingChanged);
         }
 
         private static bool AddPresetsPrefix(MapsManager __instance)
@@ -5595,19 +5386,13 @@ namespace DorsthTweaks
         /// <summary>Applied right away in the menus; during a match it waits until you're back, so the map rotation doesn't change mid-match.</summary>
         private static void SettingChanged()
         {
-            try
+            if (MapsManager.Instance == null) return;
+            if (PauseManager.Instance == null || PauseManager.Instance.inMainMenu) Apply(MapsManager.Instance);
+            else if (!_waitingForMenu)
             {
-                if (MapsManager.Instance == null) return;
-                if (PauseManager.Instance != null && !PauseManager.Instance.inMainMenu)
-                {
-                    if (_waitingForMenu) return;
-                    _waitingForMenu = true;
-                    Scenes.Loaded += BackInMenu;
-                    return;
-                }
-                Apply(MapsManager.Instance);
+                _waitingForMenu = true;
+                Scenes.Loaded += BackInMenu;
             }
-            catch (Exception e) { DorsthTweaksPlugin.LogErrorOnce(e); }
         }
 
         private static void BackInMenu(Scene scene, LoadSceneMode mode)
@@ -5615,11 +5400,7 @@ namespace DorsthTweaks
             if (scene.name != Scenes.MainMenu) return;
             Scenes.Loaded -= BackInMenu;
             _waitingForMenu = false;
-            try
-            {
-                if (MapsManager.Instance != null) Apply(MapsManager.Instance);
-            }
-            catch (Exception e) { DorsthTweaksPlugin.LogErrorOnce(e); }
+            if (MapsManager.Instance != null) Apply(MapsManager.Instance);
         }
 
         private static void Apply(MapsManager maps)
@@ -5774,23 +5555,13 @@ namespace DorsthTweaks
             AccessTools.FieldRefAccess<FirstPersonController, float>("slideResetTimer");
         private static readonly AccessTools.FieldRef<FirstPersonController, float> FullOf =
             AccessTools.FieldRefAccess<FirstPersonController, float>("slideResetTime");
-        // every player body made (the game's Awake hook below), so the local one is found without searching the scene
-        private static readonly List<FirstPersonController> Players = new List<FirstPersonController>();
 
         internal static void Install()
         {
             DorsthTweaksPlugin.SlideTimer.SettingChanged += (s, e) => Apply();
             DorsthTweaksPlugin.MinimalHudColor.Changed += Apply;
-            DorsthTweaksPlugin.Harmony.Patch(DorsthTweaksPlugin.Target(typeof(FirstPersonController), "Awake___UserLogic"),
-                postfix: DorsthTweaksPlugin.Patch(typeof(SlideClock), nameof(PlayerPostfix)));
             Host.Recreated += Apply;
             Apply();
-        }
-
-        private static void PlayerPostfix(FirstPersonController __instance)
-        {
-            Players.RemoveAll(p => p == null);
-            if (__instance != null) Players.Add(__instance);
         }
 
         private static void Apply()
@@ -5801,7 +5572,7 @@ namespace DorsthTweaks
             c.enabled = DorsthTweaksPlugin.SlideTimer.Value != DorsthTweaksPlugin.SlideTimerStyle.Off;
             // the clock turns it on while there's time left
             p.enabled = false;
-            c.Restyle();
+            Painter.Fill = DorsthTweaksPlugin.MinimalHudColor.IsDefault ? Color.green : DorsthTweaksPlugin.MinimalHudColor.Color;
         }
 
         /// <summary>
@@ -5811,13 +5582,6 @@ namespace DorsthTweaks
         internal sealed class Clock : MonoBehaviour
         {
             private FirstPersonController _me;
-            private float _look;
-            private Color _fill = Color.green;
-
-            internal void Restyle()
-            {
-                _fill = DorsthTweaksPlugin.MinimalHudColor.IsDefault ? Color.green : DorsthTweaksPlugin.MinimalHudColor.Color;
-            }
 
             private void OnDisable() { Show(false); }
 
@@ -5829,22 +5593,16 @@ namespace DorsthTweaks
 
             private void Update()
             {
-                // the local player: looked for again only now and then while there isn't one
                 if (_me == null || !_me.IsOwner)
                 {
-                    _me = null;
-                    Show(false);
-                    if (Time.unscaledTime < _look) return;
-                    _look = Time.unscaledTime + 0.5f;
-                    foreach (FirstPersonController p in Players)
-                        if (p != null && p.IsOwner) { _me = p; break; }
-                    if (_me == null) return;
+                    Settings s = Settings.Instance;
+                    _me = s != null ? s.localPlayer : null;
+                    if (_me == null || !_me.IsOwner) { Show(false); return; }
                 }
                 float left = _me.isActiveAndEnabled ? LeftOf(_me) : 0f;
                 Painter.Full = Mathf.Max(0.01f, FullOf(_me));
                 Show(left > 0f);
                 Painter.Left = left;
-                Painter.Fill = _fill;
             }
         }
 
