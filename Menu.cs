@@ -321,7 +321,7 @@ namespace Monolith
         // ---- drawing
 
         private bool _byMouse;
-        private static Font _font;
+        private static Font _font, _fontBold;   // _fontBold: only when the font is our own, Consolas has its bold in it
         private static GUIStyle _st, _head, _small;   // _head: a title, a heading or the time; _small: a name that is a letter or two too long for its cell
         private static Texture2D _white, _dots;
         private static int _fontFor;
@@ -372,10 +372,18 @@ namespace Monolith
 
         private static int FontSize { get { return Mathf.Clamp(Mathf.RoundToInt(Screen.height / 60f), 11, 30); } }
 
-        // Consolas: every Windows PC has it, with a bold of its own. Courier New is for a PC without it.
+        // Consolas: every Windows PC has it, with a bold of its own. A PC without it (Linux) gets Noto Sans Mono from inside
+        // the dll, made as large as Consolas by font/make.py.
         // Made when the game starts: it takes about 40 ms, which was part of the long frame of the menu's first open.
         private static void MakeFont(int size)
         {
+            if (_font != null) return;
+            if (Array.IndexOf(Font.GetOSInstalledFontNames(), "Consolas") < 0)
+            {
+                AssetBundle b = AssetBundle.LoadFromStream(typeof(BundleMenu).Assembly.GetManifestResourceStream("menu.font"));
+                if (b != null) { _font = b.LoadAsset<Font>("regular"); _fontBold = b.LoadAsset<Font>("bold"); b.Unload(false); }
+                if (_font == null) BundlePlugin.Log.LogWarning("The menu's font did not load. It uses Courier New.");
+            }
             if (_font == null) _font = Font.CreateDynamicFontFromOSFont(new[] { "Consolas", "Courier New" }, size);
         }
 
@@ -394,7 +402,8 @@ namespace Monolith
             _small = new GUIStyle(_st) { fontSize = Mathf.RoundToInt(size * 0.75f) };
             _cwSmall = _small.CalcSize(new GUIContent("MMMMMMMMMMMMMMMMMMMM")).x / 20f;
             _ch = Mathf.Ceil(size * 1.32f);
-            _head = new GUIStyle(_st) { fontStyle = FontStyle.Bold };
+            _head = new GUIStyle(_st);
+            if (_fontBold != null) _head.font = _fontBold; else _head.fontStyle = FontStyle.Bold;
         }
 
         private void Fill(Rect r, Color c) { Color o = GUI.color; GUI.color = c; GUI.DrawTexture(r, _white); GUI.color = o; }
