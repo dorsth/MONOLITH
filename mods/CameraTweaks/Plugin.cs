@@ -164,10 +164,11 @@ namespace CameraTweaks
         {
             if (!__instance.IsOwner) return;
             if (!known) { known = true; tilt = Tilt(__instance); slideTilt = SlideTilt(__instance); mouse = Mouse(__instance); }
-            Tilt(__instance) = !Plugin.NoTilt.Value ? tilt : 0f;
-            SlideTilt(__instance) = !Plugin.NoTilt.Value ? slideTilt : 0f;
-            Mouse(__instance) = !Plugin.NoTilt.Value ? mouse : 0f;
-            if (Plugin.NoTilt.Value) __instance.wallSlideLean = 0f;
+            bool off = Plugin.NoTilt.Value;
+            Tilt(__instance) = off ? 0f : tilt;
+            SlideTilt(__instance) = off ? 0f : slideTilt;
+            Mouse(__instance) = off ? 0f : mouse;
+            if (off) __instance.wallSlideLean = 0f;
         }
     }
 
@@ -283,8 +284,7 @@ namespace CameraTweaks
             string n = b != null && b.weaponName != null ? b.weaponName.Trim().ToLowerInvariant() : "";
             if (n == "ar" || n == "ak" || n == "warden") return true;
             string o = w.gameObject.name;
-            return o.StartsWith("AR15", System.StringComparison.Ordinal) || o.StartsWith("AK-K", System.StringComparison.Ordinal)
-                || o.StartsWith("Warden", System.StringComparison.Ordinal);
+            return o.StartsWith("AR15", StringComparison.Ordinal) || o.StartsWith("AK-K", StringComparison.Ordinal) || o.StartsWith("Warden", StringComparison.Ordinal);
         }
 
         // a bit of the kick each frame, fast at first like the game's tween; once fire is let go, the kick that's
@@ -302,10 +302,8 @@ namespace CameraTweaks
             Vector2 step = Vector2.zero;
             if (left.sqrMagnitude > 1e-8f)
             {
-                float k = 1f - Mathf.Exp(-Time.deltaTime * 3f / time);
-                Vector2 s = left * k;
-                left -= s;
-                step += s;
+                step = left * (1f - Mathf.Exp(-Time.deltaTime * 3f / time));
+                left -= step;
             }
             else left = Vector2.zero;
             // the game holds the camera up while fire is held (rotateBack off) and eases it back once it's let go

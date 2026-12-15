@@ -216,7 +216,6 @@ namespace TrueSens
         private static readonly string[] Titles = { "Game Sensitivity", "cm/360", "ADS Multiplier", "Scoped Multiplier", "Mouse DPI", "Game Sensitivity" };
         private string Title() { return Titles[(int)kind]; }
 
-        // Shows TrueSens' setting while it's on, the game's own while it's off.
         public void Refresh()
         {
             if (!ready || slider == null) return;
@@ -328,11 +327,13 @@ namespace TrueSens
             switch (kind)
             {
                 case SettingsMenu.Kind.Cm: Plugin.Cm360.Value = Mathf.Clamp(Mathf.Round(v * 10f) / 10f, Plugin.MinCm, Plugin.MaxCm); break;
-                case SettingsMenu.Kind.Ads: Plugin.AdsMult.Value = Mathf.Clamp(Mathf.Round(v * 100f) / 100f, Plugin.MinMult, Plugin.MaxMult); break;
-                case SettingsMenu.Kind.Scoped: Plugin.ScopedMult.Value = Mathf.Clamp(Mathf.Round(v * 100f) / 100f, Plugin.MinMult, Plugin.MaxMult); break;
+                case SettingsMenu.Kind.Ads: Plugin.AdsMult.Value = Mult(v); break;
+                case SettingsMenu.Kind.Scoped: Plugin.ScopedMult.Value = Mult(v); break;
                 case SettingsMenu.Kind.Dpi: Plugin.Dpi.Value = Mathf.Clamp(Mathf.RoundToInt(v), 100, 32000); break;
             }
         }
+
+        private static float Mult(float v) { return Mathf.Clamp(Mathf.Round(v * 100f) / 100f, Plugin.MinMult, Plugin.MaxMult); }
 
         private void Slid(float v)
         {

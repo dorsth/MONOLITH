@@ -100,21 +100,18 @@ namespace ModMenu
                     { "label", item.NameText }, { "active", (Func<bool>)(() => go != null && go.activeSelf) },
                     { "hover", (Action)item.Hovered }, { "unhover", (Action)item.Unhovered }, { "info", info },
                 };
-                if (item is TextDummy) row["kind"] = ((TextDummy)item).Header ? "header" : "text";
-                else if (item is ButtonDummy)
+                if (item is TextDummy t) row["kind"] = t.Header ? "header" : "text";
+                else if (item is ButtonDummy b)
                 {
-                    var b = (ButtonDummy)item;
                     row["kind"] = "button";
                     row["button"] = (Func<string>)(() => b.ButtonText);
                     row["click"] = (Action)(() => b.button.onClick.Invoke());
                 }
-                else if (item is BoxedValueController)
+                else if (item is BoxedValueController v)
                 {
-                    var v = (BoxedValueController)item;
                     row["kind"] = "value";
                     row["type"] = v.ValueType; row["get"] = v.getter; row["set"] = v.setter; row["default"] = v.DefaultValue;
-                    var s = item as NumericSliderValueController;
-                    if (s != null && s.slider != null) { row["min"] = s.slider.minValue; row["max"] = s.slider.maxValue; }
+                    if (item is NumericSliderValueController s && s.slider != null) { row["min"] = s.slider.minValue; row["max"] = s.slider.maxValue; }
                 }
                 else continue;
                 rows.Add(row);
@@ -163,13 +160,14 @@ namespace ModMenu.Api
         /// <summary>The root transform of the option list</summary>
         public Transform Root { get; }
         /// <summary>For MONOLITH: what the mod put in the info panel last.</summary>
-        internal string InfoTitle, InfoSubtitle, InfoDescription; internal Action ResetAction;
+        internal string InfoTitle, InfoDescription;
 
         internal OptionListContext(Transform root) { Root = root; }
 
-        public void SetInfoPanelContents(string title, string subtitle, string description) { InfoTitle = title; InfoSubtitle = subtitle; InfoDescription = description; }
-        public void ClearInfoPanelContents() { InfoTitle = InfoSubtitle = InfoDescription = null; }
-        public void ShowInfoPanelResetButton(Action resetAction) { ResetAction = resetAction; }
+        // the subtitle and the reset button are not shown in MONOLITH
+        public void SetInfoPanelContents(string title, string subtitle, string description) { InfoTitle = title; InfoDescription = description; }
+        public void ClearInfoPanelContents() { InfoTitle = InfoDescription = null; }
+        public void ShowInfoPanelResetButton(Action resetAction) { }
 
         private T Make<T>(string name) where T : OptionListItem
         {
@@ -345,6 +343,8 @@ namespace ModMenu.Behaviours.OptionList.ValueControllers
 
         public abstract void UpdateAppearance();
         public virtual void ResetValue() => setter(DefaultValue);
+        // a number from a slider or a text field, as the value's own type (left as it was when it is not one)
+        internal void SetConverted(object value) { try { setter(Convert.ChangeType(value, ValueType, System.Globalization.CultureInfo.InvariantCulture)); } catch { } }
 
         internal virtual void SetupFromValues<T>(Func<T> getter, Action<T> setter)
         {
@@ -369,13 +369,13 @@ namespace ModMenu.Behaviours.OptionList.ValueControllers
     public abstract class KeybindValueController<T> : ValueController<T> { public TextMeshProUGUI buttonText; public void OnRebindButtonPressed() { } public override void ResetValue() => base.ResetValue(); public override void UpdateAppearance() { } }
     public class KeyCodeValueController : KeybindValueController<KeyCode> { }
     public class KeyboardShortcutValueController : KeybindValueController<KeyboardShortcut> { }
-    public class NumericInputFieldValueController : BoxedValueController { public override void UpdateAppearance() { } public TMP_InputField inputField; public void OnInputFieldEndEdit(string value) { try { setter(Convert.ChangeType(value, ValueType, System.Globalization.CultureInfo.InvariantCulture)); } catch { } } }
+    public class NumericInputFieldValueController : BoxedValueController { public override void UpdateAppearance() { } public TMP_InputField inputField; public void OnInputFieldEndEdit(string value) => SetConverted(value); }
     public class NumericSliderValueController : BoxedValueController
     {
         public override void UpdateAppearance() { }
         public Slider slider; public TMP_InputField inputField;
-        public void OnSliderValueChanged(float value) { try { setter(Convert.ChangeType(value, ValueType, System.Globalization.CultureInfo.InvariantCulture)); } catch { } }
-        public void OnInputFieldEndEdit(string value) { try { setter(Convert.ChangeType(value, ValueType, System.Globalization.CultureInfo.InvariantCulture)); } catch { } }
+        public void OnSliderValueChanged(float value) => SetConverted(value);
+        public void OnInputFieldEndEdit(string value) => SetConverted(value);
     }
     public class Vector2ValueController : ValueController<Vector2> { public override void UpdateAppearance() { } public TMP_InputField xInputField, yInputField; public void OnInputFieldEndEdit() { } }
     public class Vector3ValueController : ValueController<Vector3> { public override void UpdateAppearance() { } public TMP_InputField xInputField, yInputField, zInputField; public void OnInputFieldEndEdit() { } }

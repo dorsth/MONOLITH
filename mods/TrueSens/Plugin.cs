@@ -49,11 +49,12 @@ namespace TrueSens
             Cm360 = Config.Bind("Sensitivity", "cm/360", 30f, new ConfigDescription("How far you move your mouse, in cm, for a full turn.", new AcceptableValueRange<float>(MinCm, MaxCm)));
             AdsMult = Config.Bind("Sensitivity", "ADS Multiplier", 1f, new ConfigDescription("Sensitivity while aiming down sights, times the zoom scaling. 1 matches your normal aim.", new AcceptableValueRange<float>(MinMult, MaxMult)));
             ScopedMult = Config.Bind("Sensitivity", "Scoped Multiplier", 1f, new ConfigDescription("Sensitivity while looking through a scope, times the zoom scaling. 1 matches your normal aim.", new AcceptableValueRange<float>(MinMult, MaxMult)));
-            On.SettingChanged += (s, e) => { if (!On.Value) Restore(); SettingsMenu.RefreshAll(); Report(); };
-            Dpi.SettingChanged += (s, e) => { SettingsMenu.RefreshAll(); Report(); };
-            Cm360.SettingChanged += (s, e) => { SettingsMenu.RefreshAll(); Report(); };
-            AdsMult.SettingChanged += (s, e) => SettingsMenu.RefreshAll();
-            ScopedMult.SettingChanged += (s, e) => SettingsMenu.RefreshAll();
+            EventHandler shown = (s, e) => SettingsMenu.RefreshAll(), sens = (s, e) => { SettingsMenu.RefreshAll(); Report(); };
+            On.SettingChanged += (s, e) => { if (!On.Value) Restore(); sens(s, e); };
+            Dpi.SettingChanged += sens;
+            Cm360.SettingChanged += sens;
+            AdsMult.SettingChanged += shown;
+            ScopedMult.SettingChanged += shown;
             var harmony = new Harmony(Guid);
             harmony.Patch(AccessTools.Method(typeof(FirstPersonController), "HandleMouseLook"), new HarmonyMethod(typeof(Plugin), nameof(LookPrefix)));
             // the free camera after you die turns at the game's slider sensitivity; ours while it runs
@@ -107,8 +108,7 @@ namespace TrueSens
             var s = Settings.Instance;
             if (s == null || (PauseManager.Instance != null && PauseManager.Instance.gamepad)) return;
             _sens = s.mouseSensitivity; _sensX = s.horizontalSensitivity; _sensY = s.verticalSensitivity;
-            float sens = HipSens();
-            s.mouseSensitivity = s.horizontalSensitivity = s.verticalSensitivity = sens;
+            s.mouseSensitivity = s.horizontalSensitivity = s.verticalSensitivity = HipSens();
             _swapped = true;
         }
 

@@ -346,7 +346,6 @@ namespace EzCrosshair
             tex = null;
             try
             {
-                string data = Images.Get(name);
 #if DORSTH_BUNDLE
                 string file;
                 if (Custom.Files.TryGetValue(name, out file))
@@ -354,33 +353,33 @@ namespace EzCrosshair
                     // exactly as the pictures in the dll are loaded: no smaller copies, sharp pixels. (0.8.0 to 0.9.12 gave a
                     // file's picture smaller copies and smoothing; the game's texture quality setting then drew it from
                     // a half-size copy, which is what broke the brackets.)
-                    tex = new Texture2D(2, 2, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "ezCrosshair " + name };
-                    if (!ImageConversion.LoadImage(tex, System.IO.File.ReadAllBytes(file)))
-                    {
-                        EzCrosshairPlugin.Log.LogWarning("Crosshair " + name + " not used: not a picture this can read.");
-                        UnityEngine.Object.Destroy(tex); tex = null;
-                    }
-                    else
+                    tex = Load(name, System.IO.File.ReadAllBytes(file));
+                    if (tex == null) EzCrosshairPlugin.Log.LogWarning("Crosshair " + name + " not used: not a picture this can read.");
+                    else if (tex.width > Custom.Largest || tex.height > Custom.Largest)
                     {
                         // a large picture is a drawing or a photo, not pixels set by hand: it is drawn smooth
-                        bool large = tex.width > Custom.Largest || tex.height > Custom.Largest;
-                        if (large) tex = Custom.Shrunk(tex);
-                        tex.filterMode = large ? FilterMode.Bilinear : FilterMode.Point; UnityEngine.Object.DontDestroyOnLoad(tex);
+                        tex = Custom.Shrunk(tex);
+                        tex.filterMode = FilterMode.Bilinear; UnityEngine.Object.DontDestroyOnLoad(tex);
                     }
                     Loaded[name] = tex;
                     return tex;
                 }
 #endif
-                if (data != null)
-                {
-                    tex = new Texture2D(2, 2, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "ezCrosshair " + name };
-                    if (!ImageConversion.LoadImage(tex, Convert.FromBase64String(data))) { UnityEngine.Object.Destroy(tex); tex = null; }
-                    else { tex.filterMode = FilterMode.Point; UnityEngine.Object.DontDestroyOnLoad(tex); }
-                }
+                string data = Images.Get(name);
+                if (data != null) tex = Load(name, Convert.FromBase64String(data));
                 else EzCrosshairPlugin.Log.LogWarning("No crosshair called " + name);
             }
             catch (Exception e) { EzCrosshairPlugin.Log.LogError("Couldn't load crosshair " + name + ": " + e.Message); }
             Loaded[name] = tex;
+            return tex;
+        }
+
+        // sharp pixels, kept across scenes; null when the bytes are not a picture
+        private static Texture2D Load(string name, byte[] png)
+        {
+            var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "ezCrosshair " + name };
+            if (!ImageConversion.LoadImage(tex, png)) { UnityEngine.Object.Destroy(tex); return null; }
+            tex.filterMode = FilterMode.Point; UnityEngine.Object.DontDestroyOnLoad(tex);
             return tex;
         }
     }
@@ -491,25 +490,19 @@ namespace EzCrosshair
 
         private static float Corner(int screen, int size) { return Mathf.Floor(screen * 0.5f - size * 0.5f + 0.5f); }
 
-        private static bool ShouldShow() { return WhyHidden() == null; }
-
-        // null when it shows, otherwise why not
-        private static string WhyHidden()
+        private static bool ShouldShow()
         {
-            if (!EzCrosshairPlugin.Ours) return "turned off";
+            if (!EzCrosshairPlugin.Ours) return false;
             Crosshair c = Crosshair.Instance;
-            if (c == null || c.image == null) return "no game crosshair yet";
-            if (!c.isActiveAndEnabled) return "the game's crosshair is switched off";
-            if (c.player == null) return "no player";
+            if (c == null || c.image == null || !c.isActiveAndEnabled || c.player == null) return false;
             // the game's HUD switched off (its canvas or the crosshair's object): ours goes with it
-            if (c.image.canvas == null || !c.image.canvas.isActiveAndEnabled) return "the game's HUD is switched off";
-            if (InMainMenu()) return "main menu";
+            if (c.image.canvas == null || !c.image.canvas.isActiveAndEnabled) return false;
+            if (InMainMenu()) return false;
             // the game's own check: a main camera means you're dead or watching, no crosshair then
-            if (Camera.main != null) return "dead or watching";
+            if (Camera.main != null) return false;
             // looking through a scope: the game swaps its crosshair for the scope then
             bool scoped = c.canScopeAim && c.aimCrosshair != null && c.player.isAiming && c.image.sprite == c.invisibleCrosshair;
-            if (scoped && !EzCrosshairPlugin.ShowScoped.Value) return "scoped";
-            return null;
+            return !scoped || EzCrosshairPlugin.ShowScoped.Value;
         }
 
         // which scene is the active one is read when it changes (the engine says so), not asked every frame
@@ -539,7 +532,7 @@ namespace EzCrosshair
         {
             foreach (var type in Holders)
             {
-                var f = type.GetField("hitMarker", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
+                var f = type.GetField("hitMarker", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
                 if (f == null) continue;
                 foreach (var o in Resources.FindObjectsOfTypeAll(type))
                 {
@@ -576,7 +569,7 @@ namespace EzCrosshair
                 _lastId = id;
                 string name = last.name;
                 if (!name.EndsWith("(Clone)", StringComparison.Ordinal)) return;
-                if (!_hooked) { _hooked = true; UnityEngine.SceneManagement.SceneManager.sceneLoaded += (sc, m) => NotMarkers.Clear(); }
+                if (!_hooked) { _hooked = true; SceneManager.sceneLoaded += (sc, m) => NotMarkers.Clear(); }
                 // the hit markers' names, from everything loaded that has one (guns, grenades, mines, rockets). Read again
                 // when something new shows up that isn't one yet: a gun loaded after the last read.
                 // Every new thing under the pause manager that is not a hit marker (a chat line, a kill line) would start that

@@ -32,14 +32,20 @@ namespace ViewmodelTweaks
             if (first == null || !first.transform.parent || !first.transform.parent.gameObject.activeInHierarchy) return;
             foreach (var row in Rows)
                 if (!row.Key.Used) foreach (GameObject go in row.Value) if (go != null && go.activeSelf) go.SetActive(false);
-            if (AddRow != null && AddRow.activeSelf == ViewmodelTweaksPlugin.Slots.All(s => s.Used)) AddRow.SetActive(!AddRow.activeSelf);
+            if (AddRow != null && AddRow.activeSelf == AllUsed()) AddRow.SetActive(!AddRow.activeSelf);
         }
 
         internal static void Refresh()
         {
             foreach (var row in Rows)
                 foreach (GameObject go in row.Value) if (go != null && go.activeSelf != row.Key.Used) go.SetActive(row.Key.Used);
-            if (AddRow != null) AddRow.SetActive(!ViewmodelTweaksPlugin.Slots.All(s => s.Used));
+            if (AddRow != null) AddRow.SetActive(!AllUsed());
+        }
+
+        private static bool AllUsed()
+        {
+            foreach (Slot s in ViewmodelTweaksPlugin.Slots) if (!s.Used) return false;
+            return true;
         }
     }
 
@@ -71,9 +77,8 @@ namespace ViewmodelTweaks
         private static void Build(OptionListContext c)
         {
             Menu.Rows.Clear();
-            foreach (Slot s in ViewmodelTweaksPlugin.Slots)
+            foreach (Slot slot in ViewmodelTweaksPlugin.Slots)
             {
-                Slot slot = s;
                 var rows = new List<GameObject>();
                 var refresh = new List<Action>();   // the controllers' redraws, not the controllers: no Mod Menu type in a captured field
                 TextDummy header = c.AppendHeader(Weapons.Label(slot.Weapon.Value));
@@ -102,8 +107,8 @@ namespace ViewmodelTweaks
                     Menu.Refresh();
                 });
                 rows.Add(remove.gameObject);
-                // adding one: the first weapon not added yet, from the defaults
                 Menu.Rows.Add(new KeyValuePair<Slot, List<GameObject>>(slot, rows));
+                // adding one: the first weapon not added yet, from the defaults
                 Adders[slot] = () =>
                 {
                     Weapon next = Enum.GetValues(typeof(Weapon)).Cast<Weapon>().FirstOrDefault(w => w != Weapon.None && ViewmodelTweaksPlugin.Slots.All(o => o.Weapon.Value != w));

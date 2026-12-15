@@ -152,8 +152,7 @@ namespace CombatSounds
 
         private static bool SameBytes(string a, string b)
         {
-            var fa = new FileInfo(a); var fb = new FileInfo(b);
-            if (fa.Length != fb.Length) return false;
+            if (new FileInfo(a).Length != new FileInfo(b).Length) return false;
             byte[] x = File.ReadAllBytes(a), y = File.ReadAllBytes(b);
             for (int i = 0; i < x.Length; i++) if (x[i] != y[i]) return false;
             return true;
@@ -261,13 +260,12 @@ namespace CombatSounds
                     if (_gameA != null) break;
                 }
             }
-            AudioClip a = _gameA, b = _gameB;
-            if (a == null) return;
+            if (_gameA == null) return;
             if (_source == null) _source = NewSource();
             float v = Mathf.Min(_volume.Value / 100f, 1f);
             _source.Stop();
-            _source.PlayOneShot(a, v);
-            if (b != null) _source.PlayOneShot(b, v);
+            _source.PlayOneShot(_gameA, v);
+            if (_gameB != null) _source.PlayOneShot(_gameB, v);
         }
 
         /// <summary>Whether the game's own sound is muted for this slot: a sound of yours is picked, or None.</summary>

@@ -7,6 +7,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using BepInEx;
 using TMPro;
 using UnityEngine;
@@ -98,8 +99,8 @@ namespace EzCrosshair
             var parts = (EzCrosshairPlugin.MenuSpot.Value ?? "").Split(',');
             if (parts.Length == 2)
             {
-                float.TryParse(parts[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v.x);
-                float.TryParse(parts[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v.y);
+                float.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out v.x);
+                float.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out v.y);
             }
             spot = v;
             return v;
@@ -108,8 +109,11 @@ namespace EzCrosshair
         private static void SaveSpot(Vector2 p)
         {
             spot = p;
-            EzCrosshairPlugin.MenuSpot.Value = Mathf.RoundToInt(p.x).ToString(System.Globalization.CultureInfo.InvariantCulture) + "," + Mathf.RoundToInt(p.y).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            EzCrosshairPlugin.MenuSpot.Value = Mathf.RoundToInt(p.x).ToString(CultureInfo.InvariantCulture) + "," + Mathf.RoundToInt(p.y).ToString(CultureInfo.InvariantCulture);
         }
+
+        // screen pixels per canvas unit (the canvas is 1080 high)
+        private static float PerUnit { get { return Mathf.Max(0.01f, Screen.height / 1080f); } }
 
         // the whole window stays on the screen (the canvas is 1080 high, as wide as the screen's shape makes it)
         private static Vector2 ClampSpot(Vector2 p)
@@ -234,20 +238,24 @@ namespace EzCrosshair
         {
             var cap = Ui.Label(w, "preview", 14f, Ui.Dim);
             Ui.At(cap.rectTransform, Pad, CapY, 220f, 20f);
-            // the same backdrop as the rows under it
             var box = Ui.Panel(w, Ui.Tint(0.06f), Ui.RoundSmall);
             Ui.At(box.rectTransform, Pad, TopY, GridX - Pad - 24f, ColorY + 40f - TopY);
             Texture2D tex = global::EzCrosshair.Pictures.Get(EzCrosshairPlugin.Pick.Value);
             if (tex == null) return;
-            var pic = Ui.Node("preview", box.transform).gameObject.AddComponent<RawImage>();
-            pic.texture = tex;
-            pic.color = EzCrosshairPlugin.Tint.Value;
-            pic.raycastTarget = false;
-            var rt = pic.rectTransform;
-            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
-            rt.anchoredPosition = Vector2.zero;
-            _preview = pic;
+            _preview = Picture("preview", box.transform, tex, EzCrosshairPlugin.Tint.Value);
+            _preview.rectTransform.anchoredPosition = Vector2.zero;
             SizePreview();
+        }
+
+        // a crosshair picture in the middle of its parent
+        private static RawImage Picture(string name, Transform parent, Texture2D tex, Color tint)
+        {
+            var pic = Ui.Node(name, parent).gameObject.AddComponent<RawImage>();
+            pic.texture = tex;
+            pic.color = tint;
+            pic.raycastTarget = false;
+            pic.rectTransform.anchorMin = pic.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            return pic;
         }
 
         // the same number of screen pixels the crosshair covers in the game (the canvas is scaled to a 1080 high
@@ -256,11 +264,10 @@ namespace EzCrosshair
         {
             if (_preview == null || _preview.texture == null) return;
             Vector2Int px = Overlay.ScreenSize((Texture2D)_preview.texture, EzCrosshairPlugin.Factor);
-            float factor = Mathf.Max(0.01f, Screen.height / 1080f);
-            _preview.rectTransform.sizeDelta = new Vector2(px.x, px.y) / factor;
+            _preview.rectTransform.sizeDelta = new Vector2(px.x, px.y) / PerUnit;
         }
 
-        // size: a slider from 10 to 1000 percent, and the number, which you can type in
+        // size: a slider from 10 to 1000 percent, and the number, which you can type in, with % after it
         private void ScaleControl(RectTransform r)
         {
             float right = W - Pad * 2f;
@@ -269,13 +276,13 @@ namespace EzCrosshair
                 int v = Mathf.RoundToInt(f);
                 if (v == EzCrosshairPlugin.Size.Value) return;
                 EzCrosshairPlugin.Size.Value = v;
-                if (_scaleBox != null && !_scaleBox.isFocused) _scaleBox.SetTextWithoutNotify(v.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                if (_scaleBox != null && !_scaleBox.isFocused) _scaleBox.SetTextWithoutNotify(v.ToString(CultureInfo.InvariantCulture));
                 SizePreview();
             });
             Ui.At((RectTransform)slider.transform, right - 360f, 12f, 240f, 24f);
-            string shown = EzCrosshairPlugin.Size.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            string shown = EzCrosshairPlugin.Size.Value.ToString(CultureInfo.InvariantCulture);
             TextBox box = null;
-            box = TextBox.Make(r, right - 100f, 4f, 92f, 40f, new TextBox.Options
+            box = TextBox.Make(r, right - 100f, 4f, 70f, 40f, new TextBox.Options
             {
                 Text = shown,
                 Limit = 4,
@@ -283,7 +290,7 @@ namespace EzCrosshair
                 Left = text =>
                 {
                     int v;
-                    if (int.TryParse(text, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out v))
+                    if (int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out v))
                     {
                         v = Mathf.Clamp(v, EzCrosshairPlugin.MinSize, EzCrosshairPlugin.MaxSize);
                         if (v != EzCrosshairPlugin.Size.Value) { EzCrosshairPlugin.Size.Value = v; Rebuild(); return; }
@@ -292,6 +299,7 @@ namespace EzCrosshair
                 },
             });
             _scaleBox = box;
+            Ui.At(Ui.Label(r, "%", 18f, Ui.Txt).rectTransform, right - 26f, 4f, 26f, 40f);
         }
 
         // Every crosshair as a picture: click one to use it, hover it for its name.
@@ -359,14 +367,8 @@ namespace EzCrosshair
                 b.gameObject.AddComponent<Hover>().Text = name;
                 Texture2D tex = global::EzCrosshair.Pictures.Get(name);
                 if (tex == null) continue;
-                var pic = Ui.Node("picture", b.transform).gameObject.AddComponent<RawImage>();
-                pic.texture = tex;
-                pic.color = tint;
-                pic.raycastTarget = false;
-                var rt = pic.rectTransform;
-                rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
                 float s = Mathf.Max(tex.width, tex.height) > room ? room / Mathf.Max(tex.width, tex.height) : k;
-                rt.sizeDelta = new Vector2(tex.width * s, tex.height * s);
+                Picture("picture", b.transform, tex, tint).rectTransform.sizeDelta = new Vector2(tex.width * s, tex.height * s);
             }
         }
 
@@ -473,8 +475,7 @@ namespace EzCrosshair
         public void MoveTip(Vector2 at)
         {
             if (_tip == null) return;
-            float f = Mathf.Max(0.01f, Screen.height / 1080f);
-            _tip.anchoredPosition = at / f + new Vector2(16f, -16f);
+            _tip.anchoredPosition = at / PerUnit + new Vector2(16f, -16f);
         }
 
         public void HideTip() { if (_tip != null) _tip.gameObject.SetActive(false); }
@@ -887,18 +888,9 @@ namespace EzCrosshair
             img.raycastTarget = true;
             var b = img.gameObject.AddComponent<Button>();
             var cb = b.colors;
-            if (filled)
-            {
-                cb.normalColor = new Color(1f, 1f, 1f, 0.85f);
-                cb.highlightedColor = Color.white;
-                cb.pressedColor = new Color(1f, 1f, 1f, 0.65f);
-            }
-            else
-            {
-                cb.normalColor = new Color(1f, 1f, 1f, 0f);
-                cb.highlightedColor = Color.white;
-                cb.pressedColor = new Color(1f, 1f, 1f, 0.6f);
-            }
+            cb.normalColor = new Color(1f, 1f, 1f, filled ? 0.85f : 0f);
+            cb.highlightedColor = Color.white;
+            cb.pressedColor = new Color(1f, 1f, 1f, filled ? 0.65f : 0.6f);
             cb.selectedColor = cb.normalColor;
             cb.fadeDuration = 0.06f;
             b.navigation = new Navigation { mode = Navigation.Mode.None };

@@ -16,6 +16,7 @@ using HarmonyLib;
 using UnityEngine;
 using UnityEngine.LowLevel;
 using UnityEngine.SceneManagement;
+using Marshal = System.Runtime.InteropServices.Marshal;
 
 namespace UltimateTweaks
 {
@@ -112,8 +113,7 @@ namespace UltimateTweaks
         internal void Refresh()
         {
             // DorsthTweaks' No Post-Processing brings forward rendering and the soft fill light (0.1, matte)
-            bool plain = DorsthTweaks.DorsthTweaksPlugin.NoPostProcessing.Value;
-            Plain = plain; Forward = plain;
+            Plain = Forward = DorsthTweaks.DorsthTweaksPlugin.NoPostProcessing.Value;
             MouseEventsOff = Active("NoMouseEvents"); CrosshairFix = Active("CrosshairFix"); LobbyThrottle = Active("LobbyListThrottle"); SteamCheckThrottle = Active("SteamRunningCheckThrottle");
             PreviewDollIdle = Active("PreviewDollIdle"); OwnTagCanvasOff = Active("OwnNameTagCanvasOff"); JobLimit = Active("JobWorkerLimit");
             KillCamLean = Active("KillCamLean"); KillCamNoOne = Active("KillCamNoOneAlive"); WeaponInputCopyOff = Active("WeaponNoInputCopy"); DeadInputOff = Active("DeadInputCallbacks"); DeadNetOff = Active("DeadNetworkObjects");
@@ -144,8 +144,7 @@ namespace UltimateTweaks
         /// FPS and nothing in the 1% lows, cost a 4 to 5 ms frame when it came on, and needed a complete list of what uses the picture.
         internal void Depth()
         {
-            bool want = TweaksPlugin.Forward;
-            if (want)
+            if (TweaksPlugin.Forward)
             {
                 for (int i = 0; i < camPaths.Count; i++)
                 {
@@ -190,10 +189,7 @@ namespace UltimateTweaks
                 try { Housekeeping(full); } catch (Exception e) { TweaksPlugin.L.LogWarning("Housekeeping: " + e.Message); next = t + 5f; }
             }
         }
-        void LateUpdate()
-        {
-            Patches.FlushEnabled();
-        }
+        void LateUpdate() { Patches.FlushEnabled(); }
 
         void Housekeeping(bool full)
         {
@@ -361,11 +357,15 @@ namespace UltimateTweaks
                 object v = f.GetValue(objects); if (v == null) continue;
                 var list = v as List<FishNet.Object.NetworkObject>; if (list != null) { if (list.Count > 0) deadNetRemoved += list.RemoveAll(isGone); continue; }
                 var set = v as HashSet<FishNet.Object.NetworkObject>; if (set != null) { if (set.Count > 0) deadNetRemoved += set.RemoveWhere(isGone); continue; }
-                var table = v as Dictionary<int, FishNet.Object.NetworkObject>; if (table == null || table.Count == 0) continue;
-                goneIds.Clear(); foreach (var kv in table) if (kv.Value == null) goneIds.Add(kv.Key);
-                foreach (int id in goneIds) table.Remove(id);
-                deadNetRemoved += goneIds.Count; goneIds.Clear();
+                PruneTable(v as Dictionary<int, FishNet.Object.NetworkObject>);
             }
+        }
+        static void PruneTable(Dictionary<int, FishNet.Object.NetworkObject> table)
+        {
+            if (table == null || table.Count == 0) return;
+            goneIds.Clear(); foreach (var kv in table) if (kv.Value == null) goneIds.Add(kv.Key);
+            foreach (int id in goneIds) table.Remove(id);
+            deadNetRemoved += goneIds.Count; goneIds.Clear();
         }
         static bool OwnerGone(Delegate d)
         {
@@ -403,13 +403,7 @@ namespace UltimateTweaks
                 if (nm.ServerManager != null && nm.ServerManager.Objects != null)
                 {
                     if (pendingField == null) pendingField = AccessTools.Field(nm.ServerManager.Objects.GetType(), "_pendingDestroy");
-                    var pending = pendingField != null ? pendingField.GetValue(nm.ServerManager.Objects) as Dictionary<int, FishNet.Object.NetworkObject> : null;
-                    if (pending != null && pending.Count > 0)
-                    {
-                        goneIds.Clear(); foreach (var kv in pending) if (kv.Value == null) goneIds.Add(kv.Key);
-                        foreach (int id in goneIds) pending.Remove(id);
-                        deadNetRemoved += goneIds.Count; goneIds.Clear();
-                    }
+                    PruneTable(pendingField != null ? pendingField.GetValue(nm.ServerManager.Objects) as Dictionary<int, FishNet.Object.NetworkObject> : null);
                 }
                 if (nm.ClientManager != null) PruneLists(nm.ClientManager.Objects);
                 if (nm.ServerManager != null) PruneLists(nm.ServerManager.Objects);
@@ -512,7 +506,7 @@ namespace UltimateTweaks
         [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)] static extern bool GetLogicalProcessorInformationEx(int relationship, IntPtr buffer, ref uint length);
 
         const int Count = 2000;
-        static int[] seen; static int counted; static UIntPtr pinned, before; static bool isPinned;
+        static int[] seen; static int counted; static UIntPtr before; static bool isPinned;
         static bool pending;
 
         /// The settings changed: what is off is undone at once, what is on starts at the next frame (on the main thread).
@@ -540,10 +534,9 @@ namespace UltimateTweaks
                 List<KeyValuePair<ulong, int>> cores, caches; Table(out cores, out caches);
                 string why; ulong mask = Choose(cores, caches, seen, out why);
                 if (mask == 0) { TweaksPlugin.L.LogInfo("MainThreadPin: not pinned, " + why); seen = null; isPinned = true; before = UIntPtr.Zero; return; }
-                int best = 0; while ((mask & (1UL << best)) == 0) best++;
                 before = SetThreadAffinityMask(me, new UIntPtr(mask));
                 if (before == UIntPtr.Zero) { TweaksPlugin.L.LogWarning("MainThreadPin: Windows refused the processor mask " + mask.ToString("X")); seen = null; return; }
-                pinned = new UIntPtr(mask); isPinned = true;
+                isPinned = true;
                 TweaksPlugin.L.LogInfo("MainThreadPin: the main thread stays on processors " + mask.ToString("X") + " from now on (" + why + ")");
                 seen = null;
             }
@@ -590,7 +583,7 @@ namespace UltimateTweaks
             uint len = 0;
             GetLogicalProcessorInformationEx(0xFFFF, IntPtr.Zero, ref len);
             if (len == 0) return;
-            IntPtr buf = System.Runtime.InteropServices.Marshal.AllocHGlobal((int)len);
+            IntPtr buf = Marshal.AllocHGlobal((int)len);
             try
             {
                 if (!GetLogicalProcessorInformationEx(0xFFFF, buf, ref len)) return;
@@ -599,16 +592,16 @@ namespace UltimateTweaks
                 // (relationship 2): Level at 8, CacheSize at 12, GROUP_AFFINITY at 40.
                 for (int off = 0; off < len; )
                 {
-                    int rel = System.Runtime.InteropServices.Marshal.ReadInt32(buf, off), size = System.Runtime.InteropServices.Marshal.ReadInt32(buf, off + 4);
+                    int rel = Marshal.ReadInt32(buf, off), size = Marshal.ReadInt32(buf, off + 4);
                     if (size <= 0) break;
-                    if (rel == 0 && System.Runtime.InteropServices.Marshal.ReadInt16(buf, off + 40) == 0)
-                        cores.Add(new KeyValuePair<ulong, int>((ulong)System.Runtime.InteropServices.Marshal.ReadInt64(buf, off + 32), System.Runtime.InteropServices.Marshal.ReadByte(buf, off + 9)));
-                    else if (rel == 2 && System.Runtime.InteropServices.Marshal.ReadByte(buf, off + 8) == 3 && System.Runtime.InteropServices.Marshal.ReadInt16(buf, off + 48) == 0)
-                        caches.Add(new KeyValuePair<ulong, int>((ulong)System.Runtime.InteropServices.Marshal.ReadInt64(buf, off + 40), System.Runtime.InteropServices.Marshal.ReadInt32(buf, off + 12)));
+                    if (rel == 0 && Marshal.ReadInt16(buf, off + 40) == 0)
+                        cores.Add(new KeyValuePair<ulong, int>((ulong)Marshal.ReadInt64(buf, off + 32), Marshal.ReadByte(buf, off + 9)));
+                    else if (rel == 2 && Marshal.ReadByte(buf, off + 8) == 3 && Marshal.ReadInt16(buf, off + 48) == 0)
+                        caches.Add(new KeyValuePair<ulong, int>((ulong)Marshal.ReadInt64(buf, off + 40), Marshal.ReadInt32(buf, off + 12)));
                     off += size;
                 }
             }
-            finally { System.Runtime.InteropServices.Marshal.FreeHGlobal(buf); }
+            finally { Marshal.FreeHGlobal(buf); }
         }
     }
 
@@ -619,8 +612,6 @@ namespace UltimateTweaks
 
         public static void Apply(Harmony h)
         {
-            var self = typeof(Patches); const BindingFlags bf = BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
-            Func<string, HarmonyMethod> M = n => new HarmonyMethod(self.GetMethod(n, bf));
             Try("CrosshairFix (Crosshair)", () => h.Patch(AccessTools.Method(typeof(Crosshair), "Update"), transpiler: M("EnabledTr")));
             Try("CrosshairFix (PauseManager)", () => h.Patch(AccessTools.Method(typeof(PauseManager), "Update"), transpiler: M("EnabledTr")));
             Try("LobbyListThrottle", () => h.Patch(AccessTools.Method(typeof(LobbyController), "Update"), prefix: M("LobbyPre")));
@@ -652,15 +643,13 @@ namespace UltimateTweaks
             });
             Try("ItemNameNoGarbage", () => { nameHits = 0; h.Patch(AccessTools.Method(typeof(ItemBehaviour), "Update"), transpiler: M("ItemNameTr")); if (nameHits != 1) throw new Exception(nameHits + " name reads found in ItemBehaviour.Update, expected 1"); });
             sceneHits = 0;
-            foreach (var tm in new[] { new KeyValuePair<Type, string>(typeof(PauseManager), "Update"), new KeyValuePair<Type, string>(typeof(SetMenuMusicVolume), "UpdateMusic"), new KeyValuePair<Type, string>(typeof(Settings), "Update"),
-                                       new KeyValuePair<Type, string>(typeof(Crosshair), "Update"), new KeyValuePair<Type, string>(typeof(SceneLoader), "Update"), new KeyValuePair<Type, string>(typeof(TabScreen), "Update") })
-            { var x = tm; Try("SceneNameNoGarbage (" + x.Key.Name + ")", () => h.Patch(AccessTools.Method(x.Key, x.Value), transpiler: M("SceneNameTr"))); }
+            TranspileEach(h, "SceneNameNoGarbage", "SceneNameTr", (typeof(PauseManager), "Update"), (typeof(SetMenuMusicVolume), "UpdateMusic"), (typeof(Settings), "Update"),
+                (typeof(Crosshair), "Update"), (typeof(SceneLoader), "Update"), (typeof(TabScreen), "Update"));
             DorsthTweaks.DorsthTweaksPlugin.Note("SceneNameNoGarbage: " + sceneHits + " reads of the map name are remembered (14 expected)");
             SceneManager.sceneLoaded += (sc, m) => { snHandle = int.MinValue; }; SceneManager.sceneUnloaded += sc => { snHandle = int.MinValue; itemNames.Clear(); }; SceneManager.activeSceneChanged += (x, y) => { snHandle = int.MinValue; };
             textHits = 0;
-            foreach (var tm in new[] { new KeyValuePair<Type, string>(typeof(PlayerHealth), "Update"), new KeyValuePair<Type, string>(typeof(ProgressManager), "HandleUIUpdate"), new KeyValuePair<Type, string>(typeof(Weapon), "WeaponUpdate"),
-                                       new KeyValuePair<Type, string>(typeof(PauseManager), "ChangeAmmoText") })
-            { var x = tm; Try("HudNumbersNoGarbage (" + x.Key.Name + ")", () => h.Patch(AccessTools.Method(x.Key, x.Value), transpiler: M("HudTextTr"))); }
+            TranspileEach(h, "HudNumbersNoGarbage", "HudTextTr", (typeof(PlayerHealth), "Update"), (typeof(ProgressManager), "HandleUIUpdate"), (typeof(Weapon), "WeaponUpdate"),
+                (typeof(PauseManager), "ChangeAmmoText"));
             DorsthTweaks.DorsthTweaksPlugin.Note("HudNumbersNoGarbage: " + textHits + " places where a number is turned into text use a remembered text (14 expected)");
             Try("LobbyRowsNotInPlay", () =>
             {
@@ -704,24 +693,14 @@ namespace UltimateTweaks
             Try("FadedLinesEndEarly", () =>
             {
                 fadeHits = 0;
-                foreach (var t in new[] { typeof(ShrapnelBallistic), typeof(PhysicsGrenade) })
-                {
-                    var m = AccessTools.Method(t, "RenderObject", new[] { typeof(Vector3), typeof(float) });
-                    if (m == null) throw new Exception(t.Name + ".RenderObject not found");
-                    h.Patch(m, transpiler: M("LineLifeTr"));
-                }
+                foreach (var t in new[] { typeof(ShrapnelBallistic), typeof(PhysicsGrenade) }) PatchRenderObject(h, t, "LineLifeTr");
                 if (fadeHits != 2) TweaksPlugin.L.LogWarning("FadedLinesEndEarly: " + fadeHits + " of 2 places found (game update?); the others keep the game's 2.5 seconds");
                 else DorsthTweaks.DorsthTweaksPlugin.Note("FadedLinesEndEarly: the fragment lines of 2 explosion scripts are removed when they have faded out");
             });
             Try("ExplosionLinesOneMaterial", () =>
             {
                 lineHits = 0;
-                foreach (var t in new[] { typeof(ShrapnelBallistic), typeof(PhysicsGrenade), typeof(Claymore) })
-                {
-                    var m = AccessTools.Method(t, "RenderObject", new[] { typeof(Vector3), typeof(float) });
-                    if (m == null) throw new Exception(t.Name + ".RenderObject not found");
-                    h.Patch(m, transpiler: M("LineMatTr"));
-                }
+                foreach (var t in new[] { typeof(ShrapnelBallistic), typeof(PhysicsGrenade), typeof(Claymore) }) PatchRenderObject(h, t, "LineMatTr");
                 if (lineHits != 3) throw new Exception(lineHits + " of 3 material creations found");
                 LineMat();   // made now, not in the first explosion
                 DorsthTweaks.DorsthTweaksPlugin.Note("ExplosionLinesOneMaterial: the fragment lines of 3 explosion scripts share one material");
@@ -778,7 +757,7 @@ namespace UltimateTweaks
         // GunSounds' own search at a map load by the clock GunSounds sets right before it. What a search can add is a weapon whose
         // prefab came into memory since the last one; that is caught at the map load, at the countdown of every take (below)
         // and by GunSounds itself as soon as the player cannot move. A weapon's own shots never needed the search.
-        static System.Reflection.FieldInfo gsLast; static Action gsScan; static bool gsOwn;
+        static FieldInfo gsLast; static Action gsScan; static bool gsOwn;
         // ---- DecalSmallBuffers. ch.sycoforge.Decal (Easy Decal): DynamicMesh has six lists made with room for 4048 entries
         // (uv, uv2: 8 bytes each; vertices, normals: 12; tangents, colours: 16 = 72 bytes x 4048 = 291,456 bytes). Every projector
         // makes one DynamicMesh, and an EasyDecal that was just created makes its projector twice: in Awake (Reset with
@@ -856,8 +835,7 @@ namespace UltimateTweaks
                     && list[i + 2].opcode == OpCodes.Newobj && (list[i + 2].operand as ConstructorInfo) == ctor
                     && list[i + 1].labels.Count == 0 && list[i + 2].labels.Count == 0)
                 {
-                    var n = new CodeInstruction(OpCodes.Call, get); n.labels.AddRange(list[i].labels); n.blocks.AddRange(list[i].blocks);
-                    list[i] = n; list.RemoveRange(i + 1, 2); lineHits++;
+                    list[i] = CallFrom(get, list[i]); list.RemoveRange(i + 1, 2); lineHits++;
                 }
             }
             return list;
@@ -884,7 +862,7 @@ namespace UltimateTweaks
             foreach (var ci in ins)
             {
                 if (ci.opcode == OpCodes.Newobj && ci.operand is ConstructorInfo && (ConstructorInfo)ci.operand == ctor)
-                { var n = new CodeInstruction(OpCodes.Call, get); n.labels.AddRange(ci.labels); n.blocks.AddRange(ci.blocks); arcHits++; yield return n; }
+                { arcHits++; yield return CallFrom(get, ci); }
                 else yield return ci;
             }
         }
@@ -895,7 +873,7 @@ namespace UltimateTweaks
             foreach (var ci in ins)
             {
                 if (ci.opcode == OpCodes.Ldc_I4 && ci.operand is int && (int)ci.operand == 4048)
-                { var n = new CodeInstruction(OpCodes.Call, cap); n.labels.AddRange(ci.labels); n.blocks.AddRange(ci.blocks); decalHits++; yield return n; }
+                { decalHits++; yield return CallFrom(cap, ci); }
                 else yield return ci;
             }
         }
@@ -920,7 +898,7 @@ namespace UltimateTweaks
             var get = AccessTools.PropertyGetter(typeof(UnityEngine.Object), "name"); var rep = AccessTools.Method(typeof(Patches), "ItemNameOf");
             foreach (var ci in ins)
             {
-                if (ci.Calls(get)) { var n = new CodeInstruction(OpCodes.Call, rep); n.labels.AddRange(ci.labels); n.blocks.AddRange(ci.blocks); nameHits++; yield return n; }
+                if (ci.Calls(get)) { nameHits++; yield return CallFrom(rep, ci); }
                 else yield return ci;
             }
         }
@@ -939,7 +917,7 @@ namespace UltimateTweaks
             var get = AccessTools.PropertyGetter(typeof(Scene), "name"); var rep = AccessTools.Method(typeof(Patches), "SceneNameOf");
             foreach (var ci in ins)
             {
-                if (ci.Calls(get)) { var n = new CodeInstruction(OpCodes.Call, rep); n.labels.AddRange(ci.labels); n.blocks.AddRange(ci.blocks); sceneHits++; yield return n; }
+                if (ci.Calls(get)) { sceneHits++; yield return CallFrom(rep, ci); }
                 else yield return ci;
             }
         }
@@ -979,17 +957,16 @@ namespace UltimateTweaks
         public static string IntText(ref int v)
         {
             int i = v;
-            if (TweaksPlugin.HudText && (uint)i <= 4096u) { var t = wholeI[i]; if (t == null) { t = i.ToString(); wholeI[i] = t; kept.Add(t); } return t; }
-            if (TweaksPlugin.HudText) return BigText(i);
-            return v.ToString();
+            if (!TweaksPlugin.HudText) return v.ToString();
+            return (uint)i <= 4096u ? Whole(i) : BigText(i);
         }
         public static string LongText(ref long v)
         {
             long l = v;
-            if (TweaksPlugin.HudText && l >= 0 && l <= 4096) { var t = wholeI[(int)l]; if (t == null) { t = l.ToString(); wholeI[(int)l] = t; kept.Add(t); } return t; }
-            if (TweaksPlugin.HudText) return BigText(l);
-            return v.ToString();
+            if (!TweaksPlugin.HudText) return v.ToString();
+            return l >= 0 && l <= 4096 ? Whole((int)l) : BigText(l);
         }
+        static string Whole(int i) { var t = wholeI[i]; if (t == null) { t = i.ToString(); wholeI[i] = t; kept.Add(t); } return t; }
         // numbers outside 0..4096 (the XP text shows values in the thousands, the same ones frame after frame): the last
         // 64 different ones are remembered. An int and a long of the same value give the same text.
         static readonly long[] bigKey = new long[64]; static readonly string[] bigText = new string[64];
@@ -999,20 +976,22 @@ namespace UltimateTweaks
             var t = bigText[slot];
             if (t != null && bigKey[slot] == v) return t;
             t = v.ToString();
-            if (kept.Count > 20000) { kept.Clear(); joined.Clear(); foreach (var x in wholeI) if (x != null) kept.Add(x); foreach (var x in wholeF) if (x != null) kept.Add(x); Array.Clear(bigText, 0, 64); }
+            if (kept.Count > 20000) { ForgetJoined(); Array.Clear(bigText, 0, 64); }
             bigKey[slot] = v; bigText[slot] = t; kept.Add(t);
             return t;
         }
         static bool Kept(string t) { return kept.Contains(t) || ReferenceEquals(string.IsInterned(t), t); }
         static void Keep(K3 k, string r)
         {
-            if (joined.Count > 8192)
-            {
-                joined.Clear(); kept.Clear();
-                foreach (var t in wholeI) if (t != null) kept.Add(t);
-                foreach (var t in wholeF) if (t != null) kept.Add(t);
-            }
+            if (joined.Count > 8192) ForgetJoined();
             joined[k] = r; kept.Add(r);
+        }
+        // the tables are full: only the texts of whole numbers stay known
+        static void ForgetJoined()
+        {
+            joined.Clear(); kept.Clear();
+            foreach (var t in wholeI) if (t != null) kept.Add(t);
+            foreach (var t in wholeF) if (t != null) kept.Add(t);
         }
         public static string Join2(string a, string b)
         {
@@ -1048,7 +1027,7 @@ namespace UltimateTweaks
                 MethodInfo to;
                 // only a plain call: a ToString reached through 'constrained.' or callvirt has a different shape and is left alone
                 if (ci.opcode == OpCodes.Call && ci.operand is MethodInfo && map.TryGetValue((MethodInfo)ci.operand, out to))
-                { var n = new CodeInstruction(OpCodes.Call, to); n.labels.AddRange(ci.labels); n.blocks.AddRange(ci.blocks); textHits++; yield return n; }
+                { textHits++; yield return CallFrom(to, ci); }
                 else yield return ci;
             }
         }
@@ -1149,12 +1128,11 @@ namespace UltimateTweaks
         static float mycNext;
         public static void ApplyLate(Harmony h)
         {
-            var self = typeof(Patches); const BindingFlags bf = BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
             Try("MyceliumPollRate", () =>
             {
                 var t = AccessTools.TypeByName("MyceliumNetworking.MyceliumNetwork"); if (t == null) return;   // not installed
                 var m = AccessTools.Method(t, "ReceiveMessages", Type.EmptyTypes); if (m == null) throw new Exception("Mycelium is not the version this was written for (1.1.17)");
-                h.Patch(m, prefix: new HarmonyMethod(self.GetMethod("MycPre", bf)));
+                h.Patch(m, prefix: M("MycPre"));
                 DorsthTweaks.DorsthTweaksPlugin.Note("MyceliumPollRate: Mycelium found, it asks Steam for mod messages 60 times a second");
             });
             Try("SpawnViewerNoSearch", () =>
@@ -1170,7 +1148,7 @@ namespace UltimateTweaks
                 if (m == null || f == null || f.FieldType != typeof(bool) || (f.Name == "_rescan" && (unlock == null || unlock.FieldType != typeof(bool))))
                     throw new Exception("SpawnViewer " + pi.Metadata.Version + " is not a version this was written for (1.6, 2.1)");
                 svPlugin = pi.Instance; svFlag = f; svUnlock = unlock;
-                h.Patch(m, prefix: new HarmonyMethod(self.GetMethod("SvRefreshPre", bf)));
+                h.Patch(m, prefix: M("SvRefreshPre"));
                 DorsthTweaks.DorsthTweaksPlugin.Note("SpawnViewerNoSearch: SpawnViewer found, its refresh no longer searches every loaded object");
             });
             Try("OnGuiNoLayout (SpawnViewer)", () =>
@@ -1182,7 +1160,7 @@ namespace UltimateTweaks
                 var m = AccessTools.Method(t, "Update", Type.EmptyTypes); var f = AccessTools.Field(t, "_uiVisible");
                 if (m == null || f == null || f.FieldType != typeof(bool) || f.IsStatic) throw new Exception("SpawnViewer is not the version this was written for (1.6.0)");
                 svGui = pi.Instance; svVisible = AccessTools.FieldRefAccess<object, bool>(f);
-                h.Patch(m, postfix: new HarmonyMethod(self.GetMethod("SvGuiPost", bf)));
+                h.Patch(m, postfix: M("SvGuiPost"));
                 DorsthTweaks.DorsthTweaksPlugin.Note("OnGuiNoLayout: SpawnViewer found, no GUI layout pass for it while its panel is hidden");
             });
         }
@@ -1281,9 +1259,7 @@ namespace UltimateTweaks
 
         static bool MycPre()
         {
-            if (!TweaksPlugin.MycPoll) return true;
-            float t = Time.unscaledTime; if (t < mycNext) return false;
-            mycNext = t + 1f / 60f; return true;
+            return !TweaksPlugin.MycPoll || Due(ref mycNext, 1f / 60f);
         }
 
         // ---- OtherArcsAtScreenRate (state; the test itself is at the top of TrickLinePre)
@@ -1363,15 +1339,19 @@ namespace UltimateTweaks
         {
             yield return new WaitForSecondsRealtime(0.6f);
             if (!TweaksPlugin.GunScan || gsScan == null || gsDoneThisTake || LocalCanMove()) yield break;
+            if (OwnScan()) gsDoneThisTake = true;
+        }
+        // GunSounds' search, told apart from one it starts from a sound
+        static bool OwnScan()
+        {
             gsOwn = true;
-            try { gsScan(); gsDoneThisTake = true; } catch (Exception ex) { DorsthTweaks.DorsthTweaksPlugin.LogErrorOnce(ex); } finally { gsOwn = false; }
+            try { gsScan(); return true; } catch (Exception ex) { DorsthTweaks.DorsthTweaksPlugin.LogErrorOnce(ex); return false; } finally { gsOwn = false; }
         }
         static void GunScanAtCountdown()
         {
             if (!TweaksPlugin.GunScan || gsScan == null) return;
             if (gsDoneThisTake) { gsDoneThisTake = false; return; }
-            gsOwn = true;
-            try { gsScan(); } catch (Exception ex) { DorsthTweaks.DorsthTweaksPlugin.LogErrorOnce(ex); } finally { gsOwn = false; }
+            OwnScan();
         }
         internal static bool LocalCanMove()
         {
@@ -1422,10 +1402,7 @@ namespace UltimateTweaks
             if (!TweaksPlugin.TrickLine) return true;
             var shot = tsShot(__instance); var line = tsLine(__instance);
             if (shot == null || line == null) return true;   // not started: the game's own code, as it was
-            if (__instance.continuousRun)
-            {
-                shot.Predict();
-            }
+            if (__instance.continuousRun) shot.Predict();
             var paths = shot.prediction; if (paths == null) return false;
             int n = 0;
             for (int p = 0; p < paths.Count; p++) { var st = paths[p].steps; if (st != null) n += st.Length; }
@@ -1460,7 +1437,7 @@ namespace UltimateTweaks
             bool done = false;
             foreach (var i in ins)
             {
-                if (!done && i.opcode == System.Reflection.Emit.OpCodes.Call && Equals(i.operand, find)) { i.operand = mine; done = true; }
+                if (!done && i.opcode == OpCodes.Call && Equals(i.operand, find)) { i.operand = mine; done = true; }
                 yield return i;
             }
             if (!done) TweaksPlugin.L.LogWarning("KillCamLean: the search was not found in KillCam.Update (game update?); nothing changed");
@@ -1575,9 +1552,9 @@ namespace UltimateTweaks
             var mine = typeof(Patches).GetMethod("WeaponControls", BindingFlags.Static | BindingFlags.NonPublic);
             var list = new List<CodeInstruction>(ins); bool done = false;
             for (int i = 0; i + 1 < list.Count && !done; i++)
-                if (ctor != null && field != null && list[i].opcode == System.Reflection.Emit.OpCodes.Newobj && Equals(list[i].operand, ctor)
-                    && list[i + 1].opcode == System.Reflection.Emit.OpCodes.Stfld && Equals(list[i + 1].operand, field))
-                { list[i].opcode = System.Reflection.Emit.OpCodes.Call; list[i].operand = mine; done = true; }
+                if (ctor != null && field != null && list[i].opcode == OpCodes.Newobj && Equals(list[i].operand, ctor)
+                    && list[i + 1].opcode == OpCodes.Stfld && Equals(list[i + 1].operand, field))
+                { list[i].opcode = OpCodes.Call; list[i].operand = mine; done = true; }
             if (!done) TweaksPlugin.L.LogWarning("WeaponNoInputCopy: the copy was not found in Weapon.Awake (game update?); nothing changed");
             return list;
         }
@@ -1760,6 +1737,24 @@ namespace UltimateTweaks
         }
 
         static void Try(string what, Action a) { try { a(); } catch (Exception e) { TweaksPlugin.L.LogWarning(what + " could not be patched (game update?): " + e.Message); } }
+        // the RenderObject of an explosion script that draws its fragment lines
+        static void PatchRenderObject(Harmony h, Type t, string transpiler)
+        {
+            var m = AccessTools.Method(t, "RenderObject", new[] { typeof(Vector3), typeof(float) });
+            if (m == null) throw new Exception(t.Name + ".RenderObject not found");
+            h.Patch(m, transpiler: M(transpiler));
+        }
+        static void TranspileEach(Harmony h, string what, string transpiler, params (Type type, string method)[] targets)
+        {
+            foreach (var x in targets) Try(what + " (" + x.type.Name + ")", () => h.Patch(AccessTools.Method(x.type, x.method), transpiler: M(transpiler)));
+        }
+        // one of this class's methods, by name, as a Harmony patch
+        static HarmonyMethod M(string name) { return new HarmonyMethod(typeof(Patches).GetMethod(name, BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public)); }
+        // a call to m in place of the instruction ci: jumps to ci and the blocks it is in go to the call
+        static CodeInstruction CallFrom(MethodInfo m, CodeInstruction ci)
+        {
+            var n = new CodeInstruction(OpCodes.Call, m); n.labels.AddRange(ci.labels); n.blocks.AddRange(ci.blocks); return n;
+        }
 
         // ---- CrosshairFix: the two writes to the crosshair image's 'enabled' are collected and the last one is applied once per frame.
         static IEnumerable<CodeInstruction> EnabledTr(IEnumerable<CodeInstruction> ins)
@@ -1767,7 +1762,7 @@ namespace UltimateTweaks
             var set = AccessTools.PropertySetter(typeof(Behaviour), "enabled"); var rep = typeof(Patches).GetMethod("SetEnabled", BindingFlags.Static | BindingFlags.Public);
             foreach (var ci in ins)
             {
-                if (ci.Calls(set)) { var n = new CodeInstruction(OpCodes.Call, rep); n.labels.AddRange(ci.labels); n.blocks.AddRange(ci.blocks); yield return n; }
+                if (ci.Calls(set)) yield return CallFrom(rep, ci);
                 else yield return ci;
             }
         }
@@ -1786,13 +1781,14 @@ namespace UltimateTweaks
 
         static bool LobbyPre()
         {
-            if (!TweaksPlugin.LobbyThrottle || TweaksPlugin.InMenu) return true;
-            float t = Time.unscaledTime; if (t < lobbyNext) return false; lobbyNext = t + TweaksPlugin.LobbyInterval; return true;
+            return !TweaksPlugin.LobbyThrottle || TweaksPlugin.InMenu || Due(ref lobbyNext, TweaksPlugin.LobbyInterval);
         }
-        static bool SteamCheckPre()
+        static bool SteamCheckPre() { return !TweaksPlugin.SteamCheckThrottle || Due(ref steamCheckNext, 0.5f); }
+        // true at most once every step seconds
+        static bool Due(ref float next, float step)
         {
-            if (!TweaksPlugin.SteamCheckThrottle) return true;
-            float t = Time.unscaledTime; if (t < steamCheckNext) return false; steamCheckNext = t + 0.5f; return true;
+            float t = Time.unscaledTime; if (t < next) return false;
+            next = t + step; return true;
         }
     }
 }

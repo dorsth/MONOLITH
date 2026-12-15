@@ -242,7 +242,6 @@ namespace ViewmodelTweaks
 
         // ---- small things
 
-        // placing a weapon by hand shows a see-through copy of it: that copy is the main camera's, not the weapon camera's
         // the placement preview of a mine or claymore you hold: One Camera keeps it where the game put it (Plugin.Pose)
         internal static Transform Preview;
 
@@ -252,6 +251,7 @@ namespace ViewmodelTweaks
         {
             if (!__instance.IsOwner) return;
             Preview = ___previewObject;
+            // placing a weapon by hand shows a see-through copy of it: that copy is the main camera's, not the weapon camera's
             try { if (___previewObject != null && ___previewObject.childCount > 0) ___previewObject.GetChild(0).gameObject.layer = 0; }
             catch (Exception e) { ViewmodelTweaksPlugin.WarnOnce("The placement preview: " + e.Message); }
         }
@@ -264,15 +264,15 @@ namespace ViewmodelTweaks
         internal static void Lift(GameObject prefab)
         {
             if (prefab == null) return;
-            _saved.Add(new Saved { Go = prefab, Layer = prefab.layer });
-            prefab.layer = HeldLayer;
+            LiftOne(prefab);
             Transform t = prefab.transform;
-            for (int i = 0; i < t.childCount; i++)
-            {
-                GameObject c = t.GetChild(i).gameObject;
-                _saved.Add(new Saved { Go = c, Layer = c.layer });
-                c.layer = HeldLayer;
-            }
+            for (int i = 0; i < t.childCount; i++) LiftOne(t.GetChild(i).gameObject);
+        }
+
+        private static void LiftOne(GameObject g)
+        {
+            _saved.Add(new Saved { Go = g, Layer = g.layer });
+            g.layer = HeldLayer;
         }
 
         // The methods these run around can sit inside each other (a launcher's Update fires, and firing makes a trail), so
@@ -344,7 +344,7 @@ namespace ViewmodelTweaks
         internal static void TrailLift(global::Weapon w, ref Vector3 hitPoint)
         {
             Camera second = WeaponCam;
-            if ((object)second == null || second == null || w.cam == null) return;
+            if (second == null || w.cam == null) return;
             hitPoint = second.transform.position + (hitPoint - w.cam.transform.position);
             if (w.bulletTrailLocal != null) Lift(w.bulletTrailLocal.gameObject);
         }

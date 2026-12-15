@@ -49,13 +49,14 @@ namespace ViewmodelTweaks
     /// gets the general settings back. Only changes anything when what you hold changes, or when a setting does.
     /// </summary>
     [BepInPlugin(Guid, Name, Version)]
-    [BepInDependency("kestrel.straftat.modmenu", BepInDependency.DependencyFlags.SoftDependency)]
+    [BepInDependency(ModMenuGuid, BepInDependency.DependencyFlags.SoftDependency)]
     public sealed class ViewmodelTweaksPlugin : BaseUnityPlugin
     {
         public const string Guid = "dorsth.straftat.viewmodeltweaks";
         public const string Name = "ViewmodelTweaks";
         public const string Version = "2.1.1";
         internal const int MaxSlots = 10;
+        private const string ModMenuGuid = "kestrel.straftat.modmenu";
 
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> Detail;
@@ -132,14 +133,13 @@ namespace ViewmodelTweaks
                     if (l.RemoveAll(x => x.type == typeof(PoseStep) || x.type == typeof(UnposeStep) || x.type == typeof(TrailStep)) > 0) changed = true;
                     if (on && !placed && phases[i].type != null && phases[i].type.Name == "PostLateUpdate")
                     {
-                        int skin = l.FindIndex(x => x.type != null && x.type.Name == "UpdateAllSkinnedMeshes");
-                        int draw = l.FindIndex(x => x.type != null && x.type.Name == "FinishFrameRendering");
+                        int skin = IndexOf(l, "UpdateAllSkinnedMeshes"), draw = IndexOf(l, "FinishFrameRendering");
                         if (skin >= 0 && draw > skin)
                         {
                             l.Insert(draw + 1, new PlayerLoopSystem { type = typeof(UnposeStep), updateDelegate = UnposeNow });
                             l.Insert(skin, new PlayerLoopSystem { type = typeof(PoseStep), updateDelegate = PoseNow });
                             // your bullet trails a little earlier: before the engine works out what is in view
-                            int rend = l.FindIndex(x => x.type != null && x.type.Name == "UpdateAllRenderers");
+                            int rend = IndexOf(l, "UpdateAllRenderers");
                             _trailsInPose = !(rend >= 0 && rend < skin);
                             if (!_trailsInPose) l.Insert(rend, new PlayerLoopSystem { type = typeof(TrailStep), updateDelegate = FrameNow });
                             placed = true; changed = true;
@@ -154,6 +154,8 @@ namespace ViewmodelTweaks
             }
             catch (Exception e) { Log.LogWarning("One Camera, frame loop: " + e.Message); return false; }
         }
+
+        private static int IndexOf(List<PlayerLoopSystem> l, string name) { return l.FindIndex(x => x.type != null && x.type.Name == name); }
 
         // after every script's LateUpdate, before the engine takes the bones' places for this frame
         private static void PoseNow()
@@ -392,7 +394,7 @@ namespace ViewmodelTweaks
             int n = _rends.Count;
             for (int r = 0; r < n; r++) _rends[r].enabled = false;
             _rends.Clear();
-            if (_hidSaid.Count < 40 && _hidSaid.Add(go.name)) Note("One Camera: your weapon's effect " + go.name.Replace("(Clone)", "").Trim() + " is not drawn (" + n + " parts).");
+            if (_hidSaid.Count < 40 && _hidSaid.Add(go.name)) Note("One Camera: your weapon's effect " + Weapons.Bare(go.name) + " is not drawn (" + n + " parts).");
         }
 
         // ---- Particle effects that are part of the weapon you hold (the Prophet has one at its muzzle, always on)
@@ -441,7 +443,7 @@ namespace ViewmodelTweaks
             _partBuf.Clear();
             if (n == 0) return;
             if (!hide) _heldFx = true;
-            string name = weapon.name.Replace("(Clone)", "").Trim();
+            string name = Weapons.Bare(weapon.name);
             if (_hidSaid.Count < 40 && _hidSaid.Add("held " + name))
                 Note("One Camera: " + name + " has " + n + " particle effect" + (n == 1 ? "" : "s") + " of its own; " + (hide ? "not drawn while you hold it." : "the second camera stays on while you hold it."));
         }
@@ -723,7 +725,8 @@ namespace ViewmodelTweaks
             // an empty slot starts at the general default of 0 (it was -0.1 until 2.1.0, so a weapon added then sat lower)
             foreach (Slot s in Slots) if (!s.Used && s.Y.Value == -0.1f) s.Y.Value = 0f;
             View.Bind(Config);
-            Hide(View.TakeOver(Config, Paths.ConfigPath));
+            ConfigEntryBase took = View.TakeOver(Config, Paths.ConfigPath);
+            if (Chainloader.PluginInfos.ContainsKey(ModMenuGuid)) Menu.HideOld(new[] { took });
             OneCamera = Config.Bind("Viewmodel", "One Camera", false, "Your weapon and arms are drawn by the main camera and the game's second camera is switched off; they look the same (viewmodel FOV, offset, never inside a wall). Having the second camera on costs about 4% of the frame rate. The loose effects of your own weapon (muzzle effect, ejected case or pin, a launcher's smoke) can only be drawn by the second camera: see the next setting. Your shots, hits and what other players see are not changed.");
 #if !DORSTH_BUNDLE
             HideEffects = Config.Bind("Viewmodel", "One Camera Hides Weapon Effects", true, "Only matters with One Camera on. On (default): the loose effects of your own weapon (muzzle effect, ejected case or pin, a launcher's smoke at the gun) are not drawn, so the second camera never has to come on. Their sounds and the muzzle light stay. Off: they are drawn as always, by switching the second camera back on for the frames in which one is showing; in those frames One Camera gains nothing. Effects of other players, explosions, smoke grenades and everything else in the world are never hidden by this.");
@@ -767,7 +770,7 @@ namespace ViewmodelTweaks
             catch (Exception e) { Log.LogWarning("Your bullet trails will not line up with the weapon: " + e.Message); }
 #if !DORSTH_BUNDLE
             // in Mod Menu: a list of the weapons you added, each with its settings, and a button to add one
-            if (Chainloader.PluginInfos.ContainsKey("kestrel.straftat.modmenu"))
+            if (Chainloader.PluginInfos.ContainsKey(ModMenuGuid))
             {
                 try { Menu.Register(); }
                 catch (Exception e) { Log.LogWarning("Mod Menu page left as a plain list: " + e.Message); }
@@ -792,11 +795,6 @@ namespace ViewmodelTweaks
             catch (Exception e) { WarnOnce("Moving a setting to its new name: " + e.Message); }
         }
 
-        private static void Hide(params ConfigEntryBase[] entries)
-        {
-            if (Chainloader.PluginInfos.ContainsKey("kestrel.straftat.modmenu")) Menu.HideOld(entries);
-        }
-
         internal static void Applied() { _dirty = true; _shown = null; }
 
         private void LateUpdate()
@@ -804,10 +802,10 @@ namespace ViewmodelTweaks
             // never left posed past a frame (the camera was switched off while it drew, an error in another mod's hook)
             if (_posed) Unpose();
             // another mod (or the diagnostics) put Unity's frame loop back without this mod's steps: in again, a few times at most
-            if (_oneOn && _loopIn && _poseFrame >= Time.frameCount - 1) _loopTries = 0;
-            else if (_oneOn && _loopIn)
+            if (_oneOn && _loopIn)
             {
-                if (++_loopTries > 5) { _loopIn = false; _loopBroken = true; Log.LogWarning("One Camera: this mod's steps keep being taken out of Unity's frame loop. Your weapon is still drawn right, your arms can be the wrong size."); }
+                if (_poseFrame >= Time.frameCount - 1) _loopTries = 0;
+                else if (++_loopTries > 5) { _loopIn = false; _loopBroken = true; Log.LogWarning("One Camera: this mod's steps keep being taken out of Unity's frame loop. Your weapon is still drawn right, your arms can be the wrong size."); }
                 else LoopSet(true);
             }
             Menu.Keep();
@@ -983,10 +981,12 @@ namespace ViewmodelTweaks
 
         internal static string Label(Weapon w) => w == Weapon.AK_K ? "AK-K" : w == Weapon.Gun ? "pistol" : w.ToString().Replace('_', ' ');
 
+        internal static string Bare(string name) { return name.Replace("(Clone)", "").Trim(); }
+
         internal static Weapon FromName(string n)
         {
             if (string.IsNullOrEmpty(n)) return Weapon.None;
-            n = n.Replace("(Clone)", "").Trim();
+            n = Bare(n);
             if (Aliases.TryGetValue(n, out Weapon a)) return a;
             string key = n.Replace("-", "_").Replace(" ", "");
             return ByName.TryGetValue(key, out Weapon w) ? w : Weapon.None;

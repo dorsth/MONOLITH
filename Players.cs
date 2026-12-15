@@ -125,7 +125,14 @@ namespace Monolith
             if (!PlayerPrefs.HasKey(key)) return;
             Color saved;
             if (!ColorUtility.TryParseHtmlString("#" + PlayerPrefs.GetString(key), out saved)) return;
-            if (ColorUtility.ToHtmlStringRGBA(saved) != ColorUtility.ToHtmlStringRGBA(entry.Value)) { _fromGame = true; try { entry.Value = saved; } finally { _fromGame = false; } }
+            if (ColorUtility.ToHtmlStringRGBA(saved) != ColorUtility.ToHtmlStringRGBA(entry.Value)) SetFromGame(entry, saved);
+        }
+
+        // a color the game has, set here without being passed back to the game
+        private static void SetFromGame(ConfigEntry<Color> entry, Color c)
+        {
+            _fromGame = true;
+            try { entry.Value = c; } finally { _fromGame = false; }
         }
 
         // changed here (the menu, a loaded profile): into the game, the way its own settings page does it
@@ -159,9 +166,7 @@ namespace Monolith
             try
             {
                 ConfigEntry<Color> entry = __originalMethod.Name == "SaveTeamOutline" ? TeamOutline : EnemyOutline;
-                if (ColorUtility.ToHtmlStringRGBA(__0) == ColorUtility.ToHtmlStringRGBA(entry.Value)) return;
-                _fromGame = true;
-                try { entry.Value = __0; } finally { _fromGame = false; }
+                if (ColorUtility.ToHtmlStringRGBA(__0) != ColorUtility.ToHtmlStringRGBA(entry.Value)) SetFromGame(entry, __0);
             }
             catch { }
         }
@@ -169,26 +174,25 @@ namespace Monolith
         internal static void Install(Harmony h)
         {
             MethodInfo died = AccessTools.Method(typeof(PlayerHealth), "sync___set_value_health");
-            if (died != null) h.Patch(died, prefix: new HarmonyMethod(typeof(Players).GetMethod(nameof(Died), BindingFlags.Static | BindingFlags.NonPublic)));
-            MethodInfo tr = typeof(Players).GetMethod(nameof(MatTr), BindingFlags.Static | BindingFlags.NonPublic);
-            MethodInfo post = typeof(Players).GetMethod(nameof(Dressed), BindingFlags.Static | BindingFlags.NonPublic);
-            MethodInfo saved = typeof(Players).GetMethod(nameof(SavedInGame), BindingFlags.Static | BindingFlags.NonPublic);
+            if (died != null) h.Patch(died, prefix: Own(nameof(Died)));
             foreach (string name in new[] { "SaveTeamOutline", "SaveEnemyOutline" })
             {
                 MethodInfo m = AccessTools.Method(typeof(OutlineHandler), name);
-                if (m != null) h.Patch(m, postfix: new HarmonyMethod(saved));
+                if (m != null) h.Patch(m, postfix: Own(nameof(SavedInGame)));
                 else BundlePlugin.Log.LogInfo("Players: " + name + " was not found; a color set in the game's own settings shows here after a restart.");
             }
             MethodInfo lobby = AccessTools.Method(typeof(SteamLobby), "Start");
-            if (lobby != null) h.Patch(lobby, postfix: new HarmonyMethod(typeof(Players).GetMethod(nameof(LobbyMade), BindingFlags.Static | BindingFlags.NonPublic)));
+            if (lobby != null) h.Patch(lobby, postfix: Own(nameof(LobbyMade)));
             else BundlePlugin.Log.LogInfo("Players: the lobby window's start was not found; the outline switch is not remembered.");
             MethodInfo dress = Find(typeof(PlayerSetup), "RpcLogic___ChangeDress_"), body = Find(typeof(PlayerHealth), "RpcLogic___ExplodeForAll_");
             if (dress == null) { BundlePlugin.Log.LogWarning("Players: the game's dress routine was not found (game update?). Forced outfits and hats are off."); return; }
-            h.Patch(dress, transpiler: new HarmonyMethod(tr), postfix: new HarmonyMethod(post));
+            h.Patch(dress, transpiler: Own(nameof(MatTr)), postfix: Own(nameof(Dressed)));
             int inDress = _hits;
-            if (body != null) h.Patch(body, transpiler: new HarmonyMethod(tr));
+            if (body != null) h.Patch(body, transpiler: Own(nameof(MatTr)));
             if (inDress != 3 || _hits != 4) BundlePlugin.Log.LogInfo("Players: outfit read in " + inDress + " places of the dress routine (3 expected) and " + (_hits - inDress) + " of the body routine (1 expected).");
         }
+
+        private static HarmonyMethod Own(string name) { return new HarmonyMethod(typeof(Players).GetMethod(name, BindingFlags.Static | BindingFlags.NonPublic)); }
 
         private static MethodInfo Find(Type t, string start)
         {
@@ -248,23 +252,23 @@ namespace Monolith
                 Material[] mats = cm.mats; GameObject[] hats = cm.hats;
                 if (mats == null || hats == null || hats.Length == 0) return;   // not filled yet
                 CosmeticInstance[] suitUi = SuitEntries != null ? SuitEntries.GetValue(cm) as CosmeticInstance[] : null, hatUi = HatEntries != null ? HatEntries.GetValue(cm) as CosmeticInstance[] : null;
-                var o = new string[mats.Length]; var op = new Sprite[mats.Length];
-                for (int i = 0; i < mats.Length; i++)
-                {
-                    CosmeticInstance ui = suitUi != null && i < suitUi.Length ? suitUi[i] : null;
-                    o[i] = Named(ui, mats[i] != null ? mats[i].name : "outfit " + i, o, i);
-                    op[i] = ui != null ? ui.sprite : null;
-                }
-                var hs = new string[hats.Length]; var hp = new Sprite[hats.Length];
-                for (int i = 0; i < hats.Length; i++)
-                {
-                    CosmeticInstance ui = hatUi != null && i < hatUi.Length ? hatUi[i] : null;
-                    hs[i] = Named(ui, hats[i] != null ? hats[i].name : "no hat", hs, i);
-                    hp[i] = ui != null ? ui.sprite : null;
-                }
+                string[] o, hs; Sprite[] op, hp;
+                Entries(mats, suitUi, false, out o, out op);
+                Entries(hats, hatUi, true, out hs, out hp);
                 _outfits = o; _hats = hs; _outfitPics = op; _hatPics = hp; _from = cm;
             }
             catch (Exception e) { BundlePlugin.Log.LogInfo("Players: the game's outfits could not be read: " + e.Message); }
+        }
+
+        private static void Entries(UnityEngine.Object[] things, CosmeticInstance[] ui, bool hat, out string[] names, out Sprite[] pics)
+        {
+            names = new string[things.Length]; pics = new Sprite[things.Length];
+            for (int i = 0; i < things.Length; i++)
+            {
+                CosmeticInstance e = ui != null && i < ui.Length ? ui[i] : null;
+                names[i] = Named(e, things[i] != null ? things[i].name : hat ? "no hat" : "outfit " + i, names, i);
+                pics[i] = e != null ? e.sprite : null;
+            }
         }
 
         // the name the game's wardrobe shows, else the object's own; never the same name twice

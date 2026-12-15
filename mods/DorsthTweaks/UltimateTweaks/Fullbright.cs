@@ -15,41 +15,42 @@ namespace UltimateTweaks
     {
         const float FillBrightness = 0.1f;
         public const string FillName = "UT_FullbrightFillLight";
-        static string applied = "Off", appliedShine = ""; static float appliedB = -1f; static int sceneHandle = -1;
+        static string applied = "Off"; static float appliedB = -1f; static int sceneHandle = -1;
         static GameObject fill;
 
         /// Called on the slow housekeeping pass whenever settings or scenes changed.
         public static void Refresh()
         {
-            string want = TweaksPlugin.Plain ? "FillLight" : "Off";
-            if (TweaksPlugin.InMenu) want = "Off";
-            float b = FillBrightness; int scene = SceneManager.GetActiveScene().handle; bool sceneChanged = scene != sceneHandle;
-            string shine = want == "FillLight" ? "Matte" : "";
+            bool on = TweaksPlugin.Plain && !TweaksPlugin.InMenu;
+            string want = on ? "FillLight" : "Off";
+            float b = FillBrightness; int scene = SceneManager.GetActiveScene().handle;
             // The fill light lives outside the maps and stays through round and map changes: nothing is rebuilt when only the active scene
             // switches (the game does that twice at every round start).
-            if (want == "FillLight") sceneChanged = false;
-            if (want == applied && shine == appliedShine && Mathf.Approximately(appliedB, b) && !sceneChanged && StillOurs()) { if (want == "FillLight") { SunCheck(); QueueNewScenes(); } return; }
+            bool sceneChanged = !on && scene != sceneHandle;
+            // false when the fill light was destroyed by something else: it has to be made again
+            bool stillOurs = applied != "FillLight" || fill != null;
+            if (want == applied && Mathf.Approximately(appliedB, b) && !sceneChanged && stillOurs) { if (on) { SunCheck(); QueueNewScenes(); } return; }
             try
             {
                 Undo();
-                sceneHandle = scene; applied = want; appliedB = b; appliedShine = shine; sunSaid = null;
-                if (want == "FillLight") { Fill(b); sunScenes.Clear(); SunCheck(); QueueNewScenes(); }
+                sceneHandle = scene; applied = want; appliedB = b; sunSaid = null;
+                if (on) { Fill(b); sunScenes.Clear(); SunCheck(); QueueNewScenes(); }
             }
             catch (Exception e) { TweaksPlugin.L.LogWarning("Fullbright could not be applied: " + e.Message); }
-        }
-
-        // the fill light is gone (destroyed with what it hung on): it has to be made again
-        static bool StillOurs()
-        {
-            if (applied == "FillLight") return fill != null;
-            return true;
         }
 
         static void Undo()
         {
             if (fill != null) { UnityEngine.Object.Destroy(fill); fill = null; }
+            PutGlossBack();
+            dullScenes.Clear(); pending.Clear(); pendingAt = 0;
+        }
+
+        // every material whose gloss was taken out gets it back, and is let go
+        static void PutGlossBack()
+        {
             foreach (var d in dulled) { if (!d.M) continue; if (d.Keyword) { d.M.DisableKeyword(SpecOff); continue; } if (d.IsColor) d.M.SetColor(d.Id, d.C); else d.M.SetFloat(d.Id, d.F); }
-            dulled.Clear(); dullScenes.Clear(); dullSeen.Clear(); pending.Clear(); pendingAt = 0; touched.Clear();
+            dulled.Clear(); dullSeen.Clear(); touched.Clear();
         }
 
         // ---- shine on the map's materials
@@ -87,6 +88,8 @@ namespace UltimateTweaks
         static readonly List<MeshRenderer> pending = new List<MeshRenderer>(); static int pendingAt;
         static readonly Dictionary<string, string> touched = new Dictionary<string, string>(); static readonly List<Material> matBuf = new List<Material>();
         static string dullMap; static readonly HashSet<int> liveScenes = new HashSet<int>();
+        // the scenes that are loaded besides the maps
+        static bool NotAMap(string n) { return n == "MainMenu" || n == "EmptyScene" || n == "VictoryScene" || n == "MovedObjectsHolder" || n == "DontDestroyOnLoad"; }
         static void QueueNewScenes()
         {
             for (int i = 0; i < SceneManager.sceneCount; i++)
@@ -97,12 +100,11 @@ namespace UltimateTweaks
                 // them and their textures. Holding on to them keeps every map's materials in memory for the whole
                 // session.
                 string n = sc.name;
-                if (n != "EmptyScene" && n != "VictoryScene" && n != "MovedObjectsHolder" && n != "DontDestroyOnLoad" && n != dullMap)
+                if (!NotAMap(n) && n != dullMap)
                 {
                     if (dullMap != null)
                     {
-                        foreach (var d in dulled) { if (!d.M) continue; if (d.Keyword) { d.M.DisableKeyword(SpecOff); continue; } if (d.IsColor) d.M.SetColor(d.Id, d.C); else d.M.SetFloat(d.Id, d.F); }
-                        dulled.Clear(); dullSeen.Clear(); touched.Clear();
+                        PutGlossBack();
                         liveScenes.Clear(); for (int k = 0; k < SceneManager.sceneCount; k++) liveScenes.Add(SceneManager.GetSceneAt(k).handle);
                         dullScenes.RemoveWhere(h => !liveScenes.Contains(h));
                     }
@@ -131,8 +133,9 @@ namespace UltimateTweaks
                     }
                     foreach (var pr in GlossProps(m.shader))
                     {
-                        if (pr.IsColor) { var c = m.GetColor(pr.Id); dulled.Add(new Dulled { M = m, Id = pr.Id, IsColor = true, C = c }); m.SetColor(pr.Id, new Color(0f, 0f, 0f, c.a)); what += (what.Length > 0 ? ", " : "") + pr.Name; }
-                        else { float f = m.GetFloat(pr.Id); dulled.Add(new Dulled { M = m, Id = pr.Id, F = f }); m.SetFloat(pr.Id, 0f); what += (what.Length > 0 ? ", " : "") + pr.Name; }
+                        if (pr.IsColor) { var c = m.GetColor(pr.Id); dulled.Add(new Dulled { M = m, Id = pr.Id, IsColor = true, C = c }); m.SetColor(pr.Id, new Color(0f, 0f, 0f, c.a)); }
+                        else { dulled.Add(new Dulled { M = m, Id = pr.Id, F = m.GetFloat(pr.Id) }); m.SetFloat(pr.Id, 0f); }
+                        what += (what.Length > 0 ? ", " : "") + pr.Name;
                     }
                     if (what.Length > 0 && !touched.ContainsKey(m.shader.name)) touched[m.shader.name] = what;
                 }
@@ -161,7 +164,7 @@ namespace UltimateTweaks
             for (int i = 0; i < SceneManager.sceneCount; i++)
             {
                 var sc = SceneManager.GetSceneAt(i); string n = sc.name;
-                if (!sc.isLoaded || n == "MainMenu" || n == "EmptyScene" || n == "VictoryScene" || n == "MovedObjectsHolder" || n == "DontDestroyOnLoad") continue;
+                if (!sc.isLoaded || NotAMap(n)) continue;
                 if (sunScenes.Add(sc.handle)) looked = true;
                 map = n;
             }
@@ -175,7 +178,7 @@ namespace UltimateTweaks
             for (int i = 0; i < SceneManager.sceneCount; i++)
             {
                 var sc = SceneManager.GetSceneAt(i); string n = sc.name;
-                if (!sc.isLoaded || n == "MainMenu" || n == "EmptyScene" || n == "VictoryScene" || n == "MovedObjectsHolder" || n == "DontDestroyOnLoad") continue;
+                if (!sc.isLoaded || NotAMap(n)) continue;
                 foreach (var root in sc.GetRootGameObjects())
                 {
                     root.GetComponentsInChildren(false, lightBuf);

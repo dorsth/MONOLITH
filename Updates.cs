@@ -65,7 +65,8 @@ namespace Monolith
 
             private void Awake() { SceneManager.activeSceneChanged += (a, b) => Check(); Check(); }
             private void Check() { _looks = 0; enabled = !_closed && Newer && SceneManager.GetActiveScene().name == "MainMenu"; }
-            private void OnDisable() { Heights.Remove(Me); _over = _down = _overX = _downX = false; }
+            private void OnDisable() { Hide(); }
+            private void Hide() { Heights.Remove(Me); _over = _down = _overX = _downX = false; }
 
             // Under the game's play box (Training Ground, Tutorial, BABBDI): nothing else is there, with or without a
             // lobby. Measured from the words Training Ground as they stand on screen, so the notice goes when they go
@@ -95,10 +96,11 @@ namespace Monolith
             {
                 float k = Screen.height / 1080f;
                 Vector2 at;
-                if (Menus.Count > 0 || !Corner(k, out at)) { Heights.Remove(Me); _over = _down = _overX = _downX = false; return; }
-                if (_madeFor != Screen.height * 2 + (Lang.Ru ? 1 : 0))
+                if (Menus.Count > 0 || !Corner(k, out at)) { Hide(); return; }
+                int made = Screen.height * 2 + (Lang.Ru ? 1 : 0);
+                if (_madeFor != made)
                 {
-                    _madeFor = Screen.height * 2 + (Lang.Ru ? 1 : 0);
+                    _madeFor = made;
                     _big = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(20f * k), fontStyle = FontStyle.BoldAndItalic, alignment = TextAnchor.UpperLeft, richText = false, wordWrap = false, padding = new RectOffset(), margin = new RectOffset() };
                     _big.normal.textColor = Color.white;
                     _link = new GUIStyle(_big); _link.normal.textColor = Link;
