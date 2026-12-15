@@ -167,7 +167,7 @@ namespace Monolith
         {
             if (!Opened) return;
             if (_pop != null) PopClose(_pop.Palette);   // a color picked stays when the menu shuts
-            _dragRow = null;
+            LetGo();
             Opened = false; enabled = false; Updates.Covers(false);
             _editRow = null; _capture = false; _searching = false; _searchPage = null; _bindRow = null;
             Unhover();
@@ -572,10 +572,14 @@ namespace Monolith
 
         private void Gui()
         {
-            Style();
             Event ev = Event.current;
-            // whatever is pressed, clicked or scrolled may change what a row reads
-            if (ev.type != EventType.Repaint) _stamp++;
+            // the mouse only moved: where it is now is read when the menu is drawn
+            if (ev.type == EventType.MouseMove) return;
+            Style();
+            if (ev.type == EventType.Repaint) { if (_dragMoved && Time.unscaledTime >= _dragNext) DragStep(); }
+            // whatever is pressed, clicked or scrolled may change what a row reads. Dragging does not: a setting that
+            // changes says so itself (Touched)
+            else if (ev.type != EventType.MouseDrag) _stamp++;
             MenuPage page = Current(); int ci = Lay(page);
             float w = Cols * _cw;
             float h = Px(WindowRows * _ch);
@@ -608,7 +612,7 @@ namespace Monolith
                 else if (ev.type == EventType.ScrollWheel || ev.type == EventType.MouseDown || ev.type == EventType.MouseDrag || ev.type == EventType.MouseUp)
                 {
                     // let go over a dropdown that a key opened: a slider or the scroll bar is no longer held
-                    if (ev.type == EventType.MouseUp) { _dragRow = null; _barHeld = false; }
+                    if (ev.type == EventType.MouseUp) { LetGo(); _barHeld = false; }
                     PopMouse(ev); ev.Use();
                 }
             }
@@ -627,8 +631,8 @@ namespace Monolith
             else if (ev.type == EventType.ScrollWheel) { if (!binding) Wheel(page, ci, ev.delta.y > 0 ? 3 : -3, ev.mousePosition); ev.Use(); }
             else if (ev.type == EventType.MouseDown && ev.button == 0 && !binding && PageBar().Contains(ev.mousePosition)) { _barHeld = true; BarTo(page, ci, ev.mousePosition.y); ev.Use(); }
             else if (ev.type == EventType.MouseDown) { if (!binding) Click(ev.mousePosition, page, ev.button); ev.Use(); if (!Opened) return; }
-            else if (ev.type == EventType.MouseDrag) { if (_barHeld) BarTo(page, ci, ev.mousePosition.y); else if (_dragRow != null) Slide(_dragRow, ev.mousePosition.x); ev.Use(); }
-            else if (ev.type == EventType.MouseUp) { _dragRow = null; _barHeld = false; }
+            else if (ev.type == EventType.MouseDrag) { if (_barHeld) BarTo(page, ci, ev.mousePosition.y); else if (_dragRow != null) { _dragX = ev.mousePosition.x; _dragMoved = true; } ev.Use(); }
+            else if (ev.type == EventType.MouseUp) { LetGo(); _barHeld = false; }
             if (ev.type != EventType.Repaint) return;
             // a key that was being set may just have been set: the rows are laid out again
             if (polled) { page = Current(); ci = Lay(page); }
@@ -1083,6 +1087,38 @@ namespace Monolith
                 Fill(new Rect(Px(x + _cw * 0.5f + DefaultFrac(row, a, b) * travel - t * 0.5f), mid + _ch * 0.2f, t, Px(_ch * 0.2f)), Frame);
             }
             Fill(new Rect(kx, Px(y + _ch * 0.17f), _cw, Px(_ch * 0.66f)), grey ? GreyFill : cur ? KnobCur : KnobRest);
+        }
+
+        // While a slider is held, its settings file is not written: that was the whole file again for every step. It is
+        // written once, when the slider is let go.
+        private bool _dragSaves;
+        private void TakeHold(MenuRow row)
+        {
+            LetGo();
+            _dragRow = row;
+            _dragSaves = row.Entry.ConfigFile.SaveOnConfigSet;
+            row.Entry.ConfigFile.SaveOnConfigSet = false;
+        }
+
+        private void LetGo()
+        {
+            if (_dragRow == null) return;
+            if (_dragMoved) DragStep();
+            BepInEx.Configuration.ConfigFile file = _dragRow.Entry.ConfigFile;
+            _dragRow = null;
+            file.SaveOnConfigSet = _dragSaves;
+            if (_dragSaves) try { file.Save(); } catch (Exception e) { Warn("saving settings", e); }
+        }
+
+        // A held slider follows the mouse 60 times a second, not with every move of it (up to 1,000 a second), and once
+        // more when it is let go.
+        private bool _dragMoved;
+        private float _dragX, _dragNext;
+        private void DragStep()
+        {
+            _dragMoved = false;
+            _dragNext = Time.unscaledTime + 1f / 60f;
+            Slide(_dragRow, _dragX);
         }
 
         // the mouse on a slider: the knob goes where the mouse is, in whole steps, and onto the default when it is close to it
@@ -1578,7 +1614,7 @@ namespace Monolith
             page.Cur = row; page.Last = at;
             if (button != 0) return;
             // On a number's bar: the value goes to the mouse, and follows it while held.
-            if (OnBar(row, m.x)) { _dragRow = row; Slide(row, m.x); Click(); return; }
+            if (OnBar(row, m.x)) { TakeHold(row); Slide(row, m.x); Click(); return; }
             _clicking = true;
             try { Activate(row); } finally { _clicking = false; }
         }
