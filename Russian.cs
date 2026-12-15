@@ -5,7 +5,7 @@ namespace Monolith
 {
     internal static partial class Lang
     {
-        private static readonly Dictionary<string, string> Table = new Dictionary<string, string>(337)
+        private static readonly Dictionary<string, string> Table = new Dictionary<string, string>(341)
         {
             { "Crosshair", "Прицел" },
             { "Viewmodel", "Вьюмодель" },
@@ -323,6 +323,10 @@ namespace Monolith
             { "Squared", "Прямые" },
             { "Spiked", "Острые" },
             { "Nail", "Гвоздь" },
+            { "Solid default", "Сплошные" },
+            { "Solid squared", "Сплошн. прямые" },
+            { "Solid spiked", "Сплошн. острые" },
+            { "Solid nail", "Сплошн. гвоздь" },
             { "Off", "Выкл" },
             { "Text", "Текст" },
             { "Bar", "Полоса" },

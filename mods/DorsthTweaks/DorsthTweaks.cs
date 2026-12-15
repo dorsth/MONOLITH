@@ -56,7 +56,8 @@ namespace DorsthTweaks
 
         internal static ConfigEntry<bool> HideHitmarkers;
         internal static ConfigEntry<float> HitmarkerGap, HitmarkerLength, HitmarkerWidth, HitmarkerPop;
-        internal enum LineEnds { Default, Squared, Spiked, Nail }
+        // the solid four are the first four without the dark rim, in the same order
+        internal enum LineEnds { Default, Squared, Spiked, Nail, SolidDefault, SolidSquared, SolidSpiked, SolidNail }
         internal static ConfigEntry<LineEnds> HitmarkerEnds;
         internal static ColorSetting BodyshotColor, HeadshotColor, BulletTrailColor;
         internal static ConfigEntry<bool> NoViewmodelClimb;
@@ -218,7 +219,7 @@ namespace DorsthTweaks
 
             HideHitmarkers = Config.Bind(Hud, "Hide Hitmarkers", false, "No hitmarkers.");
             string oldEnds = Old(Hud, "Hitmarker Shape");
-            HitmarkerEnds = Config.Bind(Hud, "Hitmarker Shape", LineEnds.Default, "The shape of the lines. Default is the game's own.");
+            HitmarkerEnds = Config.Bind(Hud, "Hitmarker Shape", LineEnds.Default, "The shape of the lines. Default is the game's own. The Solid ones have no dark rim.");
             // SpikedInward (a test build) is Spiked; Rounded (now gone; Solid in a test build) and Needle are
             // Default, the game's own, round-ended line
             string shapeWas = oldEnds?.Trim();
@@ -1341,6 +1342,7 @@ namespace DorsthTweaks
         /// line up, so it stays perfectly straight), where it starts and ends and how thick it is. The new picture is the
         /// game's own pixels moved: the same lines, moved out by the gap, as long and as thick as the settings say, with
         /// the game's round ends (Default), flat ends (Squared), narrowed to a point outward (Spiked) or inward (Nail).
+        /// The solid ones are made the same way from the picture without its dark rim.
         /// </summary>
         // a game hitmarker picture measured: done once per picture, reading it back from the graphics card is
         // what takes the time; drawing it new for other settings only uses these numbers
@@ -1448,6 +1450,9 @@ namespace DorsthTweaks
             return new Made { Width = width, Gap = gap, Length = length, Px = px, Ends = ends, Sprite = sprite, GrowX = growX, GrowY = growY, Pop = pop };
         }
 
+        // the game's lines are slanted 45 degrees: along one, its pixels repeat every square root of 2
+        private const float Step = 1.41421356f;
+
         /// <summary>
         /// The game's own picture, each of its four lines moved out by the gap and stretched along and across by the
         /// length and width: every new pixel is read from where it was in the game's picture, so it keeps its exact
@@ -1457,6 +1462,7 @@ namespace DorsthTweaks
         {
             int w = m.W, h = m.H;
             Color[] px = Read(src);
+            if (ends >= DorsthTweaksPlugin.LineEnds.SolidDefault) { px = NoRim(px); ends -= DorsthTweaksPlugin.LineEnds.SolidDefault; }
             float cx = w / 2f, cy = h / 2f;
             int ss = Mathf.Clamp(Mathf.CeilToInt(1f / scale), 1, 4);
             bool spiked = ends == DorsthTweaksPlugin.LineEnds.Spiked, nail = ends == DorsthTweaksPlugin.LineEnds.Nail, squared = ends == DorsthTweaksPlugin.LineEnds.Squared;
@@ -1476,21 +1482,41 @@ namespace DorsthTweaks
                                 Line l = m.Lines[q];
                                 float al = fx * l.U.x + fy * l.U.y, ac = fx * l.V.x + fy * l.V.y - l.Off;
                                 float from = l.Inner + (al - l.Inner * gap) / length, u = (from - l.Inner) / (l.Outer - l.Inner), across = ac / (width * (spiked ? Taper(u) : nail ? Taper(1f - u) : 1f));
+                                bool end = false;
                                 if (squared)
                                 {
                                     // Squared: the game's own pixels between its round ends, stretched out to both
-                                    // ends. How far a point is inside is the nearer of its side and its end (in the
-                                    // picture's pixels across, so the rim at the ends is as thick as at the sides); the
-                                    // pixel that far in from the side is copied, so the rim goes around the flat ends with
-                                    // square corners.
+                                    // ends. Around an end, how far out a point is comes from both its side and its end (in
+                                    // the picture's pixels across, so the rim is as thick there as at the sides), with the
+                                    // corner's very tip taken off: the edge is soft, and full corners looked like points
+                                    // sticking out.
                                     float s0 = l.Inner * gap, s1 = s0 + (l.Outer - l.Inner) * length;
-                                    float depth = Mathf.Min(l.Half - Mathf.Abs(across), Mathf.Min(al - s0, s1 - al) / width);
-                                    from = Mathf.Clamp(from, l.Inner + l.Half, l.Outer - l.Half);
-                                    across = (across < 0f ? -1f : 1f) * (l.Half - depth);
+                                    float past = l.Half - Mathf.Min(al - s0, s1 - al) / width;
+                                    end = past > 0f;
+                                    if (end) across = Mathf.Pow(Mathf.Pow(Mathf.Abs(across), 5f) + Mathf.Pow(past, 5f), 0.2f);
+                                    if (Mathf.Abs(across) > l.Half + 1.5f) continue;
+                                    from = end ? (al - s0 < s1 - al ? l.Inner + l.Half + Step / 2f : l.Outer - l.Half - Step / 2f) : Mathf.Clamp(from, l.Inner + l.Half, l.Outer - l.Half);
                                 }
-                                float ox = l.U.x * from + l.V.x * (across + l.Off) + cx, oy = l.U.y * from + l.V.y * (across + l.Off) + cy;
-                                if (Quarter(ox, oy, cx, cy) != q) continue;
-                                Color c = Bilinear(px, w, h, ox, oy);
+                                Color c;
+                                if (end)
+                                {
+                                    // The side of the game's line goes in steps, wide and narrow. One spot of it copied
+                                    // all around made the end too wide, so it is the average over one step.
+                                    float cr = 0f, cg = 0f, cb = 0f, ca = 0f;
+                                    for (int i = 0; i < 4; i++)
+                                    {
+                                        float f = from + ((i + 0.5f) / 4f - 0.5f) * Step;
+                                        Color s = Bilinear(px, w, h, l.U.x * f + l.V.x * (across + l.Off) + cx, l.U.y * f + l.V.y * (across + l.Off) + cy);
+                                        cr += s.r * s.a; cg += s.g * s.a; cb += s.b * s.a; ca += s.a;
+                                    }
+                                    c = ca > 0f ? new Color(cr / ca, cg / ca, cb / ca, ca / 4f) : Color.clear;
+                                }
+                                else
+                                {
+                                    float ox = l.U.x * from + l.V.x * (across + l.Off) + cx, oy = l.U.y * from + l.V.y * (across + l.Off) + cy;
+                                    if (Quarter(ox, oy, cx, cy) != q) continue;
+                                    c = Bilinear(px, w, h, ox, oy);
+                                }
                                 if (c.a > best.a) best = c;
                             }
                             r += best.r * best.a; g += best.g * best.a; b += best.b * best.a; a += best.a;
@@ -1500,6 +1526,23 @@ namespace DorsthTweaks
                     outPx[y * W + x] = a > 0f ? new Color(r / a, g / a, b / a, a / n) : new Color(0f, 0f, 0f, 0f);
                 }
             return outPx;
+        }
+
+        // The picture without its dark rim. The rim is black, so how bright a pixel is says how much of it is line: that
+        // becomes its opacity, in the line's full color. What is left is as thick as the light part of the game's line.
+        // A picture that is dark all over (the shotgun's own) has no rim to take off.
+        private static Color[] NoRim(Color[] px)
+        {
+            float top = 0f;
+            foreach (Color p in px) if (p.a >= 0.5f) top = Mathf.Max(top, p.maxColorComponent);
+            if (top < 0.5f) return px;
+            var lines = new Color[px.Length];
+            for (int i = 0; i < px.Length; i++)
+            {
+                float lit = Mathf.Clamp01(px[i].maxColorComponent / top);
+                if (lit > 0.001f) lines[i] = new Color(px[i].r / lit, px[i].g / lit, px[i].b / lit, px[i].a * lit);
+            }
+            return lines;
         }
 
         // the picture at a point (in pixels), from the four pixels around it, colors weighed by opacity

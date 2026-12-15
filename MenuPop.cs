@@ -4,7 +4,7 @@
 // keeps it, Q or Escape puts back what was there (a click beside a list does too; beside the colors it keeps the color).
 // A list hangs under its row, inside the page, in the manner of a Far dropdown: it covers rows of that page and
 // nothing else. Up and down, page up and down.
-// A list whose choices have pictures (crosshairs, hitmarker line ends, outfits, hats) shows the pictures, seven in a row,
+// A list whose choices have pictures (crosshairs, hitmarker line ends, outfits, hats) shows the pictures, up to seven in a row,
 // with the name of the one the cursor is on in its frame. The colors: 24 in three rows, the keys to pick, a hex value
 // typed for any other color, R for the default.
 // The pictures and the colors are a window of their own. Clicked open, it is at the bottom right of the mouse, as the
@@ -59,6 +59,14 @@ namespace Monolith
             if (v is Lang.Language) return (Lang.Language)v == Lang.Language.Russian ? "Русский" : "English";
             if (v is string) { string s = (string)v; return s.Length == 0 ? Lang.T(row != null && row.Empty != null ? row.Empty : "(empty)") : Lang.T(s); }
             if (v is float) return ((float)v).ToString("0.###", CultureInfo.InvariantCulture);
+            if (v is DorsthTweaks.DorsthTweaksPlugin.LineEnds)
+                switch ((DorsthTweaks.DorsthTweaksPlugin.LineEnds)v)
+                {
+                    case DorsthTweaks.DorsthTweaksPlugin.LineEnds.SolidDefault: return Lang.T("Solid default");
+                    case DorsthTweaks.DorsthTweaksPlugin.LineEnds.SolidSquared: return Lang.T("Solid squared");
+                    case DorsthTweaks.DorsthTweaksPlugin.LineEnds.SolidSpiked: return Lang.T("Solid spiked");
+                    case DorsthTweaks.DorsthTweaksPlugin.LineEnds.SolidNail: return Lang.T("Solid nail");
+                }
             return v != null ? Lang.T(v.ToString()) : "";
         }
 
@@ -234,7 +242,9 @@ namespace Monolith
                 if (p.Palette) { p.Shown = PaletteRows + 1; w = PaletteCols * SwatchW + 2f * GridPad + _cw; h = (p.Shown + 1) * _ch + 2f * GridPad + Px(0.5f * _ch); }
                 else
                 {
-                    p.Across = Mathf.Min(GridCols, p.AllValues.Length);
+                    // a few more than one row holds: two even rows (the hitmarkers: the solid ones under the others)
+                    int n = p.AllValues.Length;
+                    p.Across = n > GridCols && n <= 2 * GridCols ? (n + 1) / 2 : Mathf.Min(GridCols, n);
                     int rows = (p.AllValues.Length + p.Across - 1) / p.Across;
                     p.Shown = Mathf.Min(rows, GridRows);
                     // room for the scroll bar beside the pictures when not all rows show

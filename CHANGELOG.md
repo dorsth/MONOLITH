@@ -10,6 +10,7 @@
 - Hitmarkers: Line ends is now Hitmarker style.
 - Hitmarkers: Spiked is new: each line starts round, then tapers to a point.
 - Hitmarkers: Nail is new: like Spiked, but each line points at the middle of the screen.
+- Hitmarkers: Solid default, Solid squared, Solid spiked and Solid nail are new: the same four styles without the dark rim.
 - Hitmarkers: Squared and Spiked are as big as the game's hitmarker at 100%, with its dark rim, which gets thinner with Thickness. Before, they came out thicker and longer.
 - Hitmarkers: Rounded is gone. If you used it, you get Default, the game's own line, which has round ends.
 - Hitmarkers: Animation is now Hitmarker animation.
