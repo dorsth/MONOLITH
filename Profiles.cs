@@ -317,251 +317,107 @@ namespace Monolith
 
         // ---- the setups that come with it
 
-        // what all five below share; a row of their own goes over it
-        private static readonly string[,] Common =
+        private static readonly string[] PresetNames = { "balu", "Dorsth", "vayknn", "SillyCitter69", "skipper" };
+
+        // What each of them plays with, in the order of PresetNames. null: not named, so a mod's setting goes to its default
+        // and the game's own stays as it is. Sensitivity, keybinds, the hold or toggle switches, volumes and music are not in it.
+        private static readonly string[,] Presets =
         {
-            { "dorsth.straftat.cameratweaks", "Camera", "NoRecoilRecovery", "true" },
-            { "dorsth.straftat.cameratweaks", "Camera", "SprintFovIncrease", "0" },
-            { "dorsth.straftat.cameratweaks", "Camera", "SlideFovIncrease", "0" },
-            { "dorsth.straftat.cameratweaks", "Camera", "SprintSlideFovIncrease", "0" },
-            { "dorsth.straftat.viewmodeltweaks", "Viewmodel", "One Camera", "true" },
-            { "dorsth.straftat.dorsthtweaks", "HUD", "Hide Near Miss Vignette", "true" },
-            { "dorsth.straftat.dorsthtweaks", "Viewmodel", "No Bullet Casings", "true" },
-            { "dorsth.straftat.dorsthtweaks", "World", "Reduce VFX+", "true" },
-            { "dorsth.straftat.monolith", "Players", "Enemy Outlines In My Lobbies", "true" },
-            { GameConfig.Mod, GameConfig.Settings, "fovValue", "103" },
-            { GameConfig.Mod, GameConfig.Settings, "qualitySetting", "0" },
-            { GameConfig.Mod, GameConfig.Settings, "reduceVFX", "1" },
-            { GameConfig.Mod, GameConfig.Settings, "motionBlur", "0" },
-            { GameConfig.Mod, GameConfig.Settings, "minimalistUi", "1" },
-            { GameConfig.Mod, GameConfig.Settings, "enableFixedCrosshair", "1" },
-            { GameConfig.Mod, GameConfig.Settings, "disableCrosshair", "0" },
-            { GameConfig.Mod, GameConfig.Settings, "CrosshairFilteringDisabled", "1" }
+            { "dorsth.straftat.cameratweaks", "Camera", "NoRecoilRecovery", "true", "true", "true", "true", "true" },
+            { "dorsth.straftat.cameratweaks", "Camera", "SprintFovIncrease", "0", "0", "0", "10", "0" },
+            { "dorsth.straftat.cameratweaks", "Camera", "SlideFovIncrease", "0", "0", "0", "8", "0" },
+            { "dorsth.straftat.cameratweaks", "Camera", "SprintSlideFovIncrease", "0", "0", "0", "10", "0" },
+            { "dorsth.straftat.cameratweaks", "Camera", "NoVaultShake", "true", null, "true", "true", "true" },
+            { "dorsth.straftat.viewmodeltweaks", "Viewmodel", "One Camera", "false", "true", "true", "true", "true" },
+            { "dorsth.straftat.viewmodeltweaks", "Viewmodel", "Viewmodel FOV", "90", "80", "103", "80", "103" },
+            { "dorsth.straftat.viewmodeltweaks", "Viewmodel", "Viewmodel Y Offset", "-2.489", "-1.250001", "-1.15", "-0.73", "-1.92" },
+            { "dorsth.straftat.viewmodeltweaks", "Viewmodel", "Viewmodel Z Offset", "5", "1.6", "0.4478317", "0.857951", "1.340197" },
+            { "dorsth.straftat.viewmodeltweaks", "Viewmodel", "Viewmodel Sway Scale", "0", "0", "0", "0", null },
+            { "dorsth.straftat.viewmodeltweaks", "Viewmodel", "Viewmodel Bob Scale", "0", "0.35", "0", "0", null },
+            { "dorsth.straftat.viewmodeltweaks", "Viewmodel", "Viewmodel X Offset", null, null, "0.3222221", null, null },
+            { "dorsth.straftat.viewmodeltweaks", "Viewmodel", "Invisible Arms", "true", null, "true", null, null },
+            { "dorsth.straftat.dorsthtweaks", "HUD", "Hide Near Miss Vignette", "true", "true", "true", "true", "true" },
+            { "dorsth.straftat.dorsthtweaks", "HUD", "Hitmarker Animation", "0", "0", null, "0", "0.28" },
+            { "dorsth.straftat.dorsthtweaks", "HUD", "Hitmarker Length", "0.64", null, "0.7", null, "0.25" },
+            { "dorsth.straftat.dorsthtweaks", "HUD", "Hitmarker Width", "1.04", null, "0.5", null, "0.6" },
+            { "dorsth.straftat.dorsthtweaks", "HUD", "Hitmarker Gap", "1.28", null, "0.7", null, "0.9" },
+            { "dorsth.straftat.dorsthtweaks", "HUD", "Hide Hitmarkers", null, null, null, "true", null },
+            { "dorsth.straftat.dorsthtweaks", "HUD", "Hitmarker Shape", "SolidDefault", null, null, null, "SolidDefault" },
+            { "dorsth.straftat.dorsthtweaks", "HUD", "Hitmarker Bodyshot Color", "FFFFFF95", null, null, null, "DDDDDDDD" },
+            { "dorsth.straftat.dorsthtweaks", "HUD", "Hitmarker Headshot Color", "FF000F95", null, null, null, "DD0000DD" },
+            { "dorsth.straftat.dorsthtweaks", "HUD", "Minimal HUD Color", null, null, null, null, "E8E8E8FF" },
+            { "dorsth.straftat.dorsthtweaks", "Viewmodel", "No Bullet Casings", "true", "true", "true", "true", "true" },
+            { "dorsth.straftat.dorsthtweaks", "Viewmodel", "No Viewmodel Climb", "true", "true", "true", "true", null },
+            { "dorsth.straftat.dorsthtweaks", "World", "Reduce VFX+", "true", "true", "true", "true", "true" },
+            { "dorsth.straftat.dorsthtweaks", "World", "No Post-Processing", null, "true", "true", null, "true" },
+            { "dorsth.straftat.dorsthtweaks", "World", "Lower Textures", "3", null, null, "3", null },
+            { "dorsth.straftat.dorsthtweaks", "World", "Anisotropic Filtering", null, null, null, null, "false" },
+            { "dorsth.straftat.monolith", "Players", "Enemy Outlines In My Lobbies", "true", "true", "true", "true", "true" },
+            { "dorsth.straftat.monolith", "Players", "Enemy Outline Color", "DC14FFFF", "FFFF00FF", "FF0000FF", "FFFFFFFF", "FFFF00FF" },
+            { "dorsth.straftat.monolith", "Players", "Team Outline Color", "3264FFFF", "000000FF", "94C8FFFF", "000000FF", "0000A0FF" },
+            { "dorsth.straftat.monolith", "Players", "Enemy Hat", "No Hat", null, "No Hat", "No Hat", "No Hat" },
+            { "dorsth.straftat.monolith", "Players", "Friendly Fire In My Lobbies", null, null, "false", "false", "false" },
+            { "dorsth.straftat.monolith", "Players", "Enemy Outfit", "NeonSuits", null, null, null, null },
+            { GameConfig.Mod, GameConfig.Settings, "fovValue", "110", "100", "103", "103", "103" },
+            { GameConfig.Mod, GameConfig.Settings, "qualitySetting", "0", "0", "0", "0", "0" },
+            { GameConfig.Mod, GameConfig.Settings, "reduceVFX", "1", "1", "1", "1", "1" },
+            { GameConfig.Mod, GameConfig.Settings, "motionBlur", "0", "0", "0", "0", "0" },
+            { GameConfig.Mod, GameConfig.Settings, "minimalistUi", "1", "1", "1", "1", "1" },
+            { GameConfig.Mod, GameConfig.Settings, "enableFixedCrosshair", "0", "1", "1", "1", "1" },
+            { GameConfig.Mod, GameConfig.Settings, "disableCrosshair", "1", "0", "1", "0", "0" },
+            { GameConfig.Mod, GameConfig.Settings, "CrosshairFilteringDisabled", "1", "1", "1", "1", "1" },
+            { GameConfig.Mod, GameConfig.Settings, "brightness", "1.599905", "1.19838715", "1", "1.80187559", "1" },
+            { GameConfig.Mod, GameConfig.Settings, "damageIntensity", "0.1996518", "0", "0", "0.204921", "0.08346466" },
+            { GameConfig.Mod, GameConfig.Settings, "showSpeedometer", "1", "0", "0", "1", "1" },
+            { GameConfig.Mod, GameConfig.Settings, "CrosshairSize", null, "0.6", "0.6", "0.5", "0.38" },
+            { GameConfig.Mod, GameConfig.Settings, "CrosshairTintColor", null, "FF0000FF", "FF0000FF", "FFFFFFFF", "FFFFFFFF" },
+            { GameConfig.Mod, GameConfig.Settings, "OutlineWidthMultiplier", null, null, "1", "1", "1" },
+            { "dorsth.straftat.ezcrosshair", "Crosshair", "Crosshair", "plus", "plus", null, "dark diamond", "cross" },
+            { "dorsth.straftat.ezcrosshair", "Crosshair", "Color", "00FF00FF", "FF00FFFF", "FF0000FF", null, "00FFFFFF" },
+            { "dorsth.straftat.ezcrosshair", "Crosshair", "Show While Scoped", null, "true", "true", "true", null },
+            { "dorsth.straftat.ezcrosshair", "Crosshair", "Hit Color", null, null, null, "true", null },
+            { "dorsth.straftat.ezcrosshair", "Crosshair", "Size", "60", null, null, null, null },
+            { "dorsth.straftat.viewmodeltweaks", "Weapon 1", "Weapon", null, "Katana", null, null, null },
+            { "dorsth.straftat.viewmodeltweaks", "Weapon 1", "Invisible Arms", null, "true", null, null, null },
+            { "dorsth.straftat.viewmodeltweaks", "Weapon 1", "Viewmodel FOV", null, "90", null, null, null },
+            { "dorsth.straftat.viewmodeltweaks", "Weapon 1", "Viewmodel Y Offset", null, "-1", null, null, null },
+            { "dorsth.straftat.viewmodeltweaks", "Weapon 1", "Viewmodel Z Offset", null, "5", null, null, null },
+            { "dorsth.straftat.viewmodeltweaks", "Weapon 2", "Weapon", null, "Flamberge", null, null, null },
+            { "dorsth.straftat.viewmodeltweaks", "Weapon 2", "Invisible Arms", null, "true", null, null, null },
+            { "dorsth.straftat.viewmodeltweaks", "Weapon 2", "Viewmodel FOV", null, "90", null, null, null },
+            { "dorsth.straftat.viewmodeltweaks", "Weapon 2", "Viewmodel Y Offset", null, "-1", null, null, null },
+            { "dorsth.straftat.viewmodeltweaks", "Weapon 2", "Viewmodel Z Offset", null, "5", null, null, null },
+            { "dorsth.straftat.dorsthtweaks", "Bullet Trails", "Hide My Trails", "true", "true", null, "true", null },
+            { "dorsth.straftat.dorsthtweaks", "Bullet Trails", "Hide Other Players Trails", "true", null, "true", "true", null },
+            { "dorsth.straftat.dorsthtweaks", "Bullet Trails", "Trail Opacity", null, null, "0.2", null, null },
+            { "dorsth.straftat.dorsthtweaks", "Bullet Trails", "Trail Color", "FFFFFF70", null, null, null, "FFFFFF77" },
+            { "dorsth.straftat.dorsthtweaks", "Interaction", "Hide Key Prompt", null, "true", "true", null, null },
+            { "dorsth.straftat.dorsthtweaks", "Interaction", "Prompt Scale", null, "0.8", "0.8", null, null },
+            { "dorsth.straftat.dorsthtweaks", "Interaction", "Prompt Color", "FF000FFF", null, "E7EEFEFF", null, null },
+            { "dorsth.straftat.dorsthtweaks", "Interaction", "Weapon Highlight Color", "FF000FFF", null, "90B1F9FF", "000000FF", null },
+            { "dorsth.straftat.dorsthtweaks", "Menus", "Hide Default Playlists", "true", "true", null, "true", null },
+            { "dorsth.straftat.dorsthtweaks", "Menus", "Reduce UI Animations", "true", "true", "true", "true", null },
+            { "dorsth.straftat.dorsthtweaks", "Menus", "Auto GG", "true", null, null, null, null },
+            { "dorsth.straftat.combatsounds", "Sounds", "Hit Sound", null, "keyboard hit", null, null, null },
+            { "dorsth.straftat.combatsounds", "Sounds", "Head Hit Sound", null, "keyboard hs", "dink", null, null },
+            { "dorsth.straftat.combatsounds", "Sounds", "Melee Kill Sound", null, "Default", null, null, "bf6 kill" },
+            { "dorsth.straftat.combatsounds", "Sounds", "Hit Sound Volume", "4", null, "81", null, null },
+            { "dorsth.straftat.combatsounds", "Sounds", "Head Hit Sound Volume", "5", null, "80", null, null },
+            { "dorsth.straftat.combatsounds", "Sounds", "Kill Sound Volume", "7", null, "85", null, "18" },
+            { "dorsth.straftat.combatsounds", "Sounds", "Kill Sound", "qc kill", null, null, null, "bf6 kill" },
+            { "dorsth.straftat.combatsounds", "Guns", "Gun Sound Volume", "50", "25", null, null, null },
+            { "dorsth.straftat.monolith", "Frame Cap", "FPS", "200", "390", "500", "500", "166" },
+            { "dorsth.straftat.monolith", "Frame Cap", "Enabled", "true", null, "true", "true", null },
+            { "dorsth.straftat.dorsthtweaks", "Mute", "Voice Chat", "true", null, null, null, null }
         };
 
-        // Dorsth's own: what differs from the defaults, and the game's own settings.
-        private static readonly string[,] Dorsth =
-        {
-            { "dorsth.straftat.ezcrosshair", "Crosshair", "Crosshair", "plus" },
-            { "dorsth.straftat.ezcrosshair", "Crosshair", "Color", "FF00FFFF" },
-            { "dorsth.straftat.ezcrosshair", "Crosshair", "Show While Scoped", "true" },
-            { "dorsth.straftat.viewmodeltweaks", "Viewmodel", "Viewmodel FOV", "80" },
-            { "dorsth.straftat.viewmodeltweaks", "Viewmodel", "Viewmodel Y Offset", "-1.250001" },
-            { "dorsth.straftat.viewmodeltweaks", "Viewmodel", "Viewmodel Z Offset", "1.6" },
-            { "dorsth.straftat.viewmodeltweaks", "Viewmodel", "Viewmodel Sway Scale", "0" },
-            { "dorsth.straftat.viewmodeltweaks", "Viewmodel", "Viewmodel Bob Scale", "0.35" },
-            { "dorsth.straftat.viewmodeltweaks", "Weapon 1", "Weapon", "Katana" },
-            { "dorsth.straftat.viewmodeltweaks", "Weapon 1", "Invisible Arms", "true" },
-            { "dorsth.straftat.viewmodeltweaks", "Weapon 1", "Viewmodel FOV", "90" },
-            { "dorsth.straftat.viewmodeltweaks", "Weapon 1", "Viewmodel Y Offset", "-1" },
-            { "dorsth.straftat.viewmodeltweaks", "Weapon 1", "Viewmodel Z Offset", "5" },
-            { "dorsth.straftat.viewmodeltweaks", "Weapon 2", "Weapon", "Flamberge" },
-            { "dorsth.straftat.viewmodeltweaks", "Weapon 2", "Invisible Arms", "true" },
-            { "dorsth.straftat.viewmodeltweaks", "Weapon 2", "Viewmodel FOV", "90" },
-            { "dorsth.straftat.viewmodeltweaks", "Weapon 2", "Viewmodel Y Offset", "-1" },
-            { "dorsth.straftat.viewmodeltweaks", "Weapon 2", "Viewmodel Z Offset", "5" },
-            { "dorsth.straftat.dorsthtweaks", "Bullet Trails", "Hide My Trails", "true" },
-            { "dorsth.straftat.dorsthtweaks", "HUD", "Hitmarker Animation", "0" },
-            { "dorsth.straftat.dorsthtweaks", "Interaction", "Hide Key Prompt", "true" },
-            { "dorsth.straftat.dorsthtweaks", "Interaction", "Prompt Scale", "0.8" },
-            { "dorsth.straftat.dorsthtweaks", "Menus", "Hide Default Playlists", "true" },
-            { "dorsth.straftat.dorsthtweaks", "Menus", "Reduce UI Animations", "true" },
-            { "dorsth.straftat.dorsthtweaks", "Viewmodel", "No Viewmodel Climb", "true" },
-            { "dorsth.straftat.dorsthtweaks", "World", "No Post-Processing", "true" },
-            { "dorsth.straftat.nogore", "Bodies", "Hide Ragdolls", "true" },
-            { "dorsth.straftat.nogore", "Bodies", "Hide Dropped Hats", "true" },
-            { "dorsth.straftat.nogore", "Blood", "No Hit Blood", "true" },
-            { "dorsth.straftat.nogore", "Blood", "No Blood Stains", "true" },
-            { "dorsth.straftat.combatsounds", "Sounds", "Hit Sound", "keyboard hit" },
-            { "dorsth.straftat.combatsounds", "Sounds", "Head Hit Sound", "keyboard hs" },
-            { "dorsth.straftat.combatsounds", "Sounds", "Melee Kill Sound", "Default" },
-            { "dorsth.straftat.combatsounds", "Guns", "Gun Sound Volume", "25" },
-            { "dorsth.straftat.monolith", "Players", "Enemy Outline Color", "FFFF00FF" },
-            { "dorsth.straftat.monolith", "Players", "Team Outline Color", "000000FF" },
-            { "dorsth.straftat.monolith", "Frame Cap", "FPS", "390" },
-            // the game's own settings. Not the controls (sensitivity, keybinds, the hold or toggle switches) and not its volumes or music: those stay yours
-            { GameConfig.Mod, GameConfig.Settings, "fovValue", "100" },
-            { GameConfig.Mod, GameConfig.Settings, "brightness", "1.19838715" },
-            { GameConfig.Mod, GameConfig.Settings, "damageIntensity", "0" },
-            { GameConfig.Mod, GameConfig.Settings, "showSpeedometer", "0" },
-            { GameConfig.Mod, GameConfig.Settings, "CrosshairSize", "0.6" },
-            { GameConfig.Mod, GameConfig.Settings, "CrosshairTintColor", "FF0000FF" }
-        };
-
-        // vayknn's, the same way
-        private static readonly string[,] Vayknn =
-        {
-            { "dorsth.straftat.ezcrosshair", "Crosshair", "Color", "FF0000FF" },
-            { "dorsth.straftat.ezcrosshair", "Crosshair", "Show While Scoped", "true" },
-            { "dorsth.straftat.viewmodeltweaks", "Viewmodel", "Viewmodel FOV", "103" },
-            { "dorsth.straftat.viewmodeltweaks", "Viewmodel", "Viewmodel X Offset", "0.3222221" },
-            { "dorsth.straftat.viewmodeltweaks", "Viewmodel", "Viewmodel Y Offset", "-1.15" },
-            { "dorsth.straftat.viewmodeltweaks", "Viewmodel", "Viewmodel Z Offset", "0.4478317" },
-            { "dorsth.straftat.viewmodeltweaks", "Viewmodel", "Viewmodel Sway Scale", "0" },
-            { "dorsth.straftat.viewmodeltweaks", "Viewmodel", "Viewmodel Bob Scale", "0" },
-            { "dorsth.straftat.viewmodeltweaks", "Viewmodel", "Invisible Arms", "true" },
-            { "dorsth.straftat.cameratweaks", "Camera", "NoVaultShake", "true" },
-            { "dorsth.straftat.dorsthtweaks", "Bullet Trails", "Hide Other Players Trails", "true" },
-            { "dorsth.straftat.dorsthtweaks", "Bullet Trails", "Trail Opacity", "0.2" },
-            { "dorsth.straftat.dorsthtweaks", "HUD", "Hitmarker Length", "0.7" },
-            { "dorsth.straftat.dorsthtweaks", "HUD", "Hitmarker Width", "0.5" },
-            { "dorsth.straftat.dorsthtweaks", "HUD", "Hitmarker Gap", "0.7" },
-            { "dorsth.straftat.dorsthtweaks", "Interaction", "Hide Key Prompt", "true" },
-            { "dorsth.straftat.dorsthtweaks", "Interaction", "Prompt Color", "E7EEFEFF" },
-            { "dorsth.straftat.dorsthtweaks", "Interaction", "Prompt Scale", "0.8" },
-            { "dorsth.straftat.dorsthtweaks", "Interaction", "Weapon Highlight Color", "90B1F9FF" },
-            { "dorsth.straftat.dorsthtweaks", "Menus", "Reduce UI Animations", "true" },
-            { "dorsth.straftat.dorsthtweaks", "Viewmodel", "No Viewmodel Climb", "true" },
-            { "dorsth.straftat.dorsthtweaks", "World", "No Post-Processing", "true" },
-            { "dorsth.straftat.combatsounds", "Sounds", "Hit Sound Volume", "81" },
-            { "dorsth.straftat.combatsounds", "Sounds", "Head Hit Sound", "dink" },
-            { "dorsth.straftat.combatsounds", "Sounds", "Head Hit Sound Volume", "80" },
-            { "dorsth.straftat.combatsounds", "Sounds", "Kill Sound Volume", "85" },
-            { "dorsth.straftat.monolith", "Players", "Enemy Hat", "No Hat" },
-            { "dorsth.straftat.monolith", "Players", "Enemy Outline Color", "FF0000FF" },
-            { "dorsth.straftat.monolith", "Players", "Team Outline Color", "94C8FFFF" },
-            { "dorsth.straftat.monolith", "Players", "Friendly Fire In My Lobbies", "false" },
-            { "dorsth.straftat.monolith", "Frame Cap", "Enabled", "true" },
-            { "dorsth.straftat.monolith", "Frame Cap", "FPS", "500" },
-            { GameConfig.Mod, GameConfig.Settings, "brightness", "1" },
-            { GameConfig.Mod, GameConfig.Settings, "damageIntensity", "0" },
-            { GameConfig.Mod, GameConfig.Settings, "showSpeedometer", "0" },
-            { GameConfig.Mod, GameConfig.Settings, "disableCrosshair", "1" },
-            { GameConfig.Mod, GameConfig.Settings, "CrosshairSize", "0.6" },
-            { GameConfig.Mod, GameConfig.Settings, "CrosshairTintColor", "FF0000FF" },
-            { GameConfig.Mod, GameConfig.Settings, "OutlineWidthMultiplier", "1" }
-        };
-
-        // SillyCitter69's, the same way
-        private static readonly string[,] SillyCitter69 =
-        {
-            { "dorsth.straftat.ezcrosshair", "Crosshair", "Crosshair", "dark diamond" },
-            { "dorsth.straftat.ezcrosshair", "Crosshair", "Hit Color", "true" },
-            { "dorsth.straftat.ezcrosshair", "Crosshair", "Show While Scoped", "true" },
-            { "dorsth.straftat.viewmodeltweaks", "Viewmodel", "Viewmodel FOV", "80" },
-            { "dorsth.straftat.viewmodeltweaks", "Viewmodel", "Viewmodel Y Offset", "-0.73" },
-            { "dorsth.straftat.viewmodeltweaks", "Viewmodel", "Viewmodel Z Offset", "0.857951" },
-            { "dorsth.straftat.viewmodeltweaks", "Viewmodel", "Viewmodel Sway Scale", "0" },
-            { "dorsth.straftat.viewmodeltweaks", "Viewmodel", "Viewmodel Bob Scale", "0" },
-            { "dorsth.straftat.cameratweaks", "Camera", "NoVaultShake", "true" },
-            { "dorsth.straftat.cameratweaks", "Camera", "SprintFovIncrease", "10" },
-            { "dorsth.straftat.cameratweaks", "Camera", "SlideFovIncrease", "8" },
-            { "dorsth.straftat.cameratweaks", "Camera", "SprintSlideFovIncrease", "10" },
-            { "dorsth.straftat.dorsthtweaks", "Bullet Trails", "Hide My Trails", "true" },
-            { "dorsth.straftat.dorsthtweaks", "Bullet Trails", "Hide Other Players Trails", "true" },
-            { "dorsth.straftat.dorsthtweaks", "HUD", "Hide Hitmarkers", "true" },
-            { "dorsth.straftat.dorsthtweaks", "HUD", "Hitmarker Animation", "0" },
-            { "dorsth.straftat.dorsthtweaks", "Interaction", "Weapon Highlight Color", "000000FF" },
-            { "dorsth.straftat.dorsthtweaks", "Menus", "Hide Default Playlists", "true" },
-            { "dorsth.straftat.dorsthtweaks", "Menus", "Reduce UI Animations", "true" },
-            { "dorsth.straftat.dorsthtweaks", "Viewmodel", "No Viewmodel Climb", "true" },
-            { "dorsth.straftat.dorsthtweaks", "World", "Lower Textures", "3" },
-            { "dorsth.straftat.monolith", "Players", "Enemy Hat", "No Hat" },
-            { "dorsth.straftat.monolith", "Players", "Enemy Outline Color", "FFFFFFFF" },
-            { "dorsth.straftat.monolith", "Players", "Team Outline Color", "000000FF" },
-            { "dorsth.straftat.monolith", "Players", "Friendly Fire In My Lobbies", "false" },
-            { "dorsth.straftat.monolith", "Frame Cap", "Enabled", "true" },
-            { "dorsth.straftat.monolith", "Frame Cap", "FPS", "500" },
-            { GameConfig.Mod, GameConfig.Settings, "brightness", "1.80187559" },
-            { GameConfig.Mod, GameConfig.Settings, "damageIntensity", "0.204921" },
-            { GameConfig.Mod, GameConfig.Settings, "showSpeedometer", "1" },
-            { GameConfig.Mod, GameConfig.Settings, "CrosshairSize", "0.5" },
-            { GameConfig.Mod, GameConfig.Settings, "CrosshairTintColor", "FFFFFFFF" },
-            { GameConfig.Mod, GameConfig.Settings, "OutlineWidthMultiplier", "1" }
-        };
-
-        // skipper's, the same way
-        private static readonly string[,] Skipper =
-        {
-            { "dorsth.straftat.ezcrosshair", "Crosshair", "Crosshair", "cross" },
-            { "dorsth.straftat.ezcrosshair", "Crosshair", "Color", "00FFFFFF" },
-            { "dorsth.straftat.viewmodeltweaks", "Viewmodel", "Viewmodel FOV", "103" },
-            { "dorsth.straftat.viewmodeltweaks", "Viewmodel", "Viewmodel Y Offset", "-1.92" },
-            { "dorsth.straftat.viewmodeltweaks", "Viewmodel", "Viewmodel Z Offset", "1.340197" },
-            { "dorsth.straftat.cameratweaks", "Camera", "NoVaultShake", "true" },
-            { "dorsth.straftat.dorsthtweaks", "Bullet Trails", "Trail Color", "FFFFFF77" },
-            { "dorsth.straftat.dorsthtweaks", "HUD", "Hitmarker Shape", "SolidDefault" },
-            { "dorsth.straftat.dorsthtweaks", "HUD", "Hitmarker Length", "0.25" },
-            { "dorsth.straftat.dorsthtweaks", "HUD", "Hitmarker Width", "0.6" },
-            { "dorsth.straftat.dorsthtweaks", "HUD", "Hitmarker Gap", "0.9" },
-            { "dorsth.straftat.dorsthtweaks", "HUD", "Hitmarker Animation", "0.28" },
-            { "dorsth.straftat.dorsthtweaks", "HUD", "Hitmarker Bodyshot Color", "DDDDDDDD" },
-            { "dorsth.straftat.dorsthtweaks", "HUD", "Hitmarker Headshot Color", "DD0000DD" },
-            { "dorsth.straftat.dorsthtweaks", "HUD", "Minimal HUD Color", "E8E8E8FF" },
-            { "dorsth.straftat.dorsthtweaks", "World", "No Post-Processing", "true" },
-            { "dorsth.straftat.dorsthtweaks", "World", "Anisotropic Filtering", "false" },
-            { "dorsth.straftat.combatsounds", "Sounds", "Kill Sound", "bf6 kill" },
-            { "dorsth.straftat.combatsounds", "Sounds", "Kill Sound Volume", "18" },
-            { "dorsth.straftat.combatsounds", "Sounds", "Melee Kill Sound", "bf6 kill" },
-            { "dorsth.straftat.monolith", "Players", "Enemy Hat", "No Hat" },
-            { "dorsth.straftat.monolith", "Players", "Enemy Outline Color", "FFFF00FF" },
-            { "dorsth.straftat.monolith", "Players", "Team Outline Color", "0000A0FF" },
-            { "dorsth.straftat.monolith", "Players", "Friendly Fire In My Lobbies", "false" },
-            { "dorsth.straftat.monolith", "Frame Cap", "FPS", "166" },
-            { GameConfig.Mod, GameConfig.Settings, "brightness", "1" },
-            { GameConfig.Mod, GameConfig.Settings, "damageIntensity", "0.08346466" },
-            { GameConfig.Mod, GameConfig.Settings, "showSpeedometer", "1" },
-            { GameConfig.Mod, GameConfig.Settings, "CrosshairSize", "0.38" },
-            { GameConfig.Mod, GameConfig.Settings, "CrosshairTintColor", "FFFFFFFF" },
-            { GameConfig.Mod, GameConfig.Settings, "OutlineWidthMultiplier", "1" }
-        };
-
-        // balu's, the same way
-        private static readonly string[,] Balu =
-        {
-            { "dorsth.straftat.ezcrosshair", "Crosshair", "Crosshair", "plus" },
-            { "dorsth.straftat.ezcrosshair", "Crosshair", "Color", "00FF00FF" },
-            { "dorsth.straftat.ezcrosshair", "Crosshair", "Size", "60" },
-            { "dorsth.straftat.viewmodeltweaks", "Viewmodel", "Viewmodel FOV", "90" },
-            { "dorsth.straftat.viewmodeltweaks", "Viewmodel", "Viewmodel Y Offset", "-2.489" },
-            { "dorsth.straftat.viewmodeltweaks", "Viewmodel", "Viewmodel Z Offset", "5" },
-            { "dorsth.straftat.viewmodeltweaks", "Viewmodel", "Viewmodel Sway Scale", "0" },
-            { "dorsth.straftat.viewmodeltweaks", "Viewmodel", "Viewmodel Bob Scale", "0" },
-            { "dorsth.straftat.viewmodeltweaks", "Viewmodel", "Invisible Arms", "true" },
-            { "dorsth.straftat.viewmodeltweaks", "Viewmodel", "One Camera", "false" },
-            { "dorsth.straftat.cameratweaks", "Camera", "NoVaultShake", "true" },
-            { "dorsth.straftat.dorsthtweaks", "Bullet Trails", "Hide My Trails", "true" },
-            { "dorsth.straftat.dorsthtweaks", "Bullet Trails", "Hide Other Players Trails", "true" },
-            { "dorsth.straftat.dorsthtweaks", "Bullet Trails", "Trail Color", "FFFFFF70" },
-            { "dorsth.straftat.dorsthtweaks", "HUD", "Hitmarker Shape", "SolidDefault" },
-            { "dorsth.straftat.dorsthtweaks", "HUD", "Hitmarker Length", "0.64" },
-            { "dorsth.straftat.dorsthtweaks", "HUD", "Hitmarker Width", "1.04" },
-            { "dorsth.straftat.dorsthtweaks", "HUD", "Hitmarker Gap", "1.28" },
-            { "dorsth.straftat.dorsthtweaks", "HUD", "Hitmarker Animation", "0" },
-            { "dorsth.straftat.dorsthtweaks", "HUD", "Hitmarker Bodyshot Color", "FFFFFF95" },
-            { "dorsth.straftat.dorsthtweaks", "HUD", "Hitmarker Headshot Color", "FF000F95" },
-            { "dorsth.straftat.dorsthtweaks", "Interaction", "Prompt Color", "FF000FFF" },
-            { "dorsth.straftat.dorsthtweaks", "Interaction", "Weapon Highlight Color", "FF000FFF" },
-            { "dorsth.straftat.dorsthtweaks", "Menus", "Hide Default Playlists", "true" },
-            { "dorsth.straftat.dorsthtweaks", "Menus", "Reduce UI Animations", "true" },
-            { "dorsth.straftat.dorsthtweaks", "Menus", "Auto GG", "true" },
-            { "dorsth.straftat.dorsthtweaks", "Mute", "Voice Chat", "true" },
-            { "dorsth.straftat.dorsthtweaks", "Viewmodel", "No Viewmodel Climb", "true" },
-            { "dorsth.straftat.dorsthtweaks", "World", "Lower Textures", "3" },
-            { "dorsth.straftat.combatsounds", "Sounds", "Hit Sound Volume", "4" },
-            { "dorsth.straftat.combatsounds", "Sounds", "Head Hit Sound Volume", "5" },
-            { "dorsth.straftat.combatsounds", "Sounds", "Kill Sound", "qc kill" },
-            { "dorsth.straftat.combatsounds", "Sounds", "Kill Sound Volume", "7" },
-            { "dorsth.straftat.combatsounds", "Guns", "Gun Sound Volume", "50" },
-            { "dorsth.straftat.monolith", "Players", "Enemy Outfit", "NeonSuits" },
-            { "dorsth.straftat.monolith", "Players", "Enemy Hat", "No Hat" },
-            { "dorsth.straftat.monolith", "Players", "Enemy Outline Color", "DC14FFFF" },
-            { "dorsth.straftat.monolith", "Players", "Team Outline Color", "3264FFFF" },
-            { "dorsth.straftat.monolith", "Frame Cap", "Enabled", "true" },
-            { "dorsth.straftat.monolith", "Frame Cap", "FPS", "200" },
-            { GameConfig.Mod, GameConfig.Settings, "fovValue", "110" },
-            { GameConfig.Mod, GameConfig.Settings, "brightness", "1.599905" },
-            { GameConfig.Mod, GameConfig.Settings, "damageIntensity", "0.1996518" },
-            { GameConfig.Mod, GameConfig.Settings, "showSpeedometer", "1" },
-            { GameConfig.Mod, GameConfig.Settings, "enableFixedCrosshair", "0" },
-            { GameConfig.Mod, GameConfig.Settings, "disableCrosshair", "1" }
-        };
-
-        private static Profile Made(string name, params string[][,] tables)
+        // Defaults is no preset: it names nothing
+        private static Profile Made(string name)
         {
             var p = new Profile { Name = name };
-            foreach (string[,] rows in tables)
-                for (int i = 0; i < rows.GetLength(0); i++) p.Values[Id(rows[i, 0], new ConfigDefinition(rows[i, 1], rows[i, 2]))] = rows[i, 3];
+            int col = Array.IndexOf(PresetNames, name) + 3;
+            for (int i = 0; col > 2 && i < Presets.GetLength(0); i++)
+                if (Presets[i, col] != null) p.Values[IdOf(Presets[i, 0], Presets[i, 1], Presets[i, 2])] = Presets[i, col];
             return p;
         }
 
@@ -653,11 +509,8 @@ namespace Monolith
                 pg.Go(sub);
             }
             pg.Head("Presets");
-            pg.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "balu", Confirm = true, Info = "The config balu plays with, except sensitivity and keybinds.", Take = ThenFill(s => Load(Made("balu", Common, Balu))) });
-            pg.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Dorsth", Confirm = true, Info = "The config Dorsth plays with, except sensitivity and keybinds.", Take = ThenFill(s => Load(Made("Dorsth", Common, Dorsth))) });
-            pg.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "vayknn", Confirm = true, Info = "The config vayknn plays with, except sensitivity and keybinds.", Take = ThenFill(s => Load(Made("vayknn", Common, Vayknn))) });
-            pg.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "SillyCitter69", Confirm = true, Info = "The config SillyCitter69 plays with, except sensitivity and keybinds.", Take = ThenFill(s => Load(Made("SillyCitter69", Common, SillyCitter69))) });
-            pg.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "skipper", Confirm = true, Info = "The config skipper plays with, except sensitivity and keybinds.", Take = ThenFill(s => Load(Made("skipper", Common, Skipper))) });
+            foreach (string n in PresetNames)
+                pg.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = n, Confirm = true, Info = string.Format("The config {0} plays with, except sensitivity and keybinds.", n), Take = ThenFill(s => Load(Made(n))) });
             pg.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Defaults", Confirm = true, Info = "Every mod setting back to its default, except keybinds and outline colors. The game's own settings stay as they are.", Take = ThenFill(s => Load(Made("Defaults"))) });
         }
     }
