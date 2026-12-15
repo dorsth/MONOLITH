@@ -372,11 +372,21 @@ namespace Monolith
 
         private static int FontSize { get { return Mathf.Clamp(Mathf.RoundToInt(Screen.height / 60f), 11, 30); } }
 
+        internal static ConfigEntry<bool> Consolas;
+        internal static bool HasConsolas() { return Array.IndexOf(Font.GetOSInstalledFontNames(), "Consolas") >= 0; }
+
+        internal static void BindFont(ConfigFile c)
+        {
+            Consolas = c.Bind("Menu", "Consolas Font", false, "The menu in Consolas, the font it had before. Off: the font that comes with MONOLITH.");
+            Consolas.SettingChanged += (s, e) => _font = null;     // Style makes the other one
+        }
+
         // The menu's own font, the same on every PC: font/make.py made it and the build put it in the dll.
         // Loaded when the game starts, so the menu's first open does not wait for it.
         private static void MakeFont()
         {
             if (_font != null) return;
+            if (Consolas.Value && HasConsolas()) { _font = _fontBold = Font.CreateDynamicFontFromOSFont("Consolas", 18); return; }
             AssetBundle b = AssetBundle.LoadFromStream(typeof(BundleMenu).Assembly.GetManifestResourceStream("menu.font"));
             if (b != null) { _font = b.LoadAsset<Font>("regular"); _fontBold = b.LoadAsset<Font>("bold"); b.Unload(false); }
             if (_font != null) return;
@@ -399,7 +409,7 @@ namespace Monolith
             _small = new GUIStyle(_st) { fontSize = Mathf.RoundToInt(size * 0.75f) };
             _cwSmall = _small.CalcSize(new GUIContent("MMMMMMMMMMMMMMMMMMMM")).x / 20f;
             _ch = Mathf.Ceil(size * 1.32f);
-            _head = new GUIStyle(_st) { font = _fontBold };
+            _head = new GUIStyle(_st) { font = _fontBold, fontStyle = _fontBold == _font ? FontStyle.Bold : FontStyle.Normal };     // a font of the PC has its bold in it
         }
 
         private void Fill(Rect r, Color c) { Color o = GUI.color; GUI.color = c; GUI.DrawTexture(r, _white); GUI.color = o; }

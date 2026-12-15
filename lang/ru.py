@@ -85,6 +85,7 @@ T = [
 ('The time until you can slide again, under the crosshair, as text or a bar.', 'Время до следующего подката под прицелом, текстом или полоской.', 'tip'),
 ('Minimal HUD color', 'Цвет минималистичного HUD', 'L35'),
 ("The color of the game's Minimalist HUD, the speedometer and the slide cooldown timer.", 'Цвет минималистичного HUD игры, спидометра и таймера подката.', 'tip'),
+('Consolas font', 'Шрифт Consolas', 'L35'), ('The menu in Consolas, the font it had before.', 'Меню шрифтом Consolas, как раньше.', 'tip'),
 ('Fewer UI animations', 'Меньше анимаций интерфейса', 'L35'),
 ('No animations in menus and on the HUD.', 'Без анимаций в меню и на HUD.', 'tip'),
 ('Hide default playlists', 'Скрыть стандартные плейлисты', 'L35'), ('Join message', 'Сообщение при входе', 'L35'),
