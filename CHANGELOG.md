@@ -1,6 +1,23 @@
 # MONOLITH changelog
 
 ## Unreleased
+- Match stats is now three switches: Round end stats, Tab stats and Match end stats. If Match stats was off, all three are off.
+- Effects: Hide bodies and No blood are gone. The switches under them are their own, and all five are on by default. Your settings carry over.
+- Menu: the Hitmarker style row no longer changes the first time you open the menu.
+- Reduce VFX+: platforms that fall during a round come back the next round again. Animated parts of a map you can stand on or hit keep moving while off screen.
+- Menu: shorter descriptions.
+- Hitmarkers: Line ends is now Hitmarker style.
+- Hitmarkers: Spiked is new: each line starts round, then tapers to a point.
+- Hitmarkers: Nail is new: like Spiked, but each line points at the middle of the screen.
+- Hitmarkers: Squared and Spiked are as big as the game's hitmarker at 100%, with its dark rim, which gets thinner with Thickness. Before, they came out thicker and longer.
+- Hitmarkers: Rounded is gone. If you used it, you get Default, the game's own line, which has round ends.
+- Hitmarkers: Animation is now Hitmarker animation.
+- Hitmarkers: Same headshot animation is gone. Headshots always pop bigger than bodyshots, as in the game.
+- Hitmarkers: the hitmarker you are setting up shows in the middle of the screen, where a hit shows it, and in the Hitmarker style list as the style the cursor is on.
+- Crosshair: Size shows % after its number, like 120%.
+- Percents: hitmarker length, thickness, gap and animation, bullet trail width and opacity, prompt size, weapon sway and bob show as percents, 100% being the game's (was 1). Sound volumes show % too. Your settings stay as they are.
+- Long names in a list, like a crosshair's, show in full instead of ending in "…".
+- Sounds: 25 of the new hit sounds and 5 of the new kill sounds were too quiet, and are now about as loud as the rest.
 - Configs: loading a config no longer logs 8 warnings about the game's settings menu.
 
 ## 2.10.0

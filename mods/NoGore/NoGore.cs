@@ -1,13 +1,11 @@
 // NoGore - a STRAFTAT mod (BepInEx 5). Dorsth was here.
 //
 // Client-side and visual only:
-//   Hide Bodies  everything a death leaves lying around. Off, you pick:
-//     Hide Ragdolls    dead bodies (yours too) and the pieces from an explosive death
-//     Hide Dropped Hats   hats that come off players
-//   No Blood     all blood. Off, you pick:
-//     No Hit Blood     blood from hits
-//     No Death Blood   the blood that comes out of a body when it dies
-//     No Blood Stains  blood left on floors and walls
+//   Hide Ragdolls      dead bodies (yours too) and the pieces from an explosive death
+//   Hide Dropped Hats  hats that come off players
+//   No Hit Blood       blood from hits
+//   No Death Blood     the blood that comes out of a body when it dies
+//   No Blood Stains    blood left on floors and walls
 // Blood: while the game spawns an effect, its blood prefab is swapped for an empty one.
 // No per-frame code: everything runs on a shot, a hit, an explosion or a death.
 
@@ -20,7 +18,6 @@ using BepInEx.Configuration;
 using BepInEx.Logging;
 using ComputerysModdingUtilities;
 using HarmonyLib;
-using TMPro;
 using UnityEngine;
 
 [assembly: AssemblyTitle("NoGore")]
@@ -41,14 +38,7 @@ namespace NoGore
         public const string Version = "1.3.9";
 
         internal static ManualLogSource Log;
-        internal static ConfigEntry<bool> HideBodies, HideRagdolls, HideHats, NoBlood, NoHitBlood, NoDeathBlood, NoBloodStains;
-
-        // a group switch that's on covers everything under it; off, each of its own switches decides
-        internal static bool Ragdolls { get { return HideBodies.Value || HideRagdolls.Value; } }
-        internal static bool Hats { get { return HideBodies.Value || HideHats.Value; } }
-        internal static bool HitBlood { get { return NoBlood.Value || NoHitBlood.Value; } }
-        internal static bool DeathBlood { get { return NoBlood.Value || NoDeathBlood.Value; } }
-        internal static bool Stains { get { return NoBlood.Value || NoBloodStains.Value; } }
+        internal static ConfigEntry<bool> HideRagdolls, HideHats, NoHitBlood, NoDeathBlood, NoBloodStains;
         private static bool _errorLogged;
 
 #if !DORSTH_BUNDLE
@@ -67,57 +57,55 @@ namespace NoGore
             { try { ModMenuDescription(); } catch (Exception e) { Logger.LogInfo("Mod Menu description: " + e.Message); } }
 #endif
 
+            // every line of the settings file is still unbound here: what the old settings were set to
+            var was = new Dictionary<ConfigDefinition, string>(Orphans());
             const string Bodies = "Bodies", Blood = "Blood";
-            HideBodies = Config.Bind(Bodies, "Hide Bodies", true, "No ragdolls, body pieces or dropped hats. Turn off to pick which.");
-            HideRagdolls = Config.Bind(Bodies, "Hide Ragdolls", false, "Dead bodies (yours too) and the pieces from an explosive death.");
-            HideHats = Config.Bind(Bodies, "Hide Dropped Hats", false, "Hats that come off players.");
-            NoBlood = Config.Bind(Blood, "No Blood", true, "No blood at all. Turn off to pick which.");
-            NoHitBlood = Config.Bind(Blood, "No Hit Blood", false, "Blood from hits.");
-            NoDeathBlood = Config.Bind(Blood, "No Death Blood", false, "The blood that comes out of a body when it dies. It shows without the body too.");
-            NoBloodStains = Config.Bind(Blood, "No Blood Stains", false, "Blood left on floors and walls.");
-            try { CarryOld(); }
+            HideRagdolls = Config.Bind(Bodies, "Hide Ragdolls", true, "Dead bodies (yours too) and the pieces from an explosive death.");
+            HideHats = Config.Bind(Bodies, "Hide Dropped Hats", true, "Hats that come off players.");
+            NoHitBlood = Config.Bind(Blood, "No Hit Blood", true, "Blood from hits.");
+            NoDeathBlood = Config.Bind(Blood, "No Death Blood", true, "The blood that comes out of a body when it dies. It shows without the body too.");
+            NoBloodStains = Config.Bind(Blood, "No Blood Stains", true, "Blood left on floors and walls.");
+            try { CarryOld(was); }
             catch (Exception e) { Log.LogWarning("The old settings could not be carried over. (" + e.Message + ")"); }
 
             var harmony = new Harmony(Guid);
             Install("deaths", () => Deaths.Install(harmony));
             Install("blood", () => global::NoGore.Blood.Install(harmony));
-#if !DORSTH_BUNDLE
-            Install("mod menu links", () => MenuLinks.Install(harmony));
-#endif
+        }
+
+        private Dictionary<ConfigDefinition, string> Orphans()
+        {
+            return AccessTools.Property(typeof(ConfigFile), "OrphanedEntries")?.GetValue(Config, null) as Dictionary<ConfigDefinition, string> ?? new Dictionary<ConfigDefinition, string>();
         }
 
         /// <summary>
-        /// Settings of earlier versions: up to 1.1.1 there were two switches (NoRagdoll, NoBlood), 1.2.0 had blood in two
-        /// (NoBloodParticles, NoBloodTextures), and a first 1.3.0 had one switch for hit and death blood together and one
-        /// for the pieces of a body (now part of Hide Ragdolls). What they were set to carries over, and their lines leave
-        /// the settings file. Hide Dropped Hats was Hide Hats until 1.3.2.
+        /// Settings of earlier versions, from the file as it was. Up to 1.3.9 Hide Bodies and No Blood were group switches:
+        /// on covered every switch under them; off, each one decided. Before that, up to 1.1.1 there were two switches
+        /// (NoRagdoll, NoBlood), 1.2.0 had blood in two (NoBloodParticles, NoBloodTextures), and a first 1.3.0 had one switch
+        /// for hit and death blood together. Hide Dropped Hats was Hide Hats until 1.3.2. What they were set to carries
+        /// over, and their lines leave the settings file.
         /// </summary>
-        private void CarryOld()
+        private void CarryOld(Dictionary<ConfigDefinition, string> was)
         {
-            var left = AccessTools.Property(typeof(ConfigFile), "OrphanedEntries")?.GetValue(Config, null) as Dictionary<ConfigDefinition, string>;
-            if (left == null || left.Count == 0) return;
-            Func<string, bool?> old = section =>
-            {
-                string v;
-                if (!left.TryGetValue(new ConfigDefinition(section, "Enabled"), out v) || v == null) return null;
-                return string.Equals(v.Trim(), "true", StringComparison.OrdinalIgnoreCase);
-            };
-            bool? ragdoll = old("NoRagdoll"), blood = old("NoBlood"), spray = old("NoBloodParticles"), stains = old("NoBloodTextures");
-            if (ragdoll == false) HideBodies.Value = false;
+            if (was.Count == 0) return;
+            Func<string, string, bool?> old = (section, key) =>
+                was.TryGetValue(new ConfigDefinition(section, key), out string v) && v != null ? string.Equals(v.Trim(), "true", StringComparison.OrdinalIgnoreCase) : (bool?)null;
+            Func<ConfigEntry<bool>, bool> saved = e => old(e.Definition.Section, e.Definition.Key) ?? false;
+            // a group switch: on, every part is on; off, each part is as it was saved (off if it never was)
+            Action<bool?, ConfigEntry<bool>[]> group = (all, parts) => { if (all != null) foreach (ConfigEntry<bool> e in parts) e.Value = all.Value || saved(e); };
+            bool? hats = old("Bodies", "Hide Hats");
+            group(old("Bodies", "Hide Bodies") ?? (old("NoRagdoll", "Enabled") == false ? false : (bool?)null), new[] { HideRagdolls, HideHats });
+            if (hats != null && old("Bodies", "Hide Bodies") != true) HideHats.Value = hats.Value;
+            bool? spray = old("NoBloodParticles", "Enabled"), stains = old("NoBloodTextures", "Enabled");
             if (spray != null || stains != null)
             {
-                bool sp = spray ?? true, st = stains ?? true;
-                NoBlood.Value = sp && st;
-                if (!NoBlood.Value) { NoHitBlood.Value = sp; NoDeathBlood.Value = sp; NoBloodStains.Value = st; }
+                NoHitBlood.Value = NoDeathBlood.Value = spray ?? true;
+                NoBloodStains.Value = stains ?? true;
             }
-            else if (blood == false) NoBlood.Value = false;
-            string was; bool hats;
-            if (left.TryGetValue(new ConfigDefinition("Bodies", "Hide Hats"), out was) && bool.TryParse(was, out hats)) HideHats.Value = hats;
-            if (left.TryGetValue(new ConfigDefinition("Blood", "No Blood Spray"), out was) && was != null && string.Equals(was.Trim(), "true", StringComparison.OrdinalIgnoreCase))
-            {
-                NoHitBlood.Value = true;
-                NoDeathBlood.Value = true;
-            }
+            else group(old("Blood", "No Blood") ?? (old("NoBlood", "Enabled") == false ? false : (bool?)null), new[] { NoHitBlood, NoDeathBlood, NoBloodStains });
+            if (old("Blood", "No Blood Spray") == true) NoHitBlood.Value = NoDeathBlood.Value = true;
+            var left = Orphans();
+            if (left.Count == 0) return;
             left.Clear();
             Config.Save();
         }
@@ -243,8 +231,8 @@ namespace NoGore
                     if (LooseBlood[i].Blood != null) UnityEngine.Object.Destroy(LooseBlood[i].Blood);
                     LooseBlood.RemoveAt(i);
                 }
-                if (NoGorePlugin.DeathBlood) return null;
-                if (!NoGorePlugin.Ragdolls) return UnityEngine.Object.Instantiate(prefab, position, rotation, parent);
+                if (NoGorePlugin.NoDeathBlood.Value) return null;
+                if (!NoGorePlugin.HideRagdolls.Value) return UnityEngine.Object.Instantiate(prefab, position, rotation, parent);
                 GameObject blood = UnityEngine.Object.Instantiate(prefab, position, rotation);
                 if (LooseBlood.Count < 256) LooseBlood.Add(new Loose { Hips = parent, Blood = blood });
                 return blood;
@@ -264,18 +252,18 @@ namespace NoGore
                 if (_spawnedRagdoll(__instance)) return; // the RPC can arrive twice: nothing spawns the second time
                 __state.Active = true;
                 // only where the game's own spawn couldn't be taken over (see SpawnDeathBlood)
-                if (!_ownSpawn && NoGorePlugin.DeathBlood)
+                if (!_ownSpawn && NoGorePlugin.NoDeathBlood.Value)
                 {
                     __state.BloodFX = _bloodFX(__instance);
                     _bloodFX(__instance) = Blood.Placeholder();
                 }
                 if (explode)
                 {
-                    if (!NoGorePlugin.Ragdolls) return;
+                    if (!NoGorePlugin.HideRagdolls.Value) return;
                     __state.Parts = _bodyParts(__instance);
                     _bodyParts(__instance) = NoParts;
                 }
-                else if (NoGorePlugin.Ragdolls && !__instance.IsOwner)
+                else if (NoGorePlugin.HideRagdolls.Value && !__instance.IsOwner)
                 {
                     // someone else died: the game swings your spectator camera to their (hidden) body, so remember where it was
                     KillCam cam = _killCam(__instance);
@@ -296,7 +284,7 @@ namespace NoGore
             {
                 if (__state.BloodFX != null) _bloodFX(__instance) = __state.BloodFX;
                 if (__state.Parts != null) _bodyParts(__instance) = __state.Parts;
-                if (explode || !NoGorePlugin.Ragdolls) return;
+                if (explode || !NoGorePlugin.HideRagdolls.Value) return;
                 KillCam cam = _killCam(__instance);
                 if (cam != null && cam.ragdoll != null) Hide(cam.ragdoll.gameObject); // the game just pointed it at the new ragdoll
                 if (__state.Cam == null) return;
@@ -312,7 +300,7 @@ namespace NoGore
         {
             try
             {
-                if (NoGorePlugin.Hats && obj != null) Hide(obj);
+                if (NoGorePlugin.HideHats.Value && obj != null) Hide(obj);
             }
             catch (Exception e) { NoGorePlugin.LogErrorOnce(e); }
         }
@@ -321,7 +309,7 @@ namespace NoGore
         {
             try
             {
-                if (NoGorePlugin.Hats && obj != null && obj.transform.parent == null && obj.CompareTag("Hat")) Hide(obj);
+                if (NoGorePlugin.HideHats.Value && obj != null && obj.transform.parent == null && obj.CompareTag("Hat")) Hide(obj);
             }
             catch (Exception e) { NoGorePlugin.LogErrorOnce(e); }
         }
@@ -415,29 +403,22 @@ namespace NoGore
             harmony.Patch(method, NoGorePlugin.Patch(typeof(Blood), "SpawnPrefix"));
         }
 
-        private static void WeaponPrefix(Weapon __instance, out Saved __state)
-        {
-            __state = default(Saved);
-            if (NoGorePlugin.HitBlood || NoGorePlugin.Stains) Swap(__instance, ref __state);
-        }
+        private static void WeaponPrefix(Weapon __instance, out Saved __state) { Swap(__instance, out __state); }
 
-        private static void MeleePrefix(MeleeChildCollision __instance, out Saved __state)
-        {
-            __state = default(Saved);
-            if (NoGorePlugin.HitBlood || NoGorePlugin.Stains) Swap(_meleeWeapon(__instance), ref __state);
-        }
+        private static void MeleePrefix(MeleeChildCollision __instance, out Saved __state) { Swap(_meleeWeapon(__instance), out __state); }
 
-        private static void Swap(Weapon w, ref Saved s)
+        private static void Swap(Weapon w, out Saved s)
         {
-            if (w == null) return;
+            s = default(Saved);
+            if (w == null || !(NoGorePlugin.NoHitBlood.Value || NoGorePlugin.NoBloodStains.Value)) return;
             GameObject p = Placeholder();
             s.Weapon = w;
             s.Head = w.headImpact;
             s.Body = w.bodyImpact;
             s.Generic = w.genericBodyImpact;
             s.Splatter = w.bloodSplatter;
-            if (NoGorePlugin.HitBlood) w.headImpact = w.bodyImpact = w.genericBodyImpact = p;
-            if (NoGorePlugin.Stains) w.bloodSplatter = p;
+            if (NoGorePlugin.NoHitBlood.Value) w.headImpact = w.bodyImpact = w.genericBodyImpact = p;
+            if (NoGorePlugin.NoBloodStains.Value) w.bloodSplatter = p;
         }
 
         /// <summary>Puts the blood back, also when the game's method throws (a finalizer: the error still goes on). A call inside another
@@ -456,7 +437,7 @@ namespace NoGore
         {
             try
             {
-                bool sprays = NoGorePlugin.HitBlood, stains = NoGorePlugin.Stains;
+                bool sprays = NoGorePlugin.NoHitBlood.Value, stains = NoGorePlugin.NoBloodStains.Value;
                 if (!sprays && !stains) return;
                 GameObject p = Placeholder();
                 AccessTools.FieldRef<object, GameObject>[] fields = SpawnFields[__originalMethod];
@@ -486,101 +467,4 @@ namespace NoGore
             }
         }
     }
-
-    // ==================================================================== mod menu
-
-#if !DORSTH_BUNDLE   // MONOLITH has its own menu and only a silent stand-in for Mod Menu: no list of it to hide rows in
-    /// <summary>
-    /// In Mod Menu, a group's own switches are only listed while the group switch is off (Hide Ragdolls and Hide Hats under
-    /// Hide Bodies, No Hit Blood, No Death Blood and No Blood Stains under No Blood). Mod Menu has no way to ask for this, so its option
-    /// list is read by reflection: every part is looked up by name, and if one is missing every switch is listed.
-    /// </summary>
-    internal static class MenuLinks
-    {
-        private static Type _panel, _boxed;
-        private static FieldInfo _cache, _current, _source, _search;
-        private static PropertyInfo _entry;
-        // the setting behind each row of the list (rows are made once and kept by Mod Menu)
-        private static readonly Dictionary<int, ConfigEntryBase> RowEntry = new Dictionary<int, ConfigEntryBase>();
-
-        internal static void Install(Harmony harmony)
-        {
-            // looked up without AccessTools, which writes a warning when Mod Menu is not installed
-            _panel = null;
-            foreach (System.Reflection.Assembly a in AppDomain.CurrentDomain.GetAssemblies()) { _panel = a.GetType("ModMenu.Behaviours.OptionList.OptionListPanel", false); if (_panel != null) break; }
-            if (_panel == null) return;     // no Mod Menu
-            _boxed = AccessTools.TypeByName("ModMenu.Behaviours.OptionList.ValueControllers.BoxedValueController");
-            Type option = AccessTools.TypeByName("ModMenu.Options.Option");
-            _cache = AccessTools.Field(_panel, "m_optionCache");
-            _current = AccessTools.Field(_panel, "m_currentEnabledGuid");
-            _search = AccessTools.Field(_panel, "searchBar");
-            _source = _boxed != null ? AccessTools.Field(_boxed, "sourceOption") : null;
-            _entry = option != null ? AccessTools.Property(option, "BaseEntry") : null;
-            if (_boxed == null || _cache == null || _current == null || _source == null || _entry == null) return;
-
-            // the list is filtered again when a group switch changes
-            foreach (ConfigEntryBase e in new ConfigEntryBase[] { NoGorePlugin.HideBodies, NoGorePlugin.NoBlood })
-            {
-                ConfigEntryBase group = e;
-                group.ConfigFile.SettingChanged += (sender, args) => { if (args.ChangedSetting == group) Refresh(); };
-            }
-            HarmonyMethod shown = NoGorePlugin.Patch(typeof(MenuLinks), "ShownPostfix");
-            harmony.Patch(NoGorePlugin.Method(_panel, "ShowListFor"), null, shown);
-            harmony.Patch(NoGorePlugin.Method(_panel, "FilterOptionList"), null, shown);
-        }
-
-        private static bool Hidden(ConfigEntryBase e)
-        {
-            if (e == NoGorePlugin.HideRagdolls || e == NoGorePlugin.HideHats) return NoGorePlugin.HideBodies.Value;
-            if (e == NoGorePlugin.NoHitBlood || e == NoGorePlugin.NoDeathBlood || e == NoGorePlugin.NoBloodStains) return NoGorePlugin.NoBlood.Value;
-            return false;
-        }
-
-        /// <summary>After Mod Menu has shown or filtered NoGore's list: hides the rows a group switch covers.</summary>
-        private static void ShownPostfix(object __instance)
-        {
-            try
-            {
-                // only NoGore's own list, and only if Mod Menu has made its rows
-                if (!(_current.GetValue(__instance) as string == NoGorePlugin.Guid)) return;
-                var cache = _cache.GetValue(__instance) as Dictionary<string, GameObject[]>;
-                GameObject[] rows;
-                if (cache == null || !cache.TryGetValue(NoGorePlugin.Guid, out rows)) return;
-                foreach (GameObject row in rows)
-                {
-                    if (row == null || !row.activeSelf) continue;
-                    int id = row.GetInstanceID();
-                    ConfigEntryBase entry;
-                    if (!RowEntry.TryGetValue(id, out entry))
-                    {
-                        Component boxed = row.GetComponent(_boxed);
-                        object option = boxed != null ? _source.GetValue(boxed) : null;
-                        RowEntry[id] = entry = option != null ? _entry.GetValue(option, null) as ConfigEntryBase : null;
-                    }
-                    if (entry != null && Hidden(entry)) row.SetActive(false);
-                }
-            }
-            catch (Exception e) { NoGorePlugin.LogErrorOnce(e); }
-        }
-
-        /// <summary>Has Mod Menu filter its list again (with what's in its search box), which shows every row and then runs ShownPostfix.</summary>
-        private static void Refresh()
-        {
-            try
-            {
-                foreach (UnityEngine.Object panel in UnityEngine.Object.FindObjectsOfType(_panel))
-                {
-                    if (_current.GetValue(panel) as string == NoGorePlugin.Guid)
-                    {
-                        string search = "";
-                        var box = _search != null ? _search.GetValue(panel) as TMP_InputField : null;
-                        if (box != null) search = box.text ?? "";
-                        NoGorePlugin.Method(_panel, "FilterOptionList").Invoke(panel, new object[] { search });
-                    }
-                }
-            }
-            catch (Exception e) { NoGorePlugin.LogErrorOnce(e); }
-        }
-    }
-#endif
 }

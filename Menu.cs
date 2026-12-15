@@ -73,6 +73,14 @@ namespace Monolith
         }
 
         // A value typed in the menu goes into the setting. Text the setting does not take is dropped, as when typing letters into a number.
+        // A percent row's typed number is a percent of the game's: 150 is 1.5.
+        private static void SetTyped(MenuRow row, string typed)
+        {
+            float pc;
+            if (!row.Percent) SetTyped(row.Entry, typed);
+            else if (float.TryParse(typed.TrimEnd('%'), NumberStyles.Float, CultureInfo.InvariantCulture, out pc)) SetTyped(row.Entry, (pc / 100f).ToString("0.###", CultureInfo.InvariantCulture));
+        }
+
         private static void SetTyped(ConfigEntryBase entry, string typed)
         {
             try { entry.SetSerializedValue(entry.SettingType == typeof(Color) ? typed.TrimStart('#') : typed); }
@@ -100,7 +108,6 @@ namespace Monolith
         private string _say;
         private float _sayUntil;
         private void Say(string s) { _say = s; _sayUntil = Time.unscaledTime + 8f; }
-        // the search
         private bool _searching;
         private string _query = "";
         private MenuPage _searchPage;
@@ -200,7 +207,7 @@ namespace Monolith
         // move a slider), so every key pressed in here was also pressing things in a game window that happened to be open
         // or was left with something picked. While the menu is open the game's windows get no steering keys and nothing in
         // them is picked (a text box of the game that was being typed in is left). Put back as it was on closing.
-        private UnityEngine.EventSystems.EventSystem _keysOf; private bool _keysWere;
+        private EventSystem _keysOf; private bool _keysWere;
 
         private void Keyboard(bool menuOpen)
         {
@@ -208,7 +215,7 @@ namespace Monolith
             {
                 if (menuOpen)
                 {
-                    UnityEngine.EventSystems.EventSystem es = UnityEngine.EventSystems.EventSystem.current;
+                    EventSystem es = EventSystem.current;
                     if (es == null || _keysOf != null) return;
                     _keysOf = es; _keysWere = es.sendNavigationEvents;
                     es.sendNavigationEvents = false;
@@ -336,8 +343,8 @@ namespace Monolith
         // one cell of the text grid in pixels, and the window and its two panels
         private float _cw, _ch, _cwSmall;
         private Rect _win, _navR, _pageR;
-        // where the first category and the first row are and how far apart they sit: set when it is drawn, used by the mouse
-        private float _navY0, _rowY0, _rowStep;
+        // where the first category and the first row are: set when it is drawn, used by the mouse
+        private float _navY0, _rowY0;
         // the categories top to bottom
         private float NavY(int i) { return _navY0 + i * _ch; }
         private int NavAt(Vector2 m)
@@ -418,12 +425,7 @@ namespace Monolith
             bool panel = lines == 2;
             Color c = panel ? FrameDim : Frame;
             float t = Thin, g = panel ? t * 2f : 0f;
-            for (int k = 0; k < lines; k++)
-            {
-                float o = k * g; Rect q = new Rect(r.x + o, r.y + o, r.width - 2 * o, r.height - 2 * o);
-                Fill(new Rect(q.x, q.y, q.width, t), c); Fill(new Rect(q.x, q.yMax - t, q.width, t), c);
-                Fill(new Rect(q.x, q.y, t, q.height), c); Fill(new Rect(q.xMax - t, q.y, t, q.height), c);
-            }
+            for (int k = 0; k < lines; k++) { float o = k * g; Outline(new Rect(r.x + o, r.y + o, r.width - 2 * o, r.height - 2 * o), c); }
             if (string.IsNullOrEmpty(title)) return;
             float w = (title.Length + 2f * FrameRoom) * _cw, x = Px(r.x + (r.width - w) * 0.5f);
             // the title of the panel that has the keys sits on a mint badge, as in the theme
@@ -475,12 +477,10 @@ namespace Monolith
         // a page's scroll bar, held with the mouse: the rows scroll to that height of the bar
         private bool _barHeld;
         private Rect PageBar() { return Scrolls ? new Rect(BarX(_pageR.xMax), _rowY0, _cw * BarW, VisRows * _ch) : new Rect(); }
-        private void BarTo(MenuPage page, int ci, float y)
-        {
-            Rect b = PageBar();
-            float f = Mathf.Clamp01((y - b.y - _ch) / Mathf.Max(1f, b.height - 2f * _ch));
-            ScrollTo(page, ci, Mathf.RoundToInt(f * (_vis.Count - VisRows)));
-        }
+        private void BarTo(MenuPage page, int ci, float y) { ScrollTo(page, ci, Mathf.RoundToInt(BarAt(PageBar(), y) * (_vis.Count - VisRows))); }
+
+        // how far down a scroll bar's track (between its ▲ and ▼) y is, from 0 to 1
+        private float BarAt(Rect bar, float y) { return Mathf.Clamp01((y - bar.y - _ch) / Mathf.Max(1f, bar.height - 2f * _ch)); }
 
         // the rows scroll, by the wheel or the scroll bar; the cursor, hidden while the mouse is in use, is kept on a
         // row in view when one there can hold it
@@ -588,7 +588,6 @@ namespace Monolith
             // the first row of a panel is one cell under its frame
             _navY0 = _navR.y + _ch;
             _rowY0 = _pageR.y + _ch;
-            _rowStep = _ch;
 
             // the mouse in use: the page shows no cursor, only the row under the mouse; a key brings the cursor back
             bool wasMouse = _byMouse;
@@ -687,8 +686,9 @@ namespace Monolith
                 Knob(row, r.y, cols, cur);
             }
             if (Scrolls) ScrollBar(page.Top, VisRows, _vis.Count);
-            // what the row in hand sets, shown on the screen: the row under the mouse first, else the cursor's
-            MenuRow hand = under >= 0 ? _vis[under] : overCat < 0 && pageOn && ci >= 0 && ci < _vis.Count ? _vis[ci] : null;
+            // what the row in hand sets, shown on the screen: the row whose list is open, the row under the mouse, else
+            // the cursor's
+            MenuRow hand = _pop != null ? _pop.Row : under >= 0 ? _vis[under] : overCat < 0 && pageOn && ci >= 0 && ci < _vis.Count ? _vis[ci] : null;
             if (hand != null && hand.Show != null && Needs(hand) == null) hand.Show();
             // a list or the colors, open: over everything else
             if (_pop != null) PopDraw(mouse, mouseMoved);
@@ -786,7 +786,7 @@ namespace Monolith
             if (row == _defFor && Lang.Ru == _defRu) return _defText;
             _defFor = row; _defRu = Lang.Ru;
             ConfigEntryBase e = row.Entry;
-            return _defText = Fit(Lang.T("Default: ") + (row.Bind && e.SettingType == typeof(string) ? Lang.T(Monolith.Keys.Name((string)e.DefaultValue, row.Empty)) : ShowDefault(e)), 30);
+            return _defText = Fit(Lang.T("Default: ") + (row.Bind && e.SettingType == typeof(string) ? Lang.T(Monolith.Keys.Name((string)e.DefaultValue, row.Empty)) : (row.Percent ? Mathf.RoundToInt(Convert.ToSingle(e.DefaultValue) * 100f).ToString(CultureInfo.InvariantCulture) : ShowDefault(e)) + row.Unit), 30);
         }
 
         private MenuRow _descFor; private int _descStamp = -1; private string _desc;
@@ -881,7 +881,7 @@ namespace Monolith
         // a row's line with its colors taken out, in grey: a row that cannot be set right now
         private static string Flat(string rich)
         {
-            var sb = new System.Text.StringBuilder(rich.Length + 24).Append("<color=").Append(Grey).Append('>');
+            var sb = new StringBuilder(rich.Length + 24).Append("<color=").Append(Grey).Append('>');
             for (int i = 0; i < rich.Length; i++)
             {
                 // every < is a tag: a text's own are written as another character (Esc)
@@ -944,7 +944,7 @@ namespace Monolith
         private const int ControlCells = 20, NumberCells = 6, BarCells = ControlCells - NumberCells - 1;
         private static readonly string BarGap = new string(' ', BarCells + 1);
         private static readonly Color GreyFill = new Color32(0x64, 0x6A, 0x64, 0xFF);
-        private static readonly Color LineRest = new Color32(0x6F, 0x85, 0x7B, 0xFF), KnobCur = new Color32(0xF0, 0xFC, 0x9D, 0xFF), KnobRest = new Color32(0xAD, 0xB3, 0xAC, 0xFF), Tick = new Color32(0x8F, 0xA5, 0x9B, 0xFF);
+        private static readonly Color KnobCur = new Color32(0xF0, 0xFC, 0x9D, 0xFF), KnobRest = new Color32(0xAD, 0xB3, 0xAC, 0xFF);
 
         // what a setting is set to, drawn as what it is: a switch, a key, a color, one of a list (▼ opens the list),
         // or a number with a bar that shows where it sits between its lowest and highest
@@ -970,11 +970,18 @@ namespace Monolith
             if (t == typeof(bool)) return "<color=" + Val + ">" + Right(row.Covered && Needs(row) != null ? "[x]" : Show(e), ControlCells) + "</color>";
             // The ▼ is for a list that drops down under its row, in the value's color: yellow is for keys, titles
             // and headings. Pictures open as a window of their own, as the colors do, so their row has the name alone.
-            if (IsPick(row)) return "<color=" + Val + ">" + (Pictures(row) ? Esc(Right(LabelOf(row, e.BoxedValue), ControlCells)) : Esc(Right(LabelOf(row, e.BoxedValue), ControlCells - 2)) + " ▼") + "</color>";
+            // a long name takes room from the row's own name, as text being typed does, and still ends on the column
+            if (IsPick(row))
+            {
+                int arrow = row.Icon != null ? 0 : 2;   // (a list of pictures has none, also while its pictures load: the row stays the same)
+                v = Fit(LabelOf(row, e.BoxedValue), Mathf.Clamp(cols - Lang.T(row.Label).Length - 2, ControlCells, cols / 2) - arrow);
+                used = Mathf.Max(ControlCells, v.Length + arrow);
+                return "<color=" + Val + ">" + Esc(v.PadLeft(used - arrow)) + (arrow > 0 ? " ▼" : "") + "</color>";
+            }
             if (Range(e, out _, out _))
             {
                 // the slider itself is drawn over these cells (Knob)
-                v = Show(e); if (v.Length > NumberCells) v = v.Substring(0, NumberCells);
+                v = (row.Percent ? Mathf.RoundToInt(Number(e) * 100f).ToString(CultureInfo.InvariantCulture) : Show(e)) + row.Unit; if (v.Length > NumberCells) v = v.Substring(0, NumberCells);
                 return BarGap + "<color=" + Val + ">" + v.PadLeft(NumberCells) + "</color>";
             }
             return "<color=" + Val + ">" + Esc(Right(row.Empty != null && e.GetSerializedValue().Length == 0 ? Lang.T(row.Empty) : Show(e), ControlCells)) + "</color>";
@@ -1066,19 +1073,16 @@ namespace Monolith
             float a, b;
             if (!IsSlider(row, out a, out b)) return;
             float x = ControlX(cols), travel = (BarCells - 1) * _cw, t = Mathf.Max(2f, Px(_ch / 12f)), mid = Px(y + _ch * 0.5f);
-            float f = Mathf.Clamp01((Number(row.Entry) - a) / (b - a)), df = Mathf.Clamp01((Convert.ToSingle(row.Entry.DefaultValue) - a) / (b - a));
-            float kx = Px(x + f * travel);
+            float kx = Px(x + Frac(Number(row.Entry), a, b) * travel);
             // grey with its row: the line and the knob, nothing lit
-            if (Needs(row) != null)
+            bool grey = Needs(row) != null;
+            Fill(new Rect(x, mid - t * 0.5f, BarCells * _cw, t), grey ? GreyFill : FrameDim);
+            if (!grey)
             {
-                Fill(new Rect(x, mid - t * 0.5f, BarCells * _cw, t), GreyFill);
-                Fill(new Rect(kx, Px(y + _ch * 0.17f), _cw, Px(_ch * 0.66f)), GreyFill);
-                return;
+                Fill(new Rect(x, mid - t * 0.5f, kx - x + _cw * 0.5f, t), Color.white);
+                Fill(new Rect(Px(x + _cw * 0.5f + DefaultFrac(row, a, b) * travel - t * 0.5f), mid + _ch * 0.2f, t, Px(_ch * 0.2f)), Frame);
             }
-            Fill(new Rect(x, mid - t * 0.5f, BarCells * _cw, t), LineRest);
-            Fill(new Rect(x, mid - t * 0.5f, kx - x + _cw * 0.5f, t), Color.white);
-            Fill(new Rect(Px(x + _cw * 0.5f + df * travel - t * 0.5f), mid + _ch * 0.2f, t, Px(_ch * 0.2f)), Tick);
-            Fill(new Rect(kx, Px(y + _ch * 0.17f), _cw, Px(_ch * 0.66f)), cur ? KnobCur : KnobRest);
+            Fill(new Rect(kx, Px(y + _ch * 0.17f), _cw, Px(_ch * 0.66f)), grey ? GreyFill : cur ? KnobCur : KnobRest);
         }
 
         // the mouse on a slider: the knob goes where the mouse is, in whole steps, and onto the default when it is close to it
@@ -1087,8 +1091,7 @@ namespace Monolith
             float a, b;
             if (!IsSlider(row, out a, out b)) return;
             float travel = (BarCells - 1) * _cw;
-            float f = Mathf.Clamp01((mouseX - ControlX(ColsFor()) - _cw * 0.5f) / travel);
-            float df = Mathf.Clamp01((Convert.ToSingle(row.Entry.DefaultValue) - a) / (b - a));
+            float f = Mathf.Clamp01((mouseX - ControlX(ColsFor()) - _cw * 0.5f) / travel), df = DefaultFrac(row, a, b);
             try
             {
                 if (Mathf.Abs(f - df) * travel <= _cw * 0.4f) { row.Entry.BoxedValue = row.Entry.DefaultValue; return; }
@@ -1098,6 +1101,10 @@ namespace Monolith
             }
             catch (Exception e) { Warn("dragging a slider", e); }
         }
+
+        // where a value sits between a slider's lowest and highest, from 0 to 1
+        private static float Frac(float v, float a, float b) { return Mathf.Clamp01((v - a) / (b - a)); }
+        private static float DefaultFrac(MenuRow row, float a, float b) { return Frac(Convert.ToSingle(row.Entry.DefaultValue), a, b); }
 
         private bool OnBar(MenuRow row, float mouseX)
         {
@@ -1110,7 +1117,7 @@ namespace Monolith
         private int RowUnder(Vector2 m, MenuPage page)
         {
             if (!_pageR.Contains(m) || m.y < _rowY0) return -1;
-            int i = page.Top + Mathf.FloorToInt((m.y - _rowY0) / _rowStep);
+            int i = page.Top + Mathf.FloorToInt((m.y - _rowY0) / _ch);
             if (i < 0 || i >= _vis.Count || i >= page.Top + VisRows || _vis[i].Kind == RowKind.Header) return -1;
             return i;
         }
@@ -1177,7 +1184,7 @@ namespace Monolith
                 case RowKind.Action: case RowKind.Group: return Lang.T(row.Info) ?? "";
                 case RowKind.Entry:
                 {
-                    // its default is on the right of the help, see Foot
+                    // its default is added after it, see Foot
                     ConfigEntryBase e = row.Entry;
                     return row.Tip != null ? Lang.T(row.Tip) : Short(e.Description != null ? e.Description.Description ?? "" : "");
                 }
@@ -1282,7 +1289,7 @@ namespace Monolith
                 if (!Has(label, q) && !Has(Lang.T(label), q) && !Has(where, q) && !Has(Lang.T(where), q) && !Has(Own(on), q) && !Has(head, q) && !Has(Lang.T(head), q)) continue;
                 if (!Reached(on)) continue;
                 if (on != under) { p.Head(PathText(on)); under = on; }
-                p.Rows.Add(new MenuRow { Kind = RowKind.Entry, Label = label, Entry = r.Entry, If = r.If, Needs = r.Needs, Covered = r.Covered, Show = r.Show, Tip = r.Tip, Options = r.Options, Empty = r.Empty, Bind = r.Bind, Fixed = r.Fixed, Icon = r.Icon, IconReady = r.IconReady, OpenFolder = r.OpenFolder });
+                p.Rows.Add(new MenuRow { Kind = RowKind.Entry, Label = label, Entry = r.Entry, If = r.If, Needs = r.Needs, Covered = r.Covered, Show = r.Show, Tip = r.Tip, Options = r.Options, Empty = r.Empty, Bind = r.Bind, Fixed = r.Fixed, Unit = r.Unit, Percent = r.Percent, Icon = r.Icon, IconReady = r.IconReady, OpenFolder = r.OpenFolder });
                 if (p.Rows.Count >= 200) return _searchPage = p;
             }
             // and the ones no page has, by their own name
@@ -1389,8 +1396,7 @@ namespace Monolith
 
         private void SetCat(int i)
         {
-            i = Mathf.Clamp(i, 0, _cats.Count - 1);
-            _cat = i; _page = _cats[i];
+            _cat = Mathf.Clamp(i, 0, _cats.Count - 1); _page = _cats[_cat];
         }
 
         private void GoBack()
@@ -1461,8 +1467,7 @@ namespace Monolith
             if (_capture)
             {
                 if (k == KeyCode.None) { ev.Use(); return; }
-                if (k == KeyCode.Escape) { _editRow = null; _capture = false; }
-                else
+                if (k != KeyCode.Escape)
                 {
                     KeyCode set = k == KeyCode.Backspace ? KeyCode.None : k;
                     try
@@ -1473,8 +1478,8 @@ namespace Monolith
                         else _editRow.Entry.BoxedValue = new KeyboardShortcut(set);
                     }
                     catch (Exception e) { Warn("setting a key", e); }
-                    _editRow = null; _capture = false;
                 }
+                _editRow = null; _capture = false;
                 _modeFrame = Time.frameCount;
                 ev.Use(); return;
             }
@@ -1487,7 +1492,7 @@ namespace Monolith
                     MenuRow done = _editRow;
                     _editRow = null; _modeFrame = Time.frameCount; Click();
                     if (done.Take != null) Took(done, _edit);
-                    else SetTyped(done.Entry, _edit);
+                    else SetTyped(done, _edit);
                 }
                 else if (k == KeyCode.Backspace) { _editFresh = false; if (_edit.Length > 0) _edit = _edit.Substring(0, _edit.Length - 1); }
                 else if (ch >= ' ' && ch != 127) { if (_editFresh) { _edit = ""; _editFresh = false; } if (_edit.Length < EditMax) _edit += ch; }
@@ -1536,8 +1541,7 @@ namespace Monolith
             else if (k == KeyCode.PageUp) Move(page, ci, -Mathf.Max(1, VisRows - 1));
             else if (k == KeyCode.PageDown) Move(page, ci, Mathf.Max(1, VisRows - 1));
             else if (k == KeyCode.Q) { GoBack(); Click(); }
-            else if (k == KeyCode.LeftArrow) Nudge(row, -1, ev.shift);
-            else if (k == KeyCode.RightArrow) Nudge(row, 1, ev.shift);
+            else if (k == KeyCode.LeftArrow || k == KeyCode.RightArrow) Nudge(row, k == KeyCode.RightArrow ? 1 : -1, ev.shift);
             else if (k == KeyCode.E || k == KeyCode.Space) { if (row != null) Activate(row); }
             else return;
             ev.Use();
@@ -1549,7 +1553,7 @@ namespace Monolith
             if (_editRow != null)
             {
                 if (!_capture && _editRow.Take == null && _edit.Length > 0)
-                    SetTyped(_editRow.Entry, _edit);
+                    SetTyped(_editRow, _edit);
                 _editRow = null; _capture = false;
             }
             if (_navR.Contains(m))
@@ -1572,8 +1576,8 @@ namespace Monolith
             _inNav = false;
             if (page.Cur != row) { _armed = null; _say = null; }
             page.Cur = row; page.Last = at;
-            // On a number's bar: the value goes to the mouse, and follows it while held.
             if (button != 0) return;
+            // On a number's bar: the value goes to the mouse, and follows it while held.
             if (OnBar(row, m.x)) { _dragRow = row; Slide(row, m.x); Click(); return; }
             _clicking = true;
             try { Activate(row); } finally { _clicking = false; }
@@ -1626,7 +1630,8 @@ namespace Monolith
                 return;
             }
             _editRow = row; _capture = false; _modeFrame = Time.frameCount;
-            _edit = t == typeof(float) ? ((float)e.BoxedValue).ToString("0.###", CultureInfo.InvariantCulture) : e.GetSerializedValue();
+            _edit = row.Percent ? Mathf.RoundToInt(Number(e) * 100f).ToString(CultureInfo.InvariantCulture)
+                : t == typeof(float) ? ((float)e.BoxedValue).ToString("0.###", CultureInfo.InvariantCulture) : e.GetSerializedValue();
             _editFresh = true;
         }
 
@@ -1672,14 +1677,16 @@ namespace Monolith
                 if (!colors.Contains(e.BoxedValue)) colors.Insert(0, e.BoxedValue);
                 return colors.ToArray();
             }
-            if (t.IsEnum && t != typeof(KeyCode)) { Array a = Enum.GetValues(t); var o = new object[a.Length]; a.CopyTo(o, 0); return o; }
+            if (t.IsEnum && t != typeof(KeyCode)) return Boxed(Enum.GetValues(t));
             AcceptableValueBase av = e.Description != null ? e.Description.AcceptableValues : null;
-            if (av == null) return null;
-            PropertyInfo p = av.GetType().GetProperty("AcceptableValues");
-            if (p == null) return null;
-            Array vals = p.GetValue(av, null) as Array;
-            if (vals == null) return null;
-            var list = new object[vals.Length]; vals.CopyTo(list, 0); return list;
+            PropertyInfo p = av != null ? av.GetType().GetProperty("AcceptableValues") : null;
+            return p != null ? Boxed(p.GetValue(av, null) as Array) : null;
+        }
+
+        private static object[] Boxed(Array a)
+        {
+            if (a == null) return null;
+            var o = new object[a.Length]; a.CopyTo(o, 0); return o;
         }
 
         // a step that reads well: 1, 2 or 5 times a power of ten, the nearest to what was asked
@@ -1690,26 +1697,26 @@ namespace Monolith
             return (m < 1.5f ? 1f : m < 3.5f ? 2f : m < 7.5f ? 5f : 10f) * pow;
         }
 
-        /// <summary>Left or right on a row: off or on, the next choice, or a step of a number. False when the row has none of these.</summary>
-        private static bool Change(MenuRow row, int dir, bool big)
+        /// <summary>Left or right on a row: off or on, the next choice, or a step of a number.</summary>
+        private static void Change(MenuRow row, int dir, bool big)
         {
             try
             {
                 if (row.Kind == RowKind.Group)
                 {
                     foreach (ConfigEntryBase p in row.Parts) p.BoxedValue = dir > 0;
-                    return true;
+                    return;
                 }
-                if (row.Kind != RowKind.Entry) return false;
+                if (row.Kind != RowKind.Entry) return;
                 ConfigEntryBase e = row.Entry; Type t = e.SettingType;
                 object[] c = Choices(row);
                 if (c != null && c.Length > 0)
                 {
                     int i = Array.IndexOf(c, e.BoxedValue);
                     e.BoxedValue = c[((i < 0 ? 0 : i) + dir + c.Length) % c.Length];
-                    return true;
+                    return;
                 }
-                if (t != typeof(float) && t != typeof(int)) return false;
+                if (t != typeof(float) && t != typeof(int)) return;
                 AcceptableValueBase av = e.Description != null ? e.Description.AcceptableValues : null;
                 PropertyInfo min = av != null ? av.GetType().GetProperty("MinValue") : null, max = av != null ? av.GetType().GetProperty("MaxValue") : null;
                 bool ranged = min != null && max != null;
@@ -1726,9 +1733,8 @@ namespace Monolith
                     v = Mathf.Clamp(v + dir * step * (big ? 10f : 1f), a, b);
                     e.BoxedValue = Px(v * 1000f) / 1000f;
                 }
-                return true;
             }
-            catch { return false; }
+            catch { }
         }
     }
 

@@ -159,18 +159,17 @@ namespace Monolith
         }
 
         // Your hitmarker in the middle of the screen, where a hit shows it, while one of its rows is in hand: the
-        // sliders and the colors have no picture in the menu. It does not pop or fade here. Right of the menu where
-        // the menu reaches the middle; the colors and the pictures, which can be dragged, lie over it.
+        // sliders and the colors have no picture in the menu. It does not pop or fade here. In an open list of styles it
+        // is the one the cursor is on. The colors and the pictures, which can be dragged, lie over it.
         internal void MarkerShow(bool head)
         {
             try
             {
-                Sprite sp; float px, py;
-                if (!MarkerWith(DorsthTweaks.DorsthTweaksPlugin.HitmarkerEnds.Value, out sp, out px, out py)) return;
-                float x = Screen.width * 0.5f, y = Screen.height * 0.5f, half = px * 0.5f + _cw;
-                if (x - half < _win.xMax) x = _win.xMax + half;
-                if (x + half > Screen.width) return;
-                Pic(new Rect(x - px * 0.5f, y - py * 0.5f, px, py), sp, (head ? DorsthTweaks.DorsthTweaksPlugin.HeadshotColor : DorsthTweaks.DorsthTweaksPlugin.BodyshotColor).Color, px, py);
+                var shape = DorsthTweaks.DorsthTweaksPlugin.HitmarkerEnds.Value;
+                if (_pop != null && _pop.Cur >= 0 && _pop.Cur < _pop.Values.Length && _pop.Values[_pop.Cur] is DorsthTweaks.DorsthTweaksPlugin.LineEnds v) shape = v;
+                if (!MarkerWith(shape, out Sprite sp, out float px, out float py)) return;
+                Color c = (head ? DorsthTweaks.DorsthTweaksPlugin.HeadshotColor : DorsthTweaks.DorsthTweaksPlugin.BodyshotColor).Color;
+                Pic(new Rect(Screen.width * 0.5f - px * 0.5f, Screen.height * 0.5f - py * 0.5f, px, py), sp, c, px, py);
             }
             catch (Exception) { }
         }

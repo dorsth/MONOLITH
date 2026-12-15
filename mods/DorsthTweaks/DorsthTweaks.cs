@@ -54,9 +54,9 @@ namespace DorsthTweaks
         internal static void Note(string s) { if (Detail != null && Detail.Value) Log.LogInfo(s); }
         internal static Harmony Harmony;
 
-        internal static ConfigEntry<bool> HideHitmarkers, HeadPopLikeBody;
+        internal static ConfigEntry<bool> HideHitmarkers;
         internal static ConfigEntry<float> HitmarkerGap, HitmarkerLength, HitmarkerWidth, HitmarkerPop;
-        internal enum LineEnds { Default, Squared, Rounded, Spiked }
+        internal enum LineEnds { Default, Squared, Spiked, Nail }
         internal static ConfigEntry<LineEnds> HitmarkerEnds;
         internal static ColorSetting BodyshotColor, HeadshotColor, BulletTrailColor;
         internal static ConfigEntry<bool> NoViewmodelClimb;
@@ -129,14 +129,13 @@ namespace DorsthTweaks
             // The settings file is written once, after every setting is bound and old values are carried over, and not
             // once per setting. A file that can't be written (read-only, locked) must not stop the mod from starting.
             Config.SaveOnConfigSet = false;
-            bool bound = false;
-            try { BindSettings(); bound = true; }
-            catch (Exception e) { Log.LogError("Settings: " + e); }
-            if (bound)
+            try
             {
+                BindSettings();
                 try { ForgetOld(); Config.Save(); }
                 catch (Exception e) { Log.LogWarning("Couldn't write the settings file (read-only or in use?): " + e.Message); }
             }
+            catch (Exception e) { Log.LogError("Settings: " + e); }
             Config.SaveOnConfigSet = true;
 
             Harmony = new Harmony(Guid);
@@ -219,8 +218,12 @@ namespace DorsthTweaks
 
             HideHitmarkers = Config.Bind(Hud, "Hide Hitmarkers", false, "No hitmarkers.");
             string oldEnds = Old(Hud, "Hitmarker Shape");
-            HitmarkerEnds = Config.Bind(Hud, "Hitmarker Shape", LineEnds.Default, "Line ends. Default is the game's own.");
-            if (oldEnds != null && oldEnds.Trim() == "SpikedInward") HitmarkerEnds.Value = LineEnds.Spiked;
+            HitmarkerEnds = Config.Bind(Hud, "Hitmarker Shape", LineEnds.Default, "The shape of the lines. Default is the game's own.");
+            // SpikedInward (a test build) is Spiked; Rounded (now gone; Solid in a test build) and Needle are
+            // Default, the game's own, round-ended line
+            string shapeWas = oldEnds?.Trim();
+            if (shapeWas == "SpikedInward") HitmarkerEnds.Value = LineEnds.Spiked;
+            if (shapeWas == "Rounded" || shapeWas == "Solid" || shapeWas == "Needle") HitmarkerEnds.Value = LineEnds.Default;
             if (!Enum.IsDefined(typeof(LineEnds), HitmarkerEnds.Value)) HitmarkerEnds.Value = LineEnds.Default;
             // an old length of 0 hid hitmarkers: that is Hide Hitmarkers, and the length starts at 0.1
             string oldLength = Old(Hud, "Hitmarker Length");
@@ -244,15 +247,14 @@ namespace DorsthTweaks
                 else { HitmarkerLength.Value = Mathf.Clamp(was, 0.1f, 3f); HitmarkerWidth.Value = Mathf.Clamp(was, 0.2f, 3f); }
             }
             // 0 is no animation: hitmarkers stay still and fade out. Before 1.5.5 that was the Static Hitmarkers switch,
-            // and before that a Hitmarker Pop of (nearly) 0.
+            // and before that a Hitmarker Pop of (nearly) 0. Test builds had Static as a Hitmarker Animation Style.
             string oldPop = Old(Hud, "Hitmarker Pop");
             HitmarkerPop = Config.Bind(Hud, "Hitmarker Animation", 1f,
-                new ConfigDescription("How far hitmarkers pop. 1 is the game's. At 0 they stay still and fade out.", new AcceptableValueRange<float>(0f, 1f)));
+                new ConfigDescription("How far hitmarkers move. 1 is the game's. At 0 they stay still and fade out.", new AcceptableValueRange<float>(0f, 1f)));
             if (string.Equals(Old(Hud, "Static Hitmarkers"), "true", StringComparison.OrdinalIgnoreCase)) HitmarkerPop.Value = 0f;
             else if (oldPop != null && float.TryParse(oldPop, NumberStyles.Float, CultureInfo.InvariantCulture, out float pop) && !float.IsNaN(pop))
                 HitmarkerPop.Value = pop < 0.05f ? 0f : Mathf.Clamp(pop, 0.1f, 1f);
-            HeadPopLikeBody = Config.Bind(Hud, "Same Headshot Animation", false, "Headshots animate like bodyshots (a smaller pop).");
-            Carry(HeadPopLikeBody, Hud, "Small Headshot Pop");
+            if (Old(Hud, "Hitmarker Animation Style")?.Trim() == "Static") HitmarkerPop.Value = 0f;
             BodyshotColor = new ColorSetting(Config, Hud, "Hitmarker Bodyshot Color", new Color32(255, 255, 255, 255), "Bodyshot hitmarkers, on every gun.");
             HeadshotColor = new ColorSetting(Config, Hud, "Hitmarker Headshot Color", new Color32(255, 0, 0, 255), "Headshot hitmarkers, on every gun.");
             MinimalHudColor = new ColorSetting(Config, Hud, "Minimal HUD Color", new Color32(255, 255, 255, 255), "Minimal HUD, speedometer and slide cooldown timer.");
@@ -319,7 +321,6 @@ namespace DorsthTweaks
             Anisotropic = Config.Bind(Map, "Anisotropic Filtering", true, "Keeps textures sharp when seen at an angle, such as a floor further away. The game leaves it off.");
 
             // names these settings had in test builds
-            Carry(HeadPopLikeBody, Hud, "Headshots Pop Like Bodyshots");
             Carry(HideMyTrails, View, "Hide My Bullet Trails");
             Carry(HideOthersTrails, View, "Hide Other Players Bullet Trails");
             Carry(TrailWidth, View, "Bullet Trail Width");
@@ -328,7 +329,7 @@ namespace DorsthTweaks
 
         private static bool IsTrue(string v)
         {
-            return string.Equals(v != null ? v.Trim() : null, "true", StringComparison.OrdinalIgnoreCase);
+            return string.Equals(v?.Trim(), "true", StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>Gives a setting the value its old line in the settings file had, if there is one.</summary>
@@ -337,7 +338,7 @@ namespace DorsthTweaks
             string was = Old(section, key);
             if (was == null) return;
             try { now.SetSerializedValue(was); }
-            catch (Exception ex) { DorsthTweaksPlugin.LogErrorOnce(ex); }
+            catch (Exception ex) { LogErrorOnce(ex); }
         }
 
         private static void Install(string feature, Action install)
@@ -391,18 +392,11 @@ namespace DorsthTweaks
         internal string Old(string section, string key)
         {
             var left = Leftovers();
-            string value;
-            return left != null && left.TryGetValue(new ConfigDefinition(section, key), out value) ? value : null;
+            return left != null && left.TryGetValue(new ConfigDefinition(section, key), out string value) ? value : null;
         }
 
         /// <summary>Drops the old layout's lines (and removed settings) from the settings file. Awake saves it.</summary>
-        private void ForgetOld()
-        {
-            var left = Leftovers();
-            if (left == null || left.Count == 0) return;
-            left.Clear();
-        }
-
+        private void ForgetOld() { Leftovers()?.Clear(); }
 
         internal static MethodInfo Target(Type type, string name)
         {
@@ -431,9 +425,7 @@ namespace DorsthTweaks
             _entry.SettingChanged += (sender, args) =>
             {
                 Read();
-                Action changed = Changed;
-                if (changed == null) return;
-                try { changed(); }
+                try { Changed?.Invoke(); }
                 catch (Exception e) { DorsthTweaksPlugin.LogErrorOnce(e); }
             };
         }
@@ -642,8 +634,7 @@ namespace DorsthTweaks
             {
                 if ((object)b == null) continue;
                 Type t = b.GetType();
-                List<MonoBehaviour> list;
-                if (!map.TryGetValue(t, out list)) map[t] = list = new List<MonoBehaviour>();
+                if (!map.TryGetValue(t, out List<MonoBehaviour> list)) map[t] = list = new List<MonoBehaviour>();
                 list.Add(b);
             }
             return _byType = map;
@@ -682,12 +673,8 @@ namespace DorsthTweaks
                 if (Added.Count > 0)
                 {
                     foreach (Type type in Added) _go.AddComponent(type);
-                    Action recreated = Recreated;
-                    if (recreated != null)
-                    {
-                        try { recreated(); }
-                        catch (Exception e) { DorsthTweaksPlugin.LogErrorOnce(e); }
-                    }
+                    try { Recreated?.Invoke(); }
+                    catch (Exception e) { DorsthTweaksPlugin.LogErrorOnce(e); }
                 }
             }
             return _go;
@@ -733,8 +720,7 @@ namespace DorsthTweaks
         internal static bool IsMenu(Scene scene)
         {
             int handle = scene.handle;
-            bool menu;
-            if (MenuScenes.TryGetValue(handle, out menu)) return menu;
+            if (MenuScenes.TryGetValue(handle, out bool menu)) return menu;
             string name = scene.name;
             menu = name == MainMenu || name == "DontDestroyOnLoad";
             if (MenuScenes.Count > 64) MenuScenes.Clear();
@@ -812,10 +798,9 @@ namespace DorsthTweaks
             {
                 DorsthTweaksPlugin.HitmarkerEnds, DorsthTweaksPlugin.HitmarkerLength, DorsthTweaksPlugin.HitmarkerWidth,
                 DorsthTweaksPlugin.HitmarkerGap, DorsthTweaksPlugin.HitmarkerPop,
-                DorsthTweaksPlugin.HeadPopLikeBody, DorsthTweaksPlugin.BodyshotColor.Entry, DorsthTweaksPlugin.HeadshotColor.Entry,
+                DorsthTweaksPlugin.BodyshotColor.Entry, DorsthTweaksPlugin.HeadshotColor.Entry,
             };
             Add(() => DorsthTweaksPlugin.HideHitmarkers.Value, hitmarkers);
-            Add(() => Hitmarkers.Still, DorsthTweaksPlugin.HeadPopLikeBody);
             Add(() => DorsthTweaksPlugin.HideMyTrails.Value && DorsthTweaksPlugin.HideOthersTrails.Value,
                 DorsthTweaksPlugin.BulletTrailColor.Entry, DorsthTweaksPlugin.TrailWidth, DorsthTweaksPlugin.TrailOpacity);
 
@@ -853,15 +838,13 @@ namespace DorsthTweaks
             try
             {
                 // only DorsthTweaks' own list, and only if Mod Menu has made its rows
-                if (!(_current.GetValue(__instance) as string == DorsthTweaksPlugin.Guid)) return;
-                GameObject[] rows;
-                if (!(_cache.GetValue(__instance) is Dictionary<string, GameObject[]> cache) || !cache.TryGetValue(DorsthTweaksPlugin.Guid, out rows)) return;
+                if (_current.GetValue(__instance) as string != DorsthTweaksPlugin.Guid) return;
+                if (!(_cache.GetValue(__instance) is Dictionary<string, GameObject[]> cache) || !cache.TryGetValue(DorsthTweaksPlugin.Guid, out GameObject[] rows)) return;
                 foreach (GameObject row in rows)
                 {
                     if (row == null || !row.activeSelf) continue;
                     int id = row.GetInstanceID();
-                    ConfigEntryBase entry;
-                    if (!RowEntry.TryGetValue(id, out entry))
+                    if (!RowEntry.TryGetValue(id, out ConfigEntryBase entry))
                     {
                         Component boxed = row.GetComponent(_boxed);
                         object option = boxed != null ? _source.GetValue(boxed) : null;
@@ -920,16 +903,13 @@ namespace DorsthTweaks
             GameHook.Add(typeof(ShortcutExtensions), "DOPunchScale",
                 new[] { typeof(Transform), typeof(Vector3), typeof(float), typeof(int), typeof(float) },
                 typeof(Hitmarkers), null, "PunchPostfix", () => true);
-            DorsthTweaksPlugin.HitmarkerWidth.SettingChanged += (sender, args) => GameHook.RefreshAll();
             // a new look is drawn a moment after the sliders stop moving, not on the next hit
             foreach (ConfigEntryBase e in new ConfigEntryBase[] { DorsthTweaksPlugin.HitmarkerWidth, DorsthTweaksPlugin.HitmarkerLength, DorsthTweaksPlugin.HitmarkerGap, DorsthTweaksPlugin.HitmarkerEnds })
                 e.ConfigFile.SettingChanged += (sender, args) => { if (args.ChangedSetting == e) _prepareAt = Time.unscaledTime + 0.3f; };
             Host.Add<PrepareClock>();
-            DorsthTweaksPlugin.HitmarkerPop.SettingChanged += (sender, args) => GameHook.RefreshAll();
-            DorsthTweaksPlugin.HeadPopLikeBody.SettingChanged += (sender, args) => GameHook.RefreshAll();
+            foreach (ConfigEntry<float> e in new[] { DorsthTweaksPlugin.HitmarkerWidth, DorsthTweaksPlugin.HitmarkerPop, DorsthTweaksPlugin.HitmarkerGap, DorsthTweaksPlugin.HitmarkerLength })
+                e.SettingChanged += (sender, args) => GameHook.RefreshAll();
             DorsthTweaksPlugin.HideHitmarkers.SettingChanged += (sender, args) => GameHook.RefreshAll();
-            DorsthTweaksPlugin.HitmarkerGap.SettingChanged += (sender, args) => GameHook.RefreshAll();
-            DorsthTweaksPlugin.HitmarkerLength.SettingChanged += (sender, args) => GameHook.RefreshAll();
             DorsthTweaksPlugin.HitmarkerEnds.SettingChanged += (sender, args) => GameHook.RefreshAll();
             DorsthTweaksPlugin.BodyshotColor.Changed += GameHook.RefreshAll;
             DorsthTweaksPlugin.HeadshotColor.Changed += GameHook.RefreshAll;
@@ -977,18 +957,9 @@ namespace DorsthTweaks
                 if (_repunching || !IsHitmarker(target)) return;
                 if (Hidden)
                 {
-                    Tween tween = __result as Tween;
-                    if (tween != null) tween.Kill();
+                    (__result as Tween)?.Kill();
                     target.gameObject.SetActive(false);
                     return;
-                }
-                if (Still)
-                {
-                    // no pop: the marker stays at its own size for 0.2 s, then fades out over 0.1 s (the game's own 0.3 s
-                    // life); the game's own removal after that finds it gone
-                    Tween pop = __result as Tween;
-                    if (pop != null) pop.Kill();
-                    if (target.GetComponent<FadeOut>() == null) target.gameObject.AddComponent<FadeOut>();
                 }
                 bool head = punch.x > 2f;
                 // the shotgun and a few other guns have their own black hitmarker
@@ -997,11 +968,14 @@ namespace DorsthTweaks
                 // A black picture can't be tinted (the game's own red for a headshot stays black on it), so such a gun
                 // gets the common picture and is colored like any other.
                 if (shotgun) MatchCommon(target);
-                // how far it pops: the Hitmarker Animation setting (1 is the game's)
                 float popBy = Pop;
-                // Same Headshot Animation: the game pops a headshot 2.5 times as far as a bodyshot
-                bool headAsBody = head && DorsthTweaksPlugin.HeadPopLikeBody.Value;
-                if (headAsBody) punch /= 2.5f;
+                // no pop: the marker stays at its own size, then fades out in the game's own 0.3 s life; the game's own
+                // removal after that finds it gone
+                if (Still)
+                {
+                    (__result as Tween)?.Kill();
+                    if (target.GetComponent<FadeOut>() == null) target.gameObject.AddComponent<FadeOut>();
+                }
                 // a size or gap of its own: the redrawn picture (at the game's size and gap it's the game's own picture)
                 if (Resized())
                 {
@@ -1011,11 +985,10 @@ namespace DorsthTweaks
                     if (made != null) popBy *= made.Pop;
                 }
                 // the pop made over at its new size (the setting's share, and the gap's)
-                if ((Mathf.Abs(popBy - 1f) > 0.01f || headAsBody) && !Still)
+                if (Mathf.Abs(popBy - 1f) > 0.01f && !Still)
                 {
-                    Tween pop = __result as Tween;
                     // killed before it ever ran, so the marker is still at its own size
-                    if (pop != null) pop.Kill();
+                    (__result as Tween)?.Kill();
                     _repunching = true;
                     try { target.DOPunchScale(punch * popBy, duration, vibrato, elasticity); }
                     finally { _repunching = false; }
@@ -1028,8 +1001,8 @@ namespace DorsthTweaks
             catch (Exception e) { DorsthTweaksPlugin.LogErrorOnce(e); }
         }
 
-        // A static hitmarker's end: full for 0.2 s, faded out over 0.1 s, then removed. Only how see-through it is
-        // changes, so its color (body or head) stays.
+        // A still hitmarker: solid for 0.2 s, faded out over 0.1 s (the game's own 0.3 s life), then removed. Only how
+        // see-through it is changes, so its color (body or head) stays.
         private sealed class FadeOut : MonoBehaviour
         {
             private const float Hold = 0.2f, Fade = 0.1f;
@@ -1065,7 +1038,6 @@ namespace DorsthTweaks
         {
             if (_common != null || Time.unscaledTime - _commonScanAt < 5f) return _common;
             _commonScanAt = Time.unscaledTime;
-            // the hitmarker most kinds of gun use
             var users = new Dictionary<GameObject, HashSet<string>>();
             foreach (Weapon w in Found.Of(typeof(Weapon)))
             {
@@ -1116,9 +1088,9 @@ namespace DorsthTweaks
         /// that is asked for here without waiting (GapKept.Request), and this runs again when the answers are in.
         /// Made once per game and size, then reused.
         /// </summary>
-        internal static int Prepare()
+        internal static void Prepare()
         {
-            if (Hidden) return 0;
+            if (Hidden) return;
             bool resize = Resized();
             float gap = Gap;
             Common();
@@ -1140,7 +1112,6 @@ namespace DorsthTweaks
             PauseManager pm = PauseManager.Instance;
             // one picture per sprite and size on screen
             var done = new HashSet<long>();
-            int n = 0;
             foreach (GameObject marker in markers)
             {
                 Image img = marker.GetComponent<Image>();
@@ -1150,9 +1121,8 @@ namespace DorsthTweaks
                 if (!done.Add(((long)img.sprite.GetInstanceID() << 16) ^ Mathf.RoundToInt(px))) continue;
                 // the color of its lines is read now too (asks for the picture if it isn't in yet)
                 GapKept.LineColor(img.sprite);
-                if (resize && GapKept.Get(img.sprite, Width, gap, Length, px) != null) n++;
+                if (resize) GapKept.Get(img.sprite, Width, gap, Length, px);
             }
-            return n;
         }
 
         private static float _lastPx;
@@ -1255,6 +1225,15 @@ namespace DorsthTweaks
         private static readonly List<KeyValuePair<float, Made>> Doomed = new List<KeyValuePair<float, Made>>();
         private static readonly HashSet<Sprite> Failed = new HashSet<Sprite>();
 
+        private static void Doom(Made made) { Doomed.Add(new KeyValuePair<float, Made>(Time.unscaledTime + 1f, made)); }
+
+        /// <summary>Drawn for this width, gap and length, and its picture is still there.</summary>
+        private static bool Fits(Made m, float width, float gap, float length)
+        {
+            return m.Sprite != null && Mathf.Abs(m.Width - width) < 0.0001f && Mathf.Abs(m.Gap - gap) < 0.0001f && Mathf.Abs(m.Length - length) < 0.0001f;
+        }
+
+
         internal static Made Apply(Image image, float width, float gap, float length, float px)
         {
             Made made = Get(image.sprite, width, gap, length, px);
@@ -1273,20 +1252,17 @@ namespace DorsthTweaks
             if (src == null || Failed.Contains(src)) return null;
             // its pixels aren't in yet (asked for now if they weren't): the game's own picture until they are
             if (!Ready(src)) return null;
-            List<Made> kept;
-            if (!Cache.TryGetValue(src, out kept)) Cache[src] = kept = new List<Made>();
+            if (!Cache.TryGetValue(src, out List<Made> kept)) Cache[src] = kept = new List<Made>();
             DorsthTweaksPlugin.LineEnds ends = DorsthTweaksPlugin.HitmarkerEnds.Value;
             Made made = null;
             for (int i = kept.Count - 1; i >= 0; i--)
             {
                 Made was = kept[i];
                 // another look than the settings ask for now (or its picture is gone): it goes, a second from now
-                bool fits = was.Sprite != null && Mathf.Abs(was.Width - width) < 0.0001f && Mathf.Abs(was.Gap - gap) < 0.0001f
-                    && Mathf.Abs(was.Length - length) < 0.0001f && was.Ends == ends;
-                if (!fits)
+                if (!Fits(was, width, gap, length) || was.Ends != ends)
                 {
                     kept.RemoveAt(i);
-                    Doomed.Add(new KeyValuePair<float, Made>(Time.unscaledTime + 1f, was));
+                    Doom(was);
                 }
                 else if (Mathf.Abs(was.Px - px) <= 0.5f) made = was;
             }
@@ -1301,7 +1277,7 @@ namespace DorsthTweaks
             kept.Add(made);
             if (kept.Count > 4)
             {
-                Doomed.Add(new KeyValuePair<float, Made>(Time.unscaledTime + 1f, kept[0]));
+                Doom(kept[0]);
                 kept.RemoveAt(0);
             }
             return made;
@@ -1309,7 +1285,7 @@ namespace DorsthTweaks
 
         // The picture with each kind of line ends, for the menu, which shows them side by side to pick one from: one
         // per kind, kept until a size changes.
-        private static readonly Made[] Samples = new Made[4];
+        private static readonly Made[] Samples = new Made[Enum.GetValues(typeof(DorsthTweaksPlugin.LineEnds)).Length];
         private static Sprite _samplesOf, _sampleFailed;
 
         /// <summary>Whether Sample can draw from this picture now: its pixels are in, and making one has not failed.</summary>
@@ -1326,8 +1302,18 @@ namespace DorsthTweaks
                 _samplesOf = src;
             }
             Made was = Samples[i];
-            if (was != null && was.Sprite != null && Mathf.Abs(was.Width - width) < 0.0001f && Mathf.Abs(was.Gap - gap) < 0.0001f
-                && Mathf.Abs(was.Length - length) < 0.0001f && Mathf.Abs(was.Px - px) <= 0.5f) return was;
+            if (was != null && Fits(was, width, gap, length) && Mathf.Abs(was.Px - px) <= 0.5f) return was;
+            // A slider being dragged changes the size every frame: a new picture is made at most 30 times a second, the
+            // one made last shown in between.
+            if (was != null && was.Sprite != null && Time.unscaledTime - _sampleMade < 1f / 30f) return was;
+            _sampleMade = Time.unscaledTime;
+            return MakeSample(i, src, ends, width, gap, length, px);
+        }
+
+        private static float _sampleMade = -9f;
+
+        private static Made MakeSample(int i, Sprite src, DorsthTweaksPlugin.LineEnds ends, float width, float gap, float length, float px)
+        {
             Retire(i);
             try { return Samples[i] = Make(src, width, gap, length, px, ends); }
             catch (Exception) { _sampleFailed = src; return null; }
@@ -1335,7 +1321,7 @@ namespace DorsthTweaks
 
         private static void Retire(int i)
         {
-            if (Samples[i] != null) Doomed.Add(new KeyValuePair<float, Made>(Time.unscaledTime + 1f, Samples[i]));
+            if (Samples[i] != null) Doom(Samples[i]);
             Samples[i] = null;
         }
 
@@ -1352,9 +1338,9 @@ namespace DorsthTweaks
 
         /// <summary>
         /// The game's picture measured, then drawn again fresh: each of the four lines' direction (the way its pixels
-        /// line up, so it stays perfectly straight), where it starts and ends, how thick it is and its fill color (the
-        /// middle of the line, not its darker edge). The new picture has the same lines, moved out by the gap, as long
-        /// and as thick as the settings say, squared, rounded or spiked, in the fill color with no outline.
+        /// line up, so it stays perfectly straight), where it starts and ends and how thick it is. The new picture is the
+        /// game's own pixels moved: the same lines, moved out by the gap, as long and as thick as the settings say, with
+        /// the game's round ends (Default), flat ends (Squared), narrowed to a point outward (Spiked) or inward (Nail).
         /// </summary>
         // a game hitmarker picture measured: done once per picture, reading it back from the graphics card is
         // what takes the time; drawing it new for other settings only uses these numbers
@@ -1362,8 +1348,6 @@ namespace DorsthTweaks
         {
             public int W, H;
             public Line[] Lines;
-            public Color Fill;
-            public float Alpha;
         }
 
         private static readonly Dictionary<Sprite, Measured> Measures = new Dictionary<Sprite, Measured>();
@@ -1383,7 +1367,6 @@ namespace DorsthTweaks
 
             // each quarter's pixels: their weighted middle and spread
             var sw = new float[4]; var sx = new float[4]; var sy = new float[4];
-            float ca = 0f;
             for (int y = 0; y < h; y++)
                 for (int x = 0; x < w; x++)
                 {
@@ -1392,10 +1375,8 @@ namespace DorsthTweaks
                     float fx = x + 0.5f, fy = y + 0.5f;
                     int q = Quarter(fx, fy, cx, cy);
                     sw[q] += p.a; sx[q] += fx * p.a; sy[q] += fy * p.a;
-                    ca = Mathf.Max(ca, p.a);
                 }
             var lines = new Line[4];
-            Color fillSum = Color.clear;
             for (int q = 0; q < 4; q++)
             {
                 if (sw[q] <= 0f) throw new Exception("a quarter of the hitmarker is empty");
@@ -1424,38 +1405,14 @@ namespace DorsthTweaks
                         a0 = Mathf.Min(a0, al); a1 = Mathf.Max(a1, al); c0 = Mathf.Min(c0, ac); c1 = Mathf.Max(c1, ac);
                     }
                 lines[q] = new Line { U = u, V = v, Inner = a0 - 0.5f, Outer = a1 + 0.5f, Half = (c1 - c0 + 1f) / 2f, Off = (mx - cx) * v.x + (my - cy) * v.y };
-
-                // the fill: the color in the middle of the line (its edge may be darker), away from its ends
-                float halfQ = lines[q].Half;
-                var bins = new Color[16];
-                var binW = new float[16];
-                for (int y = 0; y < h; y++)
-                    for (int x = 0; x < w; x++)
-                    {
-                        Color p = px[y * w + x];
-                        if (p.a < 0.5f) continue;
-                        float fx = x + 0.5f, fy = y + 0.5f;
-                        if (Quarter(fx, fy, cx, cy) != q) continue;
-                        float al = (fx - cx) * u.x + (fy - cy) * u.y, ac = (fx - mx) * v.x + (fy - my) * v.y;
-                        if (al < a0 + halfQ + 1f || al > a1 - halfQ - 1f) continue;
-                        int k = Mathf.Min(15, (int)(Mathf.Abs(ac) + 0.5f));
-                        bins[k] += p * p.a;
-                        binW[k] += p.a;
-                    }
-                for (int k = 0; k < 16; k++)
-                    if (binW[k] > 0f) { fillSum += bins[k] / binW[k]; break; }
             }
-            Color fillColor = fillSum / 4f;
-            fillColor.a = ca;
-            return new Measured { W = w, H = h, Lines = lines, Fill = fillColor, Alpha = ca };
+            return new Measured { W = w, H = h, Lines = lines };
         }
 
         private static Made Draw(Sprite src, Measured m, float width, float gap, float length, float px, DorsthTweaksPlugin.LineEnds ends)
         {
             int w = m.W, h = m.H;
             Line[] lines = m.Lines;
-            Color fillColor = m.Fill;
-            float ca = m.Alpha;
 
             // The pop grows the whole picture from the middle, so a line further out moves further. The middle of a line
             // sits at (inner end * gap + line length * length / 2) from the middle; the pop is made smaller by how much
@@ -1475,32 +1432,7 @@ namespace DorsthTweaks
             int sw = 2 * Mathf.CeilToInt(w * grow * k / 2f), sh = 2 * Mathf.CeilToInt(h * grow * k / 2f);
             int W = sw * Fine, H = sh * Fine;
             float hx = W / (2f * scale), hy = H / (2f * scale);
-            if (ends == DorsthTweaksPlugin.LineEnds.Default)
-            {
-                Color32[] warped = Warp(src, m, width, gap, length, W, H, scale, hx, hy);
-                return Finish(src, warped, W, H, scale, width, gap, length, px, ends, sw / (w * k), sh / (h * k), pop);
-            }
-
-            // every pixel in the line's fill color (so the soft edge blends in that color, not black), only its
-            // opacity changes: how much of the pixel the nearest line covers
-            Color32 fill = new Color(fillColor.r, fillColor.g, fillColor.b, 1f);
-            var outPx = new Color32[W * H];
-            for (int y = 0; y < H; y++)
-                for (int x = 0; x < W; x++)
-                {
-                    float fx = (x + 0.5f) / scale - hx, fy = (y + 0.5f) / scale - hy;
-                    float best = -1e9f;
-                    foreach (Line l in lines)
-                    {
-                        float a = fx * l.U.x + fy * l.U.y, c = fx * l.V.x + fy * l.V.y - l.Off;
-                        float s0 = l.Inner * gap, s1 = s0 + (l.Outer - l.Inner) * length, half = l.Half * width;
-                        best = Mathf.Max(best, Inside(ends, a, c, s0, s1, half));
-                    }
-                    fill.a = (byte)Mathf.RoundToInt(Mathf.Clamp01(best * scale + 0.5f) * ca * 255f);
-                    outPx[y * W + x] = fill;
-                }
-
-            return Finish(src, outPx, W, H, scale, width, gap, length, px, ends, sw / (w * k), sh / (h * k), pop);
+            return Finish(src, Warp(src, m, width, gap, length, W, H, scale, hx, hy, ends), W, H, scale, width, gap, length, px, ends, sw / (w * k), sh / (h * k), pop);
         }
 
         private static Made Finish(Sprite src, Color32[] outPx, int W, int H, float scale, float width, float gap, float length, float px,
@@ -1521,12 +1453,13 @@ namespace DorsthTweaks
         /// length and width: every new pixel is read from where it was in the game's picture, so it keeps its exact
         /// look (fill, edge and all). Pixels much smaller on screen than the game's are averaged, so it stays smooth.
         /// </summary>
-        private static Color32[] Warp(Sprite src, Measured m, float width, float gap, float length, int W, int H, float scale, float hx, float hy)
+        private static Color32[] Warp(Sprite src, Measured m, float width, float gap, float length, int W, int H, float scale, float hx, float hy, DorsthTweaksPlugin.LineEnds ends)
         {
             int w = m.W, h = m.H;
             Color[] px = Read(src);
             float cx = w / 2f, cy = h / 2f;
             int ss = Mathf.Clamp(Mathf.CeilToInt(1f / scale), 1, 4);
+            bool spiked = ends == DorsthTweaksPlugin.LineEnds.Spiked, nail = ends == DorsthTweaksPlugin.LineEnds.Nail, squared = ends == DorsthTweaksPlugin.LineEnds.Squared;
             var outPx = new Color32[W * H];
             for (int y = 0; y < H; y++)
                 for (int x = 0; x < W; x++)
@@ -1542,7 +1475,19 @@ namespace DorsthTweaks
                             {
                                 Line l = m.Lines[q];
                                 float al = fx * l.U.x + fy * l.U.y, ac = fx * l.V.x + fy * l.V.y - l.Off;
-                                float from = l.Inner + (al - l.Inner * gap) / length, across = ac / width;
+                                float from = l.Inner + (al - l.Inner * gap) / length, u = (from - l.Inner) / (l.Outer - l.Inner), across = ac / (width * (spiked ? Taper(u) : nail ? Taper(1f - u) : 1f));
+                                if (squared)
+                                {
+                                    // Squared: the game's own pixels between its round ends, stretched out to both
+                                    // ends. How far a point is inside is the nearer of its side and its end (in the
+                                    // picture's pixels across, so the rim at the ends is as thick as at the sides); the
+                                    // pixel that far in from the side is copied, so the rim goes around the flat ends with
+                                    // square corners.
+                                    float s0 = l.Inner * gap, s1 = s0 + (l.Outer - l.Inner) * length;
+                                    float depth = Mathf.Min(l.Half - Mathf.Abs(across), Mathf.Min(al - s0, s1 - al) / width);
+                                    from = Mathf.Clamp(from, l.Inner + l.Half, l.Outer - l.Half);
+                                    across = (across < 0f ? -1f : 1f) * (l.Half - depth);
+                                }
                                 float ox = l.U.x * from + l.V.x * (across + l.Off) + cx, oy = l.U.y * from + l.V.y * (across + l.Off) + cy;
                                 if (Quarter(ox, oy, cx, cy) != q) continue;
                                 Color c = Bilinear(px, w, h, ox, oy);
@@ -1577,32 +1522,13 @@ namespace DorsthTweaks
             return a > 0.0001f ? new Color(r / a, g / a, b / a, a) : Color.clear;
         }
 
-        /// <summary>
-        /// How far a point is inside a line (negative outside), in the game picture's pixels. along: from the middle
-        /// along the line, across: from the line's middle, start and end along it, half its thickness. Rounded ends
-        /// are half circles; spiked is a nail like Overwatch's hitmarker: a thin triangle, flat toward the crosshair,
-        /// its point outward. Every shape keeps the line's length.
-        /// </summary>
-        private static float Inside(DorsthTweaksPlugin.LineEnds ends, float along, float across, float start, float end, float half)
+        // How wide a spike is along its line (0 at its base, 1 at its point: outward for Spiked, toward the middle for
+        // Nail), against the game's line: as wide as it, with its rim, to 0.45 of the way, then a taper to a point. The point keeps 0.35 of the
+        // width, the game's round end narrowed: thinner, it was too thin to see and the spike looked shorter than the
+        // game's line.
+        private static float Taper(float u)
         {
-            across = Mathf.Abs(across);
-            float length = end - start;
-            if (ends == DorsthTweaksPlugin.LineEnds.Rounded)
-            {
-                float r = Mathf.Min(half, length / 2f);
-                float on = Mathf.Clamp(along, start + r, end - r);
-                return r - Mathf.Sqrt((along - on) * (along - on) + across * across);
-            }
-            if (ends == DorsthTweaksPlugin.LineEnds.Spiked)
-            {
-                // a nail, like Overwatch's: a long thin triangle, its flat end toward the crosshair and its straight
-                // sides narrowing to a sharp point outward
-                if (length <= 0.01f) return -1f;
-                float baseHalf = half * 1.4f, slope = baseHalf / length;
-                float wide = baseHalf * (end - along) / length;
-                return Mathf.Min(along - start, (wide - across) / Mathf.Sqrt(1f + slope * slope));
-            }
-            return Mathf.Min(half - across, Mathf.Min(along - start, end - along));
+            return u <= 0.45f ? 1f : Mathf.Lerp(0.35f, 1f, Mathf.Pow(Mathf.Clamp01((1f - u) / 0.55f), 0.8f));
         }
 
         private static int Quarter(float x, float y, float cx, float cy)
@@ -1615,9 +1541,8 @@ namespace DorsthTweaks
         /// <summary>The average color of a picture's lines: it tells a gun's own black hitmarker from the common one.</summary>
         internal static Color LineColor(Sprite sprite)
         {
-            Color c;
             if (sprite == null) return Color.white;
-            if (Tints.TryGetValue(sprite, out c)) return c;
+            if (Tints.TryGetValue(sprite, out Color c)) return c;
             c = Color.white;
             try
             {
@@ -1685,8 +1610,7 @@ namespace DorsthTweaks
         /// <summary>The picture's pixels, or null while they aren't in yet (they're asked for).</summary>
         private static Color[] Read(Sprite sprite)
         {
-            Color[] px;
-            if (Pixels.TryGetValue(sprite, out px)) return px;
+            if (Pixels.TryGetValue(sprite, out Color[] px)) return px;
             Request(sprite);
             return Pixels.TryGetValue(sprite, out px) ? px : null;
         }
@@ -2009,8 +1933,7 @@ namespace DorsthTweaks
                 _mvrHides = () => false;
                 try
                 {
-                    PluginInfo mvr;
-                    if (Chainloader.PluginInfos.TryGetValue("kestrel.straftat.minimalviewmodels", out mvr) && mvr.Instance != null)
+                    if (Chainloader.PluginInfos.TryGetValue("kestrel.straftat.minimalviewmodels", out PluginInfo mvr) && mvr.Instance != null)
                     {
                         PropertyInfo setting = AccessTools.Property(mvr.Instance.GetType(), "HideBulletTrails");
                         if (setting != null && setting.GetValue(null, null) is ConfigEntry<bool> hide) _mvrHides = () => hide.Value;
@@ -2052,8 +1975,7 @@ namespace DorsthTweaks
                     LastTrail.Clear();
                     _trailFrame = Time.frameCount;
                 }
-                Last last;
-                if (LastTrail.TryGetValue(key, out last) && last.Line != null)
+                if (LastTrail.TryGetValue(key, out Last last) && last.Line != null)
                 {
                     Vector3 a = last.End - last.From, b = hitPoint - last.From;
                     bool same = !(__instance is Shotgun) || (b.sqrMagnitude > a.sqrMagnitude && Vector3.Angle(a, b) < 3f);
@@ -2217,7 +2139,6 @@ namespace DorsthTweaks
             catch (Exception ex) { DorsthTweaksPlugin.LogErrorOnce(ex); }
             return __exception;
         }
-
     }
 
     // ==================================================================== bullet casings
@@ -2409,11 +2330,7 @@ namespace DorsthTweaks
         {
             if (text == null) return;
             RectTransform rt = text.rectTransform;
-            if (!Placed.TryGetValue(rt, out var was))
-            {
-                was = new KeyValuePair<Vector2, Vector3>(rt.anchoredPosition, rt.localScale);
-                Placed[rt] = was;
-            }
+            if (!Placed.TryGetValue(rt, out var was)) Placed[rt] = was = new KeyValuePair<Vector2, Vector3>(rt.anchoredPosition, rt.localScale);
             rt.anchoredPosition = was.Key + new Vector2(DorsthTweaksPlugin.PromptX.Value, DorsthTweaksPlugin.PromptY.Value);
             // (0.5 is drawn at 0.51: at exactly half size the game's font draws the prompt brighter)
             rt.localScale = was.Value * Mathf.Max(0.51f, DorsthTweaksPlugin.PromptScale.Value);
@@ -2440,8 +2357,7 @@ namespace DorsthTweaks
         private static void ApplyGlow(TMP_Text text, ColorSetting setting)
         {
             if (text == null) return;
-            Material game;
-            bool changedBefore = GameMaterials.TryGetValue(text, out game);
+            bool changedBefore = GameMaterials.TryGetValue(text, out Material game);
             if (!changedBefore) game = text.fontSharedMaterial;
             if (game == null || !game.HasProperty(ShaderUtilities.ID_OutlineColor) || game.GetFloat(ShaderUtilities.ID_OutlineWidth) <= 0f)
             {
@@ -2450,9 +2366,8 @@ namespace DorsthTweaks
             }
             // a small prompt: the game's glow is a pixel or two at full size and thins out to nothing when scaled down,
             // so the letters take on half the glow's color by 0.6 (what white letters in the glow look like at full size) (a wider glow shows boxes)
-            float scale = DorsthTweaksPlugin.PromptScale.Value, tint = 0.5f * Mathf.InverseLerp(1f, 0.6f, scale); // half way: white letters in a colored glow read as about that
-            Color face;
-            if (!Originals.TryGetValue(text, out face)) Originals[text] = face = text.color;
+            float scale = DorsthTweaksPlugin.PromptScale.Value, tint = 0.5f * Mathf.InverseLerp(1f, 0.6f, scale);
+            if (!Originals.TryGetValue(text, out Color face)) Originals[text] = face = text.color;
             Color glowNow = setting.IsDefault ? game.GetColor(ShaderUtilities.ID_OutlineColor) : setting.Like(game.GetColor(ShaderUtilities.ID_OutlineColor));
             text.color = Color.Lerp(face, new Color(glowNow.r, glowNow.g, glowNow.b, face.a), tint);
             if (setting.IsDefault)
@@ -2465,8 +2380,7 @@ namespace DorsthTweaks
                 if (copy != null) UnityEngine.Object.Destroy(copy);
                 return;
             }
-            Material mine;
-            if (!Copies.TryGetValue(text, out mine) || mine == null)
+            if (!Copies.TryGetValue(text, out Material mine) || mine == null)
             {
                 mine = new Material(game) { name = game.name + " (DorsthTweaks)" };
                 GameMaterials[text] = game;
@@ -2481,8 +2395,7 @@ namespace DorsthTweaks
         private static void Apply(TMP_Text text, ColorSetting setting)
         {
             if (text == null) return;
-            Color original;
-            bool changedBefore = Originals.TryGetValue(text, out original);
+            bool changedBefore = Originals.TryGetValue(text, out Color original);
             if (setting.IsDefault)
             {
                 if (changedBefore) text.color = original;
@@ -2532,8 +2445,7 @@ namespace DorsthTweaks
             if (Originals.Count == 0) return;
             foreach (Material m in Resources.FindObjectsOfTypeAll<Material>())
             {
-                Color c;
-                if (m != null && Originals.TryGetValue(m.GetInstanceID(), out c)) m.SetColor(_outlineColor, c);
+                if (m != null && Originals.TryGetValue(m.GetInstanceID(), out Color c)) m.SetColor(_outlineColor, c);
             }
             Originals.Clear();
         }
@@ -2550,8 +2462,7 @@ namespace DorsthTweaks
                 {
                     if (m == null) continue;
                     int id = m.GetInstanceID();
-                    Color original;
-                    if (!Originals.TryGetValue(id, out original))
+                    if (!Originals.TryGetValue(id, out Color original))
                     {
                         if (setting.IsDefault || !m.HasProperty(_outlineColor)) continue;
                         Originals[id] = original = m.GetColor(_outlineColor);
@@ -2583,7 +2494,6 @@ namespace DorsthTweaks
 
         internal static void Install()
         {
-            // only hooked while there's a message
             GameHook.Add(typeof(PauseManager), "WriteLog", new[] { typeof(string) }, typeof(JoinLine), "WriteLogPrefix", null,
                 () => !string.IsNullOrWhiteSpace(DorsthTweaksPlugin.JoinMessage.Value));
             DorsthTweaksPlugin.JoinMessage.SettingChanged += (sender, args) => GameHook.RefreshAll();
@@ -2630,7 +2540,6 @@ namespace DorsthTweaks
     {
         internal static void Install()
         {
-            // only hooked while it's on
             GameHook.Add(typeof(CameraEffect), "TrigSup", null, typeof(NearMiss), "VignettePrefix", null,
                 () => DorsthTweaksPlugin.HideNearMissVignette.Value);
             DorsthTweaksPlugin.HideNearMissVignette.SettingChanged += (sender, args) => GameHook.RefreshAll();
@@ -2828,13 +2737,9 @@ namespace DorsthTweaks
             PruneGone();
             StoppedLoops.RemoveWhere(loop => loop == null);
             foreach (Selectable s in Scenes.FindAll(typeof(Selectable)))
-            {
                 if (InMenu(s)) StillSelectable(s);
-            }
             foreach (ParticleSystem ps in Scenes.FindAll(typeof(ParticleSystem)))
-            {
                 if (InMainMenuScene(ps)) StillParticles(ps);
-            }
             foreach (Renderer r in Scenes.FindAll(typeof(Renderer)))
             {
                 if (r is ParticleSystemRenderer || !InMainMenuScene(r)) continue;
@@ -2849,9 +2754,7 @@ namespace DorsthTweaks
 
             // things caught mid-move
             foreach (ButtonSizeTween b in Scenes.FindAll(typeof(ButtonSizeTween)))
-            {
                 if (b.isActiveAndEnabled) Stay(b);
-            }
             foreach (ModelButtonTween b in Scenes.FindAll(typeof(ModelButtonTween)))
             {
                 Vector3 rest = _modelRest(b);
@@ -3234,8 +3137,7 @@ namespace DorsthTweaks
             foreach (AudioSource a in UnityEngine.Object.FindObjectsOfType<AudioSource>())
             {
                 AudioClip c = a != null ? a.clip : null;
-                One one;
-                if (c != null && Kept.TryGetValue(c.GetInstanceID(), out one)) one.LastMap = _map;
+                if (c != null && Kept.TryGetValue(c.GetInstanceID(), out One one)) one.LastMap = _map;
             }
             float total = 0f;
             foreach (var kv in Kept) total += kv.Value.Mb;
@@ -3429,7 +3331,7 @@ namespace DorsthTweaks
         /// hidden picture, then removed. The first hit then makes nothing for the first time: the effect's parts are
         /// loaded and its shaders made in the way your camera draws them.
         /// </summary>
-        private static int Spawn(HashSet<GameObject> prefabs, HashSet<Material> leftToDraw)
+        private static void Spawn(HashSet<GameObject> prefabs, HashSet<Material> leftToDraw)
         {
             var holder = new GameObject("DorsthTweaks warm up effects");
             holder.hideFlags = HideFlags.HideAndDontSave;
@@ -3483,7 +3385,7 @@ namespace DorsthTweaks
                     catch { if (c != null) UnityEngine.Object.DestroyImmediate(c); }
                 }
                 behaviours.Clear();
-                if (n == 0) return 0;
+                if (n == 0) return;
                 holder.SetActive(true);
                 foreach (ParticleSystem ps in holder.GetComponentsInChildren<ParticleSystem>(true))
                 {
@@ -3512,7 +3414,6 @@ namespace DorsthTweaks
                 if (rt != null) RenderTexture.ReleaseTemporary(rt);
                 UnityEngine.Object.Destroy(holder);
             }
-            return n;
         }
 
         private static bool IsUnity(MonoBehaviour b)
@@ -3528,7 +3429,7 @@ namespace DorsthTweaks
         /// the sounds those scripts point to and the ones on their own audio sources: not every sound in memory, which
         /// read in the music and every map's ambience too.
         /// </summary>
-        private static int Sounds()
+        private static void Sounds()
         {
             int n = 0;
             var sources = new List<AudioSource>();
@@ -3552,7 +3453,6 @@ namespace DorsthTweaks
                 }
             }
             if (n > 0) DorsthTweaksPlugin.Note("Warm up: " + n + " sounds read in");
-            return n;
         }
 
         private static int Load(AudioClip c)
@@ -3571,7 +3471,7 @@ namespace DorsthTweaks
         /// player shows up its parts are already on the graphics card and their shaders made the way your camera draws
         /// them: a katana coming into view no longer holds a frame up.
         /// </summary>
-        private static int Models()
+        private static void Models()
         {
             var parts = new List<KeyValuePair<Mesh, Material>>();
             var subs = new List<int>();
@@ -3600,11 +3500,10 @@ namespace DorsthTweaks
                     }
                 }
             }
-            if (parts.Count == 0) return 0;
+            if (parts.Count == 0) return;
             var holder = new GameObject("DorsthTweaks warm up parts");
             holder.hideFlags = HideFlags.HideAndDontSave;
             Vector3 at = new Vector3(0f, -10000f, 0f);
-            holder.transform.position = at;
             var cam = holder.AddComponent<Camera>();
             cam.enabled = false;
             Camera main = Camera.main;
@@ -3628,7 +3527,6 @@ namespace DorsthTweaks
                 catch (Exception ex) { DorsthTweaksPlugin.LogErrorOnce(ex); }
             }
             RenderOnce(cam, cb, rt, holder);
-            return parts.Count;
         }
 
         /// <summary>One render of a hidden camera with what is in cb, then everything made for it is let go.</summary>
@@ -3650,9 +3548,9 @@ namespace DorsthTweaks
         }
 
         /// <summary>Draws each material once on a hidden 32x32 camera far below the map, so its shader is compiled now.</summary>
-        private static int Draw(HashSet<Material> materials)
+        private static void Draw(HashSet<Material> materials)
         {
-            if (materials.Count == 0) return 0;
+            if (materials.Count == 0) return;
             var rt = RenderTexture.GetTemporary(32, 32, 16);
             var holder = new GameObject("DorsthTweaks warm up");
             holder.hideFlags = HideFlags.HideAndDontSave;
@@ -3676,19 +3574,16 @@ namespace DorsthTweaks
             quad.triangles = new[] { 0, 2, 1, 2, 3, 1 };
             var cb = new CommandBuffer { name = "DorsthTweaks warm up" };
             Matrix4x4 at = Matrix4x4.TRS(holder.transform.position + Vector3.forward, Quaternion.identity, Vector3.one);
-            int n = 0;
             foreach (Material m in materials)
             {
                 try
                 {
                     for (int pass = 0; pass < m.passCount; pass++) cb.DrawMesh(quad, at, m, 0, pass);
                     Warmed.Add(m.GetInstanceID());
-                    n++;
                 }
                 catch (Exception ex) { DorsthTweaksPlugin.LogErrorOnce(ex); }
             }
             RenderOnce(cam, cb, rt, quad, holder);
-            return n;
         }
     }
 
@@ -3787,8 +3682,7 @@ namespace DorsthTweaks
         private static bool CanReuse(GameObject prefab)
         {
             int id = prefab.GetInstanceID();
-            bool ok;
-            if (Reusable.TryGetValue(id, out ok)) return ok;
+            if (Reusable.TryGetValue(id, out bool ok)) return ok;
             ok = prefab.GetComponent<CFX_AutoDestructShuriken>() != null;
             if (ok)
             {
@@ -3820,8 +3714,7 @@ namespace DorsthTweaks
 
         private static GameObject Take(GameObject prefab)
         {
-            List<GameObject> list;
-            if (!Kept.TryGetValue(prefab, out list)) return null;
+            if (!Kept.TryGetValue(prefab, out List<GameObject> list)) return null;
             for (int i = list.Count - 1; i >= 0; i--)
             {
                 GameObject g = list[i];
@@ -3872,8 +3765,7 @@ namespace DorsthTweaks
                     var mark = original as GameObject;
                     if ((object)mark != null && Marks.Contains(mark)) { __result = null; return false; }
                 }
-                GameObject prefab;
-                return !Wanted(original, out prefab) || Reuse(prefab, position, rotation, null, ref __result);
+                return !Wanted(original, out GameObject prefab) || Reuse(prefab, position, rotation, null, ref __result);
             }
             catch (Exception e) { DorsthTweaksPlugin.LogErrorOnce(e); return true; }
         }
@@ -3882,8 +3774,7 @@ namespace DorsthTweaks
         {
             try
             {
-                GameObject prefab;
-                return !Wanted(original, out prefab) || Reuse(prefab, position, rotation, parent, ref __result);
+                return !Wanted(original, out GameObject prefab) || Reuse(prefab, position, rotation, parent, ref __result);
             }
             catch (Exception e) { DorsthTweaksPlugin.LogErrorOnce(e); return true; }
         }
@@ -3900,16 +3791,9 @@ namespace DorsthTweaks
                 var from = original as GameObject;
                 if (_gathered && from != null && Decals.Contains(from)) NoHole(made);
                 if (!Wanted(original, out prefab)) return;
-                List<GameObject> list;
-                if (!Kept.TryGetValue(prefab, out list)) Kept[prefab] = list = new List<GameObject>();
+                if (!Kept.TryGetValue(prefab, out List<GameObject> list)) Kept[prefab] = list = new List<GameObject>();
                 if (list.Count >= MaxKept) return;
-                made.GetComponentsInChildren(true, Ends);
-                foreach (CFX_AutoDestructShuriken a in Ends) a.OnlyDeactivate = true;
-                Ends.Clear();
-                // a light that fades out and then destroys itself would take the whole effect with it
-                made.GetComponentsInChildren(true, Fades);
-                foreach (CFX_LightIntensityFade l in Fades) l.autodestruct = false;
-                Fades.Clear();
+                Reused(made, true);
                 list.Add(made);
                 KeptIds.Add(made.GetInstanceID());
             }
@@ -3939,17 +3823,24 @@ namespace DorsthTweaks
                 foreach (GameObject g in list)
                 {
                     if (g == null) continue;
-                    if (!g.activeSelf) { UnityEngine.Object.Destroy(g); continue; }
-                    g.GetComponentsInChildren(true, Ends);
-                    foreach (CFX_AutoDestructShuriken a in Ends) a.OnlyDeactivate = false;
-                    Ends.Clear();
-                    g.GetComponentsInChildren(true, Fades);
-                    foreach (CFX_LightIntensityFade l in Fades) l.autodestruct = true;
-                    Fades.Clear();
+                    if (!g.activeSelf) UnityEngine.Object.Destroy(g);
+                    else Reused(g, false);
                 }
             }
             Kept.Clear();
             KeptIds.Clear();
+        }
+
+        // kept: it switches off when done instead of destroying itself. Not kept: it destroys itself as the game made it.
+        private static void Reused(GameObject g, bool kept)
+        {
+            g.GetComponentsInChildren(true, Ends);
+            foreach (CFX_AutoDestructShuriken a in Ends) a.OnlyDeactivate = kept;
+            Ends.Clear();
+            // a light that fades out and then destroys itself would take the whole effect with it
+            g.GetComponentsInChildren(true, Fades);
+            foreach (CFX_LightIntensityFade l in Fades) l.autodestruct = !kept;
+            Fades.Clear();
         }
 
         // its pictures off (the hole), and any decal script that would make one later; its particles stay
@@ -4031,10 +3922,8 @@ namespace DorsthTweaks
                 {
                     object v = null;
                     try { v = f.GetValue(b); } catch (Exception ex) { DorsthTweaksPlugin.LogErrorOnce(ex); }
-                    var one = v as GameObject;
-                    if (one != null) Add(t, f, one, seen);
-                    var many = v as GameObject[];
-                    if (many != null) foreach (GameObject g in many) Add(t, f, g, seen);
+                    if (v is GameObject one) Add(t, f, one, seen);
+                    else if (v is GameObject[] many) foreach (GameObject g in many) Add(t, f, g, seen);
                 }
             }
             return Refs;
@@ -4043,8 +3932,7 @@ namespace DorsthTweaks
         private static void Add(Type owner, FieldInfo f, GameObject g, Dictionary<FieldInfo, HashSet<int>> seen)
         {
             if (g == null || g.scene.IsValid()) return; // something in a scene, not a prefab
-            HashSet<int> ids;
-            if (!seen.TryGetValue(f, out ids)) seen[f] = ids = new HashSet<int>();
+            if (!seen.TryGetValue(f, out HashSet<int> ids)) seen[f] = ids = new HashSet<int>();
             if (!ids.Add(g.GetInstanceID())) return;
             Refs.Add(new Ref { Owner = owner, Field = f.Name.ToLowerInvariant(), Prefab = g });
         }
@@ -4052,8 +3940,7 @@ namespace DorsthTweaks
         /// <summary>The fields of a class, and of the classes it is made from, whose type passes the test. Looked up once per class.</summary>
         internal static FieldInfo[] Fields(Dictionary<Type, FieldInfo[]> known, Type type, Func<Type, bool> wanted)
         {
-            FieldInfo[] fields;
-            if (known.TryGetValue(type, out fields)) return fields;
+            if (known.TryGetValue(type, out FieldInfo[] fields)) return fields;
             var list = new List<FieldInfo>();
             for (Type t = type; t != null && t != typeof(MonoBehaviour) && t != typeof(object); t = t.BaseType)
                 foreach (FieldInfo f in t.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
@@ -4274,21 +4161,16 @@ namespace DorsthTweaks
             FadeLights.Clear();
             // lights whose flicker was never started: started now that the setting is off
             if (!On())
-            {
                 foreach (WFX_LightFlicker f in NotFlickering)
-                {
                     if (f != null && f.isActiveAndEnabled)
                     {
                         try { AccessTools.Method(typeof(WFX_LightFlicker), "Start")?.Invoke(f, null); } catch (Exception ex) { DorsthTweaksPlugin.LogErrorOnce(ex); }
                     }
-                }
-            }
             NotFlickering.Clear();
             foreach (Renderer r in Hidden) if (r != null) r.enabled = true;
             Hidden.Clear();
             RestoreBlades();
-            if (!On()) ShotEffects.Release();
-            if (!On()) return;
+            if (!On()) { ShotEffects.Release(); return; }
             DorsthTweaksPlugin.Safe(NoCigSmoke);
             DorsthTweaksPlugin.Safe(NoGunSmoke);
             DorsthTweaksPlugin.Safe(NoBladeTrail);
@@ -4553,8 +4435,7 @@ namespace DorsthTweaks
             {
                 if (__instance == null) return;
                 int id = __instance.GetInstanceID();
-                Light l;
-                if (!FadeLights.TryGetValue(id, out l)) FadeLights[id] = l = __instance.GetComponent<Light>();
+                if (!FadeLights.TryGetValue(id, out Light l)) FadeLights[id] = l = __instance.GetComponent<Light>();
                 // remembered, so it comes back on when the setting goes off
                 if (l != null && l.enabled) { l.enabled = false; Darkened.Add(l); }
             }
@@ -4589,7 +4470,8 @@ namespace DorsthTweaks
     // Reduce VFX+ (and No Post-Processing, its own setting), what PerfLog's benchmark found costs frames and PerfTest tried in matches (more FPS each, in
     // brackets the average over 5 maps):
     //   every post-processing effect but color grading off, auto exposure too (Effects; color grading carries the
-    //   game's brightness setting); the map's own animators stop moving their transforms while off screen (about 9%);
+    //   game's brightness setting); the map's own animators stop moving their transforms while off screen, but not those that move
+    //   something solid (about 9%);
     //   the map's own particles aren't drawn (about 3%); far models switch to their simpler versions sooner, lod
     //   bias 0.3 (about 1%); the gun's camera draws forward instead of deferred.
     // Physics.autoSyncTransforms is left on: turning it off (about 9%) broke fast falling, whose lean moves colliders the
@@ -4603,9 +4485,9 @@ namespace DorsthTweaks
         private static readonly HashSet<ParticleSystemRenderer> ParticlesOff = new HashSet<ParticleSystemRenderer>();
         private static readonly HashSet<Renderer> RaysOff = new HashSet<Renderer>();
         // light rays and shafts some maps draw as see-through meshes (the sun's beams through fog)
-        private static readonly System.Text.RegularExpressions.Regex RayWords = new System.Text.RegularExpressions.Regex(
+        private static readonly Regex RayWords = new Regex(
             @"god ?rays?|light ?rays?|light ?shafts?|sun ?shafts?|sun ?beams?|light ?beams?|volumetric|shaft|lightcone|light ?cone",
-            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         // whether a material is one of those, by its id: its name and shader name are read once a map, not for every mesh
         private static readonly Dictionary<int, bool> RayMaterial = new Dictionary<int, bool>();
         private static readonly HashSet<PP.PostProcessLayer> LayersOff = new HashSet<PP.PostProcessLayer>();
@@ -4624,7 +4506,6 @@ namespace DorsthTweaks
         {
             GameHook.Add(typeof(PP.PostProcessLayer), "OnPreCull", null, typeof(Perf), "PreCull", null, NoPost);
             DorsthTweaksPlugin.OnChange(DorsthTweaksPlugin.NoPostProcessing, Small);
-            // the brightness slider decides whether color grading stays
             DorsthTweaksPlugin.OnChange(DorsthTweaksPlugin.ReduceEffects, () => { if (On()) Scan(); else Restore(); });
             Scenes.Loaded += (scene, mode) =>
             {
@@ -4652,7 +4533,6 @@ namespace DorsthTweaks
             Owned[id] = o;
             return o;
         }
-
 
         // No Post-Processing: a camera's post-processing goes off before it draws its first frame (the menus keep theirs)
         private static bool PreCull(PP.PostProcessLayer __instance)
@@ -4688,8 +4568,10 @@ namespace DorsthTweaks
         private static void Scan()
         {
             if (!On() || Scenes.InMainMenu()) return;
+            // (one that moves something solid is left alone: off screen it would stop moving it, and a platform that fell
+            // out of view stayed fallen, as the game puts it back each round with that animation)
             foreach (Animator a in UnityEngine.Object.FindObjectsOfType<Animator>())
-                if (a.cullingMode == AnimatorCullingMode.AlwaysAnimate && !Mine(a)) { a.cullingMode = AnimatorCullingMode.CullUpdateTransforms; Culled.Add(a); }
+                if (a.cullingMode == AnimatorCullingMode.AlwaysAnimate && !Mine(a) && a.GetComponentInChildren<Collider>(true) == null) { a.cullingMode = AnimatorCullingMode.CullUpdateTransforms; Culled.Add(a); }
             // (an effect that's kept to be used again is the game's own, made by a gun: left alone)
             foreach (ParticleSystemRenderer r in UnityEngine.Object.FindObjectsOfType<ParticleSystemRenderer>())
                 if (r.enabled && !Mine(r) && !ShotEffects.IsKept(r.transform.root.gameObject)) { r.enabled = false; ParticlesOff.Add(r); }
@@ -4700,8 +4582,7 @@ namespace DorsthTweaks
                 Material m = r.sharedMaterial;
                 if (m == null || m.renderQueue < 2900 || Mine(r)) continue;
                 int id = m.GetInstanceID();
-                bool rays;
-                if (!RayMaterial.TryGetValue(id, out rays))
+                if (!RayMaterial.TryGetValue(id, out bool rays))
                     RayMaterial[id] = rays = RayWords.IsMatch(m.name) || (m.shader != null && RayWords.IsMatch(m.shader.name));
                 if (rays || RayWords.IsMatch(r.name)) { r.enabled = false; RaysOff.Add(r); }
             }
@@ -4816,7 +4697,7 @@ namespace DorsthTweaks
 
         internal static void Apply()
         {
-            bool reduce = DorsthTweaksPlugin.ReduceEffects.Value, probes = reduce;
+            bool reduce = DorsthTweaksPlugin.ReduceEffects.Value;
             if (!_saved)
             {
                 // the game's own values, what everything goes back to
@@ -4834,7 +4715,7 @@ namespace DorsthTweaks
             if (QualitySettings.shadows != shadows) QualitySettings.shadows = shadows;
             int msaa = reduce ? 0 : _msaa;
             if (QualitySettings.antiAliasing != msaa) QualitySettings.antiAliasing = msaa;
-            bool reflections = !probes && _reflections;
+            bool reflections = !reduce && _reflections;
             if (QualitySettings.realtimeReflectionProbes != reflections) QualitySettings.realtimeReflectionProbes = reflections;
             // the game's texture size limit stays the game's: it would lower the menus and HUD too (Lower Textures
             // swaps in smaller copies of the world's textures instead, ApplyLower)
@@ -4988,8 +4869,7 @@ namespace DorsthTweaks
                         if (CopyIds.Contains(id)) { int own; if (OwnIdOf.TryGetValue(id, out own)) Used.Add(own); continue; }
                         if (uiTextures.Contains(t)) continue;
                         Used.Add(id);
-                        Texture2D copy;
-                        if (!Kept(t, id, out copy))
+                        if (!Kept(t, id, out Texture2D copy))
                         {
                             // no copy yet: made in the next frames (MakeQueued)
                             Queue.Add(new Swap { Mat = m, Prop = prop, Own = t });
@@ -5029,10 +4909,8 @@ namespace DorsthTweaks
         private static bool Kept(Texture2D t, int id, out Texture2D copy)
         {
             copy = null;
-            Texture2D made;
-            if (!Copies.TryGetValue(id, out made)) return false;
-            Shape was;
-            bool same = ShapeOf.TryGetValue(id, out was) && was.W == t.width && was.H == t.height && was.Mips == t.mipmapCount && was.Format == t.graphicsFormat;
+            if (!Copies.TryGetValue(id, out Texture2D made)) return false;
+            bool same = ShapeOf.TryGetValue(id, out Shape was) && was.W == t.width && was.H == t.height && was.Mips == t.mipmapCount && was.Format == t.graphicsFormat;
             if (same && (object)made == null) return true;
             if (same && made) { copy = made; return true; }
             Forget(id, made);
@@ -5453,8 +5331,7 @@ namespace DorsthTweaks
         {
             if (m == null) return;
             int id = m.GetInstanceID();
-            Frozen frozen;
-            if (FrozenMaterials.TryGetValue(id, out frozen))
+            if (FrozenMaterials.TryGetValue(id, out Frozen frozen))
             {
                 frozen.Owners |= owner;
                 return;
@@ -5492,8 +5369,7 @@ namespace DorsthTweaks
             foreach (int id in done.Keys) FrozenMaterials.Remove(id);
             foreach (Material m in Resources.FindObjectsOfTypeAll<Material>())
             {
-                Frozen f;
-                if (m == null || !done.TryGetValue(m.GetInstanceID(), out f)) continue;
+                if (m == null || !done.TryGetValue(m.GetInstanceID(), out Frozen f)) continue;
                 foreach (Saved s in f.Values)
                 {
                     if (s.Vector) m.SetVector(s.Id, s.Value);
@@ -5505,8 +5381,7 @@ namespace DorsthTweaks
         private static Saved[] PropsOf(Shader shader)
         {
             if (shader == null) return NoProps;
-            Saved[] props;
-            if (SpeedProps.TryGetValue(shader, out props)) return props;
+            if (SpeedProps.TryGetValue(shader, out Saved[] props)) return props;
             var found = new List<Saved>();
             int count = shader.GetPropertyCount();
             for (int i = 0; i < count; i++)
@@ -5645,8 +5520,7 @@ namespace DorsthTweaks
             for (int i = 0; i < list.Count; i++)
             {
                 Playlist p = list[i];
-                string[] gameMaps;
-                if (p != null && p.Name != null && defaults.TryGetValue(p.Name, out gameMaps))
+                if (p != null && p.Name != null && defaults.TryGetValue(p.Name, out string[] gameMaps))
                 {
                     changed = true;
                     if (i == selected) selectedChanged = true;
@@ -5788,7 +5662,7 @@ namespace DorsthTweaks
         internal sealed class Clock : MonoBehaviour
         {
             private FirstPersonController _me;
-            private float _look, _left, _full = 1.5f;
+            private float _look;
             private Color _fill = Color.green;
 
             internal void Restyle()
@@ -5796,7 +5670,7 @@ namespace DorsthTweaks
                 _fill = DorsthTweaksPlugin.MinimalHudColor.IsDefault ? Color.green : DorsthTweaksPlugin.MinimalHudColor.Color;
             }
 
-            private void OnDisable() { _left = 0f; Show(false); }
+            private void OnDisable() { Show(false); }
 
             private void Show(bool on)
             {
@@ -5809,7 +5683,7 @@ namespace DorsthTweaks
                 // the local player: looked for again only now and then while there isn't one
                 if (_me == null || !_me.IsOwner)
                 {
-                    _me = null; _left = 0f;
+                    _me = null;
                     Show(false);
                     if (Time.unscaledTime < _look) return;
                     _look = Time.unscaledTime + 0.5f;
@@ -5817,19 +5691,18 @@ namespace DorsthTweaks
                         if (p != null && p.IsOwner) { _me = p; break; }
                     if (_me == null) return;
                 }
-                _left = _me.isActiveAndEnabled ? LeftOf(_me) : 0f;
-                _full = Mathf.Max(0.01f, FullOf(_me));
-                Show(_left > 0f);
-                Painter.Left = _left;
-                Painter.Full = _full;
+                float left = _me.isActiveAndEnabled ? LeftOf(_me) : 0f;
+                Painter.Full = Mathf.Max(0.01f, FullOf(_me));
+                Show(left > 0f);
+                Painter.Left = left;
                 Painter.Fill = _fill;
             }
         }
 
         /// <summary>
         /// Drawn like Movement Pro's slide cooldown (glizzmn), so the two look the same: Unity's own GUI box and font, a
-        /// 200x20 bar at the bottom middle of the screen, 150 px up, dark behind and green for the time left, with the
-        /// time ("1.2s") just above its left end. Text alone is that same label, centred where the bar would be.
+        /// 200x20 bar well below the crosshair, dark behind and green for the time left, with the time ("1.2s") just
+        /// above its left end. Text alone is that same label, centred just under the crosshair.
         /// Only enabled while there's time left.
         /// </summary>
         internal sealed class Painter : MonoBehaviour
@@ -5860,12 +5733,12 @@ namespace DorsthTweaks
                     GUI.color = Back;
                     GUI.Box(new Rect(x, by, w, h), GUIContent.none);
                     GUI.color = Fill;
-                    float fw = w * Mathf.Clamp01(left / full), fx = x;
+                    float fw = w * Mathf.Clamp01(left / full);
                     // the fill is the full bar's box cut off at the time left, so it keeps the same look to the very
                     // end and never squeezes or spills (a narrow box would warp its rounded ends)
                     if (fw >= 0.5f)
                     {
-                        GUI.BeginGroup(new Rect(fx, by, fw, h));
+                        GUI.BeginGroup(new Rect(x, by, fw, h));
                         GUI.Box(new Rect(0f, 0f, w, h), GUIContent.none);
                         GUI.EndGroup();
                     }

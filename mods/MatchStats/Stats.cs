@@ -32,7 +32,9 @@ namespace MatchStats
 {
     internal static class Stats
     {
-        internal static ConfigEntry<bool> On;
+        internal static ConfigEntry<bool> RoundBoard, TabLine, EndBoard;
+        // counted while any of them is shown
+        private static bool Counting { get { return RoundBoard.Value || TabLine.Value || EndBoard.Value; } }
 
         internal sealed class P
         {
@@ -57,7 +59,20 @@ namespace MatchStats
 
         internal static void Bind(ConfigFile c, Harmony h)
         {
-            On = c.Bind("Match Stats", "Enabled", true, "Count kills, deaths, damage and more for every player; show them between rounds and after the match.");
+            // Enabled, up to 1.0.10, was all three in one switch
+            var left = AccessTools.Property(typeof(ConfigFile), "OrphanedEntries")?.GetValue(c, null) as Dictionary<ConfigDefinition, string>;
+            var enabled = new ConfigDefinition("Match Stats", "Enabled");
+            string was = null;
+            bool hadOld = left != null && left.TryGetValue(enabled, out was);
+            RoundBoard = c.Bind("Match Stats", "Round End Stats", true, "A small board after each round.");
+            TabLine = c.Bind("Match Stats", "Tab Stats", true, "Kills, deaths and damage over each name on the Tab screen.");
+            EndBoard = c.Bind("Match Stats", "Match End Stats", true, "The full board after the match.");
+            if (hadOld)
+            {
+                RoundBoard.Value = TabLine.Value = EndBoard.Value = !string.Equals(was?.Trim(), "false", StringComparison.OrdinalIgnoreCase);
+                left.Remove(enabled);
+                c.Save();
+            }
             Type ph = typeof(PlayerHealth);
             h.Patch(AccessTools.Method(ph, "sync___set_value_health"), postfix: new HarmonyMethod(typeof(Stats), nameof(HealthPost)));
             h.Patch(AccessTools.Method(ph, "sync___set_value_killer"), postfix: new HarmonyMethod(typeof(Stats), nameof(KillerPost)));
@@ -80,7 +95,7 @@ namespace MatchStats
         {
             try
             {
-                if (!On.Value || __instance == null) return;
+                if (!Counting || __instance == null) return;
                 int key = __instance.GetInstanceID();
                 float full = __instance.fullHealth > 0f ? __instance.fullHealth : 100f;
                 float before;
@@ -108,7 +123,7 @@ namespace MatchStats
         {
             try
             {
-                if (!On.Value || __instance == null || value == null) return;
+                if (!Counting || __instance == null || value == null) return;
                 int key = __instance.GetInstanceID();
                 int atk = IdOfTransform(value);
                 KillerOf[key] = atk;
@@ -118,15 +133,14 @@ namespace MatchStats
             catch (Exception e) { Quiet(e); }
         }
 
-        private static int Attacker(int key) { int a; return KillerOf.TryGetValue(key, out a) ? a : -1; }
-
         // the attacker of a hit; for a kill with none on record, the killer the victim holds now. That happens when you
         // join mid match: the game sends the killer while the map loads, and the map load clears the record.
         private static int Attacker(int key, Hit h)
         {
-            int a = Attacker(key);
-            if (a < 0 && h.Lethal && h.Ph != null && h.Ph.sync___get_value_killer() != null) a = IdOfTransform(h.Ph.sync___get_value_killer());
-            return a;
+            int a;
+            if (KillerOf.TryGetValue(key, out a) && a >= 0) return a;
+            Transform k = h.Lethal && h.Ph != null ? h.Ph.sync___get_value_killer() : null;
+            return k != null ? IdOfTransform(k) : -1;
         }
 
         // hits from an earlier frame: to the attacker on record now (set by then, if the game sent one)
@@ -144,11 +158,12 @@ namespace MatchStats
             P v = Get(h.Victim);
             if (atk == h.Victim) atk = -1;
             P a = atk >= 0 ? Get(atk) : null;
-            if (a != null && Team(atk) != Team(h.Victim)) { a.Dmg += h.Dmg; a.RDmg += h.Dmg; }
+            bool foe = a != null && Team(atk) != Team(h.Victim);
+            if (foe) { a.Dmg += h.Dmg; a.RDmg += h.Dmg; }
             if (!h.Lethal) return;
             v.Deaths++; v.RD++; v.Alive = false;
             float now = Time.time;
-            if (a != null && Team(atk) != Team(h.Victim))
+            if (foe)
             {
                 a.Kills++; a.RK++; a.RoundKills++;
                 if (a.RoundKills == 2) a.Multi++;
@@ -176,7 +191,7 @@ namespace MatchStats
         // STRAFTAT's words: a take is one fight (everyone spawns, one team is left), a round is one map (first to N takes).
         // Per take: who survived, the opening kill, 2k, clutches. A take ends when the next one starts, at the round-end
         // screen and on the victory screen. The team still alive at the end won the take.
-        private static void TakeStart() { try { if (On.Value) { FinishTake(); _takeOn = true; } } catch (Exception e) { Quiet(e); } }
+        private static void TakeStart() { try { if (Counting) { FinishTake(); _takeOn = true; } } catch (Exception e) { Quiet(e); } }
 
         private static void FinishTake()
         {
@@ -207,10 +222,10 @@ namespace MatchStats
         {
             try
             {
-                if (!On.Value) return;
+                if (!Counting) return;
                 FinishTake();
                 Names();
-                if (All.Count > 0) Board.Me.Show(false);
+                if (RoundBoard.Value && All.Count > 0) Board.Me.Show(false);
             }
             catch (Exception e) { Quiet(e); }
         }
@@ -225,8 +240,8 @@ namespace MatchStats
         {
             try
             {
-                // only rows of the Tab screen, and only with Match Stats on: names in the lobby are left to the game
-                if (__instance == null || !On.Value || !Tagged.Add(__instance) || __instance.GetComponentInParent<TabScreen>(true) == null) return;
+                // only rows of the Tab screen, and only with Tab stats shown: names in the lobby are left to the game
+                if (__instance == null || !TabLine.Value || !Tagged.Add(__instance) || __instance.GetComponentInParent<TabScreen>(true) == null) return;
                 Fit(__instance.PlayerNameText);
                 KillTag.Put(__instance.PlayerNameText, __instance.PlayerIdNumber);
             }
@@ -252,7 +267,7 @@ namespace MatchStats
         {
             try
             {
-                if (On.Value)
+                if (Counting)
                 {
                     Fit(RoundSelf(__instance));
                     TextMeshProUGUI[] others = RoundOthers(__instance);
@@ -293,7 +308,7 @@ namespace MatchStats
                 if (_t == null) return;
                 // a new label's text is null until set, and the player list is missing outside a match: both threw every frame
                 var players = ClientInstance.playerInstances;
-                bool show = _id >= 0 && _name != null && On.Value && players != null && players.ContainsKey(_id);
+                bool show = _id >= 0 && _name != null && TabLine.Value && players != null && players.ContainsKey(_id);
                 if (!show) { if (!string.IsNullOrEmpty(_t.text)) _t.text = ""; _k = _d = _dmg = -1; return; }
                 P p; All.TryGetValue(_id, out p);
                 int k = p != null ? p.Kills : 0, d = p != null ? p.Deaths : 0, dmg = p != null ? Mathf.RoundToInt(p.Dmg) : 0;
@@ -321,22 +336,30 @@ namespace MatchStats
             }
         }
 
+        // what is known about the objects of the scene: none of it outlives a scene
+        private static void ForgetObjects() { Known.Clear(); KillerOf.Clear(); IdOfKiller.Clear(); Waiting.Clear(); IdOf.Clear(); Tagged.Clear(); }
+
         private static void MatchReset()
         {
-            Board._teamsSaid = false; All.Clear(); Tagged.Clear(); Known.Clear(); KillerOf.Clear(); IdOfKiller.Clear(); Waiting.Clear(); IdOf.Clear(); RoundDeaths.Clear();
+            ForgetObjects();
+            Board._teamsSaid = false; All.Clear(); RoundDeaths.Clear();
             _firstDone = false; _takeOn = false;
         }
 
         private static void Scene(string name)
         {
-            Known.Clear(); KillerOf.Clear(); IdOfKiller.Clear(); Waiting.Clear(); IdOf.Clear(); Tagged.Clear();
-            if (name == "VictoryScene") { FinishTake(); Names(); _matchOver = true; if (On.Value && All.Count > 0) { Board.Me.Show(true); } return; }
+            ForgetObjects();
+            if (name == "VictoryScene") { FinishTake(); Names(); _matchOver = true; if (EndBoard.Value && All.Count > 0) Board.Me.Show(true); return; }
             Board.Me.Hide();
             // only the host's game resets its scores (ScoreManager.ResetScores), and a rematch skips the main menu: on every
             // other player's game the next match went on counting from the last one. The first map after a victory screen
             // starts a new match.
             if (name == "MainMenu" || _matchOver) { MatchReset(); _matchOver = false; }
-            if (name != "MainMenu" && On.Value) { FinishTake(); _takeOn = true; foreach (var kv in All) { kv.Value.RK = 0; kv.Value.RD = 0; kv.Value.RDmg = 0f; } if (RoundManager.Instance != null && Board.Me != null) Board.Me.Prepare(); }   // a map: its first take, and a new round
+            if (name == "MainMenu" || !Counting) return;
+            // a map: its first take, and a new round
+            FinishTake(); _takeOn = true;
+            foreach (var kv in All) { kv.Value.RK = 0; kv.Value.RD = 0; kv.Value.RDmg = 0f; }
+            if (RoundManager.Instance != null && Board.Me != null) Board.Me.Prepare();
         }
 
         // a new entry takes the player's name right away, so someone who leaves before a round ends keeps it too

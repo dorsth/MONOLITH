@@ -30,6 +30,8 @@ namespace Monolith
         public string Tip;                  // Entry: what it does, in place of the mod's own description
         public Func<string> Dyn;            // a text on the right, worked out when it is drawn
         public Func<bool> If;               // shown only while this says so
+        public string Unit;                 // Entry: after its number, like "%"
+        public bool Percent;                // Entry: a share where 1 is the game's, shown and typed as a percent (1 is 100%)
         public Func<string> Needs;          // what is in the way of setting it, or null: with something in the way the row is grey and the cursor passes over it
         public int NeedsAt = -1; public string NeedsNow;   // what Needs said, and the menu's count of changes it said it at
         public bool Covered;                // a switch: what is in its way does all it does, so while it is grey it reads as on
@@ -69,20 +71,27 @@ namespace Monolith
             else { Path = new string[parent.Path.Length + 1]; parent.Path.CopyTo(Path, 0); Path[Path.Length - 1] = name; }
         }
 
-        public MenuPage Head(string label, Func<bool> when = null) { Rows.Add(new MenuRow { Kind = RowKind.Header, Label = label, If = when }); return this; }
+        public MenuPage Head(string label) { Rows.Add(new MenuRow { Kind = RowKind.Header, Label = label }); return this; }
+
+        // a setting's row, left out when the mod does not have the setting
+        private MenuPage Add(MenuRow row) { if (row.Entry != null) Rows.Add(row); return this; }
 
         /// <summary>One setting. Left out when the mod does not have it.</summary>
-        public MenuPage Set(string label, ConfigEntryBase e, Func<string> needs = null, string tip = null, Action<UnityEngine.Rect, object> icon = null, Func<bool> iconReady = null)
+        public MenuPage Set(string label, ConfigEntryBase e, Func<string> needs = null, string tip = null, Action<UnityEngine.Rect, object> icon = null, Func<bool> iconReady = null, string unit = null)
         {
-            if (e != null) Rows.Add(new MenuRow { Kind = RowKind.Entry, Label = label, Entry = e, Needs = needs, Tip = tip, Icon = icon, IconReady = iconReady });
-            return this;
+            return Add(new MenuRow { Kind = RowKind.Entry, Label = label, Entry = e, Needs = needs, Tip = tip, Icon = icon, IconReady = iconReady, Unit = unit });
+        }
+
+        /// <summary>A share where 1 is the game's, shown as a percent: 1 reads 100%. What is saved stays 1.</summary>
+        public MenuPage Pct(string label, ConfigEntryBase e, Func<string> needs = null, string tip = null)
+        {
+            return Add(new MenuRow { Kind = RowKind.Entry, Label = label, Entry = e, Needs = needs, Tip = tip, Unit = "%", Percent = true });
         }
 
         /// <summary>A switch that is a part of a bigger one: while the bigger one is on it is grey and reads as on.</summary>
         public MenuPage Part(string label, ConfigEntryBase e, Func<string> needs, string tip)
         {
-            if (e != null) Rows.Add(new MenuRow { Kind = RowKind.Entry, Label = label, Entry = e, Needs = needs, Tip = tip, Covered = true });
-            return this;
+            return Add(new MenuRow { Kind = RowKind.Entry, Label = label, Entry = e, Needs = needs, Tip = tip, Covered = true });
         }
 
         /// <summary>One switch for several: on sets every part on, off every part off.</summary>
@@ -98,15 +107,13 @@ namespace Monolith
         /// <summary>A text setting picked from a list that is only known in the game. Empty is the first choice.</summary>
         public MenuPage Pick(string label, ConfigEntryBase e, Func<string[]> options, string empty, string tip = null, Action<UnityEngine.Rect, object> icon = null)
         {
-            if (e != null) Rows.Add(new MenuRow { Kind = RowKind.Entry, Label = label, Entry = e, Options = options, Empty = empty, Tip = tip, Icon = icon });
-            return this;
+            return Add(new MenuRow { Kind = RowKind.Entry, Label = label, Entry = e, Options = options, Empty = empty, Tip = tip, Icon = icon });
         }
 
         /// <summary>A key you set by pressing it (also a mouse button or the wheel).</summary>
         public MenuPage Key(string label, ConfigEntryBase e, string empty, string tip = null)
         {
-            if (e != null) Rows.Add(new MenuRow { Kind = RowKind.Entry, Label = label, Entry = e, Bind = true, Empty = empty, Tip = tip });
-            return this;
+            return Add(new MenuRow { Kind = RowKind.Entry, Label = label, Entry = e, Bind = true, Empty = empty, Tip = tip });
         }
 
         public MenuPage Go(MenuPage to, Func<string> dyn = null, Func<string> needs = null)
@@ -170,14 +177,13 @@ namespace Monolith
             return e;
         }
 
-        /// <summary>Settings one switch of the menu stands for (No post-processing, Engine tweaks): kept out of the search and of profiles.</summary>
+        /// <summary>Settings one switch of the menu stands for: kept out of the search and of profiles.</summary>
         internal static IEnumerable<ConfigEntryBase> Inert()
         {
             yield return Find(Cross, "Crosshair", "Enabled");   // Default in the Style list stands for it
         }
 
         private static bool On(ConfigEntryBase e) { return e != null && e.BoxedValue is bool && (bool)e.BoxedValue; }
-        private static bool Off(ConfigEntryBase e) { return e != null && !On(e); }
         // for a row's Needs: nothing in the way while ok, else why
         private static Func<string> Unless(Func<bool> ok, string why) { return () => ok() ? null : why; }
         private static bool Is(ConfigEntryBase e, string value) { return e != null && e.GetSerializedValue() == value; }
@@ -197,7 +203,7 @@ namespace Monolith
         /// (every mod is loaded by then); nothing per frame.</summary>
         private static MenuPage OtherMods()
         {
-            var page = new MenuPage(null, "Other mods", "Settings of your other mods, as Mod Menu by kestrel lists them. They are not part of MONOLITH.");
+            var page = new MenuPage(null, "Other mods", "Settings of your other mods.");
             HashSet<ConfigEntryBase> hidden = null; Dictionary<string, string> said = null;
             try
             {
@@ -336,8 +342,7 @@ namespace Monolith
             var get = (Func<object>)r["get"]; var set = (Action<object>)r["set"];
             object min, max; bool slider = r.TryGetValue("min", out min) & r.TryGetValue("max", out max);
             // numbers as int or float, the two the menu can slide
-            Type shown = t;
-            if (IsNumber(t)) shown = IsInt(t) ? typeof(int) : typeof(float);
+            Type shown = !IsNumber(t) ? t : IsInt(t) ? typeof(int) : typeof(float);
             if (!TomlTypeConverter.CanConvert(shown)) return null;
 
             if (_mirror == null)
@@ -361,8 +366,7 @@ namespace Monolith
                     ParameterInfo[] ps = m.GetParameters();
                     if (m.Name == "Bind" && m.IsGenericMethodDefinition && ps.Length == 3 && ps[0].ParameterType == typeof(ConfigDefinition) && ps[2].ParameterType == typeof(ConfigDescription)) { _bind = m; break; }
                 }
-            MethodInfo bind = _bind;
-            var entry = (ConfigEntryBase)bind.MakeGenericMethod(shown).Invoke(_mirror, new object[] { new ConfigDefinition(guid, "row " + n), def, new ConfigDescription("", range) });
+            var entry = (ConfigEntryBase)_bind.MakeGenericMethod(shown).Invoke(_mirror, new object[] { new ConfigDefinition(guid, "row " + n), def, new ConfigDescription("", range) });
             _syncing = true; try { entry.BoxedValue = now; } finally { _syncing = false; }
             Write[entry] = v => set(To(v, t));
 
@@ -457,7 +461,7 @@ namespace Monolith
                 p.Head("Crosshair")
                  .Set("Style", pick, null, "Default is the game's crosshair. The rest are the PNGs in the crosshairs folder.", (c, v) => BundleMenu.I.CrosshairIcon(c, v))
                  .Set("Color", E(Cross, "Crosshair", "Color"), own, "White keeps the picture's own colors.")
-                 .Set("Size", E(Cross, "Crosshair", "Size"), own, "In percent: 100 is the picture's own size at any resolution.")
+                 .Set("Size", E(Cross, "Crosshair", "Size"), own, "100% is the picture's own size at any resolution.", unit: "%")
                  .Set("Show when scoped", E(Cross, "Crosshair", "Show While Scoped"), own, "")
                  .Set("Change color on hit", hit, own, "The crosshair flashes a color on a hit.")
                  .Set("Hit color", E(Cross, "Crosshair", "Hit Color Value"), () => own() ?? hitOn(), "");
@@ -466,23 +470,21 @@ namespace Monolith
                 // the hitmarkers on the same page, under a heading of their own
                 ConfigEntryBase noHm = E(Tweaks, "HUD", "Hide Hitmarkers");
                 Func<string> shown = Unless(() => !On(noHm), "Hide hitmarkers is on.");
-                Func<string> moves = Unless(() => !DorsthTweaks.Hitmarkers.Still, "Animation is 0.");
                 int marks = p.Rows.Count;
                 p.Head("Hitmarkers")
                  .Set("Hide hitmarkers", noHm, null, "")
-                 .Set("Line ends", E(Tweaks, "HUD", "Hitmarker Shape"), shown, "", (c, v) => BundleMenu.I.EndsIcon(c, v), () => BundleMenu.I.EndsReady())
-                 .Set("Length", E(Tweaks, "HUD", "Hitmarker Length"), shown, "")
-                 .Set("Thickness", E(Tweaks, "HUD", "Hitmarker Width"), shown, "")
-                 .Set("Gap", E(Tweaks, "HUD", "Hitmarker Gap"), shown, "")
-                 .Set("Animation", E(Tweaks, "HUD", "Hitmarker Animation"), shown, "How far they pop. At 0 they stay still and fade.")
-                 .Set("Same headshot animation", E(Tweaks, "HUD", "Same Headshot Animation"), () => shown() ?? moves(), "Headshots pop like bodyshots.")
+                 .Set("Hitmarker style", E(Tweaks, "HUD", "Hitmarker Shape"), shown, "", (c, v) => BundleMenu.I.EndsIcon(c, v), () => BundleMenu.I.EndsReady())
+                 .Pct("Length", E(Tweaks, "HUD", "Hitmarker Length"), shown, "")
+                 .Pct("Thickness", E(Tweaks, "HUD", "Hitmarker Width"), shown, "")
+                 .Pct("Gap", E(Tweaks, "HUD", "Hitmarker Gap"), shown, "")
+                 .Pct("Hitmarker animation", E(Tweaks, "HUD", "Hitmarker Animation"), shown, "How far they move. At 0 they stay still and fade.")
                  .Set("Bodyshot color", E(Tweaks, "HUD", "Hitmarker Bodyshot Color"), shown, "")
                  .Set("Headshot color", E(Tweaks, "HUD", "Hitmarker Headshot Color"), shown, "");
                 // its sliders and colors have no picture: the hitmarker shows on the screen while one of them is in hand
-                ConfigEntryBase headColor = E(Tweaks, "HUD", "Hitmarker Headshot Color"), headPop = E(Tweaks, "HUD", "Same Headshot Animation");
+                ConfigEntryBase headColor = E(Tweaks, "HUD", "Hitmarker Headshot Color");
                 for (int i = marks; i < p.Rows.Count; i++)
                 {
-                    MenuRow r = p.Rows[i]; bool head = r.Entry == headColor || r.Entry == headPop;
+                    MenuRow r = p.Rows[i]; bool head = r.Entry == headColor;
                     if (r.Entry != null && r.Entry != noHm) r.Show = () => BundleMenu.I.MarkerShow(head);
                 }
                 if (p.Rows.Count > 2) cats.Add(p);
@@ -490,7 +492,7 @@ namespace Monolith
 
             // ---------------------------------------------------------------- viewmodel
             {
-                var p = new MenuPage(null, "Viewmodel", "The FOV, position, sway and bob of your weapon, for each weapon if you want. The weapon camera is based on Minimal Viewmodels Reborn by kestrel.");
+                var p = new MenuPage(null, "Viewmodel", "The FOV, position, sway and bob of your weapon, for each weapon if you want.");
                 ConfigEntryBase gone = E(View, "Viewmodel", "Invisible Viewmodel");
                 Func<string> seen = Unless(() => !On(gone), "Hide viewmodel is on.");
                 p.Head("Position")
@@ -541,8 +543,8 @@ namespace Monolith
                 }
                 p.Go(per, () => { int n = 0; foreach (ConfigEntryBase e in picks) if (!Is(e, "None")) n++; return n == 0 ? "none" : Lang.Count(n, " weapon", " weapons", "weapons: "); }, seen);
                 p.Head("Motion")
-                 .Set("Weapon sway", E(View, "Viewmodel", "Viewmodel Sway Scale"), seen, "How far the weapon lags when you turn, jump and land. 0 is none.")
-                 .Set("Weapon bob", E(View, "Viewmodel", "Viewmodel Bob Scale"), seen, "How far the weapon bobs when you walk and stand. 0 is none.")
+                 .Pct("Weapon sway", E(View, "Viewmodel", "Viewmodel Sway Scale"), seen, "How far the weapon lags when you turn, jump and land. 0 is none.")
+                 .Pct("Weapon bob", E(View, "Viewmodel", "Viewmodel Bob Scale"), seen, "How far the weapon bobs when you walk and stand. 0 is none.")
                  .Set("No viewmodel climb", E(Tweaks, "Viewmodel", "No Viewmodel Climb"), seen, "Your gun stays in place while you spray.")
                  .Head("Hide")
                  .Part("Hide arms", E(View, "Viewmodel", "Invisible Arms"), seen, "")
@@ -558,11 +560,11 @@ namespace Monolith
                  .Set("No landing shake", E(Cam, "Camera", "NoFallShake"), null, "")
                  .Set("No jump shake", E(Cam, "Camera", "NoJumpShake"), null, "No shake on slide jumps, wall jumps and ceiling hits.")
                  .Set("No vault shake", E(Cam, "Camera", "NoVaultShake"), null, "")
-                 .Set("No recoil recovery", E(Cam, "Camera", "NoRecoilRecovery"), null, "After a spray the camera stays where it is, instead of swinging down. AR, AK and Warden.")
+                 .Set("No recoil recovery", E(Cam, "Camera", "NoRecoilRecovery"), null, "After a spray the camera stays where it is, instead of swinging down. Only on the AR, AK and Warden.")
                  .Head("FOV")
-                 .Set("Sprint FOV increase", E(Cam, "Camera", "SprintFovIncrease"), null, "How many degrees your FOV widens when you sprint. 0 is none.")
-                 .Set("Slide FOV increase", E(Cam, "Camera", "SlideFovIncrease"), null, "How many degrees your FOV widens when you slide. 0 is none.")
-                 .Set("Sprint slide FOV increase", E(Cam, "Camera", "SprintSlideFovIncrease"), null, "How many degrees your FOV widens when you slide out of a sprint. 0 is none.");
+                 .Set("Sprint FOV increase", E(Cam, "Camera", "SprintFovIncrease"), null, "Extra FOV while you sprint.")
+                 .Set("Slide FOV increase", E(Cam, "Camera", "SlideFovIncrease"), null, "Extra FOV while you slide.")
+                 .Set("Sprint slide FOV increase", E(Cam, "Camera", "SprintSlideFovIncrease"), null, "Extra FOV while you slide out of a sprint.");
                 if (p.Rows.Count > 3) cats.Add(p);
             }
 
@@ -573,7 +575,9 @@ namespace Monolith
                 ConfigEntryBase noPick = E(Tweaks, "Interaction", "Hide Pickup Prompts"), noUse = E(Tweaks, "Interaction", "Hide Interaction Prompts");
                 Func<string> some = Unless(() => !(On(noPick) && On(noUse)), "Hide prompts is on.");
                 p.Head("Elements")
-                 .Set("Match stats", E(Match, "Match Stats", "Enabled"), null, "Kills, deaths and damage after each round, on the Tab screen and after the match.")
+                 .Set("Round end stats", E(Match, "Match Stats", "Round End Stats"), null, "Kills, deaths and damage of the round, on the round-end screen.")
+                 .Set("Tab stats", E(Match, "Match Stats", "Tab Stats"), null, "Kills, deaths and damage of the match so far, over each name on the Tab screen.")
+                 .Set("Match end stats", E(Match, "Match Stats", "Match End Stats"), null, "The full board after the match.")
                  .Set("Hide FPS", E(Tweaks, "HUD", "Hide FPS"), null, "")
                  .Set("Hide ping", E(Tweaks, "HUD", "Hide Ping"), null, "")
                  .Set("Slide cooldown timer", E(Tweaks, "HUD", "Slide Cooldown Timer"), null, "The time until you can slide again, under the crosshair, as text or a bar.")
@@ -582,7 +586,7 @@ namespace Monolith
                  .All("Hide prompts", "On weapons, doors and buttons.", null, noPick, noUse)
                  .Part("Hide the key in a prompt", E(Tweaks, "Interaction", "Hide Key Prompt"), some, "Hides the [F] after a prompt.")
                  .Set("Color", E(Tweaks, "Interaction", "Prompt Color"), some, "")
-                 .Set("Size", E(Tweaks, "Interaction", "Prompt Scale"), some, "")
+                 .Pct("Size", E(Tweaks, "Interaction", "Prompt Scale"), some, "")
                  .Set("Left / right", E(Tweaks, "Interaction", "Prompt X Offset"), some, "")
                  .Set("Down / up", E(Tweaks, "Interaction", "Prompt Y Offset"), some, "")
                  .Set("Weapon highlight color", E(Tweaks, "Interaction", "Weapon Highlight Color"), null, "The outline of the weapon you look at.");
@@ -594,25 +598,20 @@ namespace Monolith
                 var p = new MenuPage(null, "Effects", "Hide or restyle bullet trails, and hide bodies, blood and casings.");
                 ConfigEntryBase mine = E(Tweaks, "Bullet Trails", "Hide My Trails"), others = E(Tweaks, "Bullet Trails", "Hide Other Players Trails");
                 Func<string> trails = Unless(() => !(On(mine) && On(others)), "All bullet trails are hidden.");
-                ConfigEntryBase bodies = E(Gore, "Bodies", "Hide Bodies"), blood = E(Gore, "Blood", "No Blood");
-                Func<string> someBodies = Unless(() => Off(bodies), "Hide bodies is on.");
-                Func<string> someBlood = Unless(() => Off(blood), "No blood is on.");
                 p.Head("Bullet trails")
                  .Set("Hide my bullet trails", mine, null, "")
                  .Set("Hide other players bullet trails", others, null, "")
                  .Set("Color", E(Tweaks, "Bullet Trails", "Trail Color"), trails, "White keeps each gun's own color.")
-                 .Set("Width", E(Tweaks, "Bullet Trails", "Trail Width"), trails, "")
-                 .Set("Opacity", E(Tweaks, "Bullet Trails", "Trail Opacity"), trails, "Lower is fainter.")
+                 .Pct("Width", E(Tweaks, "Bullet Trails", "Trail Width"), trails, "")
+                 .Pct("Opacity", E(Tweaks, "Bullet Trails", "Trail Opacity"), trails, "Lower is fainter.")
                  .Head("Bodies and blood")
-                 .Set("Hide bodies", bodies, null, "No ragdolls, gibs or shot-off hats. Turn it off to pick which.")
-                 .Part("Hide ragdolls", E(Gore, "Bodies", "Hide Ragdolls"), someBodies, "")
-                 .Part("Hide dropped hats", E(Gore, "Bodies", "Hide Dropped Hats"), someBodies, "Hats that were shot off.")
-                 .Set("No blood", blood, null, "Turn it off to pick which.")
-                 .Part("No hit blood", E(Gore, "Blood", "No Hit Blood"), someBlood, "")
-                 .Part("No death blood", E(Gore, "Blood", "No Death Blood"), someBlood, "")
-                 .Part("No blood decals", E(Gore, "Blood", "No Blood Stains"), someBlood, "")
+                 .Set("Hide ragdolls", E(Gore, "Bodies", "Hide Ragdolls"), null, "Dead bodies and the pieces of an explosive death.")
+                 .Set("Hide dropped hats", E(Gore, "Bodies", "Hide Dropped Hats"), null, "Hats that were shot off.")
+                 .Set("No hit blood", E(Gore, "Blood", "No Hit Blood"), null, "Blood particles from hits.")
+                 .Set("No death blood", E(Gore, "Blood", "No Death Blood"), null, "Blood particles when a player dies.")
+                 .Set("No blood decals", E(Gore, "Blood", "No Blood Stains"), null, "Blood stains on floors and walls.")
                  .Head("Misc")
-                 .Set("No bullet casings", E(Tweaks, "Viewmodel", "No Bullet Casings"), null, "No casings or casing sounds from any gun, yours or those of other players.")
+                 .Set("No bullet casings", E(Tweaks, "Viewmodel", "No Bullet Casings"), null, "No casings or their sounds, from any gun.")
                  .Set("No near miss vignette", E(Tweaks, "HUD", "Hide Near Miss Vignette"), null, "No dark edge when a shot passes close.");
                 if (p.Rows.Count > 3) cats.Add(p);
             }
@@ -625,14 +624,14 @@ namespace Monolith
                 p.Head("Enemies")
                  .Pick("Suit", Players.EnemyOutfit, Players.Outfits, "their own", forced, suit)
                  .Pick("Hat", Players.EnemyHat, Players.Hats, "their own", forced, hat)
-                 .Set("Outline color", Players.EnemyOutline, null, "The same setting as in the game. Only in lobbies with enemy outlines on.")
+                 .Set("Outline color", Players.EnemyOutline, null, "Only in lobbies with enemy outlines on.")
                  .Head("Teammates")
                  .Pick("Suit", Players.TeamOutfit, Players.Outfits, "their own", forced, suit)
                  .Pick("Hat", Players.TeamHat, Players.Hats, "their own", forced, hat)
-                 .Set("Outline color", Players.TeamOutline, null, "The same setting as in the game.")
+                 .Set("Outline color", Players.TeamOutline, null, "")
                  .Head("Mute")
                  .Set("Voice chat", E(Tweaks, "Mute", "Voice Chat"), null, "You don't hear other players talk.")
-                 .Set("Text chat", E(Tweaks, "Mute", "Text Chat"), null, "Chat messages of other players are not shown. Yours still are.")
+                 .Set("Text chat", E(Tweaks, "Mute", "Text Chat"), null, "Other players' chat messages are hidden.")
                  .Set("Taunts", E(Tweaks, "Mute", "Taunts"), null, "You don't hear other players taunt. You still hear your own.");
                 if (p.Rows.Count > 3) cats.Add(p);
             }
@@ -650,12 +649,12 @@ namespace Monolith
                     ConfigEntryBase pick = E(Sounds, "Sounds", s);
                     if (i % 4 == 0) p.Head(i == 0 ? "Hits" : "Kills");
                     p.Set(named[i + 1], pick, null, "You hear each one as you go through the list. Add your own sound files to the " + folder + " folder.")
-                     .Set(named[i + 1] + " volume", E(Sounds, "Sounds", s + " Volume"), Unless(() => !Is(pick, "None"), "No sound is picked."), "");
+                     .Set(named[i + 1] + " volume", E(Sounds, "Sounds", s + " Volume"), Unless(() => !Is(pick, "None"), "No sound is picked."), "", unit: "%");
                     string all = CombatSounds.CombatSoundsPlugin.Folder;
                     Opens(p, pick, all != null ? System.IO.Path.Combine(all, folder) : null);
                 }
                 p.Head("Guns")
-                 .Set("Gun sound volume", E(Sounds, "Guns", "Gun Sound Volume"), null, "Shots, reloads, clicks and casings.");
+                 .Set("Gun sound volume", E(Sounds, "Guns", "Gun Sound Volume"), null, "Shots, reloads, clicks and casings.", unit: "%");
                 if (p.Rows.Count > 3) cats.Add(p);
             }
 
@@ -687,11 +686,11 @@ namespace Monolith
                 p.Head("Graphics")
                  .Set("Reduce VFX+", E(Tweaks, "World", "Reduce VFX+"), null, "Fewer effects for more FPS: no shadows, rain or screen effects, fewer lights and particles.")
                  .Set("No post-processing", E(Tweaks, "World", "No Post-Processing"), null, "No color grading or screen effects. Menus lose their blur, and the brightness slider stops working.")
-                 .Set("Lower textures", E(Tweaks, "World", "Lower Textures"), null, "Like picmip. 0 is full quality, 3 is the lowest.")
+                 .Set("Lower textures", E(Tweaks, "World", "Lower Textures"), null, "0 is full quality, 3 is the lowest.")
                  .Set("Anisotropic filtering", E(Tweaks, "World", "Anisotropic Filtering"), null, "Textures stay sharp at an angle, like a floor further away. The game leaves it off.")
                  .Head("Engine")
-                 .Set("Engine tweaks", E(Tweaks, "World", "Ultimate Tweaks"), null, "More FPS and fewer stutters, from fixes to the game's own code. Nothing you see, hear or send changes.")
-                 .Set("Single camera viewmodel", E(View, "Viewmodel", "One Camera"), null, "The main camera draws your weapon instead of a second one, for a little more FPS. Not while you hold a melee weapon.")
+                 .Set("Engine tweaks", E(Tweaks, "World", "Ultimate Tweaks"), null, "More FPS and fewer stutters. Nothing you see or hear changes.")
+                 .Set("Single camera viewmodel", E(View, "Viewmodel", "One Camera"), null, "Draws your weapon with one camera instead of two, for a little more FPS. Not with a melee weapon.")
                  .Set("FPS cap", FrameCap.On, null, "Every frame the same length, steadier than the game's own cap. Not in the main menu.")
                  .Set("Max FPS", FrameCap.Fps, Unless(() => On(FrameCap.On), "FPS cap is off."), "Set it a bit below what your PC holds on busy maps.");
                 if (p.Rows.Count > 3) cats.Add(p);
@@ -708,8 +707,8 @@ namespace Monolith
                  .Set("Open this menu", BundleMenu.Key, null, "Press E, then the key.")
                  .Set("Fewer UI animations", E(Tweaks, "Menus", "Reduce UI Animations"), null, "No animations in menus and on the HUD.")
                  .Head("Lobby")
-                 .Set("Enemy outlines when I host", Players.HostOutlines, null, "The game's lobby option, kept between launches. In other lobbies the host decides.")
-                 .Set("Friendly fire when I host", Players.HostFriendlyFire, null, "The game's lobby option, kept between launches. In other lobbies the host decides.")
+                 .Set("Enemy outlines when I host", Players.HostOutlines, null, "Remembered between launches. In other lobbies the host decides.")
+                 .Set("Friendly fire when I host", Players.HostFriendlyFire, null, "Remembered between launches. In other lobbies the host decides.")
                  .Set("Hide default playlists", E(Tweaks, "Menus", "Hide Default Playlists"), null, "Only your own playlists show when you host.")
                  .Set("Auto GG", gg, null, "Says your message in the chat when a match ends.")
                  .Set("GG message", E(Tweaks, "Menus", "GG Message"), Unless(() => On(gg), "Auto GG is off."), "")

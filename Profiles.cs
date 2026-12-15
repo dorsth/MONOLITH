@@ -43,7 +43,9 @@ namespace Monolith
             SlideFov = IdOf("dorsth.straftat.cameratweaks", "Camera", "SlideFovIncrease"), SprintSlideFov = IdOf("dorsth.straftat.cameratweaks", "Camera", "SprintSlideFovIncrease");
         private static readonly uint[] AlwaysNamed = { Recoil, SprintFov, SlideFov, SprintSlideFov };
         // Hitmarkers that stay still were a switch of their own before 2.7.1. Since then that is Animation at 0.
-        private static readonly uint StillHitmarkers = IdOf("dorsth.straftat.dorsthtweaks", "HUD", "Static Hitmarkers"), HitmarkerPop = IdOf("dorsth.straftat.dorsthtweaks", "HUD", "Hitmarker Animation");
+        private static readonly uint SameHeadPop = IdOf("dorsth.straftat.dorsthtweaks", "HUD", "Same Headshot Animation");
+        private static readonly uint StillHitmarkers = IdOf("dorsth.straftat.dorsthtweaks", "HUD", "Static Hitmarkers"), HitmarkerPop = IdOf("dorsth.straftat.dorsthtweaks", "HUD", "Hitmarker Animation"),
+            HitmarkerEnds = IdOf("dorsth.straftat.dorsthtweaks", "HUD", "Hitmarker Shape");
 
         // The crosshair size was Scale until 2.9.5, where 1 was what Size 100 is now.
         private static readonly uint CrossScale = IdOf("dorsth.straftat.ezcrosshair", "Crosshair", "Scale"), CrossSize = IdOf("dorsth.straftat.ezcrosshair", "Crosshair", "Size");
@@ -64,7 +66,10 @@ namespace Monolith
                 p.Values.Remove(CrossScale);
                 if (float.TryParse(scale, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out f)) p.Values[CrossSize] = Mathf.Clamp(Mathf.RoundToInt(f * 100f), EzCrosshair.EzCrosshairPlugin.MinSize, EzCrosshair.EzCrosshairPlugin.MaxSize).ToString();
             }
+            p.Values.Remove(SameHeadPop);   // Same Headshot Animation, gone in 2.11.0
             if (p.Values.TryGetValue(StillHitmarkers, out still)) { p.Values.Remove(StillHitmarkers); if (still == "true") p.Values[HitmarkerPop] = "0"; }
+            string ends;
+            if (p.Values.TryGetValue(HitmarkerEnds, out ends)) { if (ends == "SpikedInward") p.Values[HitmarkerEnds] = "Spiked"; else if (ends == "Rounded" || ends == "Solid" || ends == "Needle") p.Values[HitmarkerEnds] = "Default"; }
             string recoil;
             if (p.Values.TryGetValue(OldRecoil, out recoil)) { p.Values.Remove(OldRecoil); p.Values[Recoil] = recoil; }
             if (!p.Values.ContainsKey(Recoil)) p.Values[Recoil] = "true";
@@ -331,7 +336,6 @@ namespace Monolith
             { "dorsth.straftat.viewmodeltweaks", "Weapon 2", "Viewmodel Z Offset", "5" },
             { "dorsth.straftat.dorsthtweaks", "Bullet Trails", "Hide My Trails", "true" },
             { "dorsth.straftat.dorsthtweaks", "HUD", "Hitmarker Animation", "0" },
-            { "dorsth.straftat.dorsthtweaks", "HUD", "Same Headshot Animation", "true" },
             { "dorsth.straftat.dorsthtweaks", "HUD", "Hide Near Miss Vignette", "true" },
             { "dorsth.straftat.dorsthtweaks", "Interaction", "Hide Key Prompt", "true" },
             { "dorsth.straftat.dorsthtweaks", "Interaction", "Prompt Scale", "0.8" },
@@ -547,17 +551,20 @@ namespace Monolith
             return _page;
         }
 
+        // a row's action, then the page built again: the action may have added, renamed or taken away a config
+        private static Func<string, string> ThenFill(Func<string, string> act) { return s => { string r = act(s); Fill(); return r; }; }
+
         private static void Fill()
         {
             MenuPage pg = _page;
             pg.Rows.Clear(); pg.Cur = null;
             pg.Head("Current");
             if (Find(Before) != null) pg.Rows.Add(_undone
-                ? new MenuRow { Kind = RowKind.Action, Label = "Redo load", Info = "Back to the config you loaded last.", Take = s => { string r = Undo(); Fill(); return r; } }
-                : new MenuRow { Kind = RowKind.Action, Label = "Undo load", Info = "Back to what you had before the last load or import, sensitivity and keybinds included.", Take = s => { string r = Undo(); Fill(); return r; } });
-            pg.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Save as new", Ask = "name", Info = "Saves your current config under a name. A config with the same name is replaced.", Take = s => { string r = SaveAs(s); Fill(); return r; } });
+                ? new MenuRow { Kind = RowKind.Action, Label = "Redo load", Info = "Back to the config you loaded last.", Take = ThenFill(s => Undo()) }
+                : new MenuRow { Kind = RowKind.Action, Label = "Undo load", Info = "Back to what you had before the last load or import, sensitivity and keybinds included.", Take = ThenFill(s => Undo()) });
+            pg.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Save as new", Ask = "name", Info = "Saves your current config under a name. A config with the same name is replaced.", Take = ThenFill(SaveAs) });
             pg.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Export to clipboard", Info = "Your config as one line of text. Paste it to a friend.", Take = s => ExportNow() });
-            pg.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Import from clipboard", Info = "Copy a line from a friend (it starts with MONOLITH:), then press E here. It is saved under its name.", Take = s => { string r = Import(); Fill(); return r; } });
+            pg.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Import from clipboard", Info = "Copy a line from a friend (it starts with MONOLITH:), then press E here. It is saved under its name.", Take = ThenFill(s => Import()) });
             pg.Rows.Add(new MenuRow { Kind = RowKind.Entry, Label = "Include controls", Entry = GameConfig.TakeKeys, Tip = "Loading a config also sets its sensitivity and keybinds." });
             bool saved = false;
             foreach (Profile each in All)
@@ -566,17 +573,17 @@ namespace Monolith
                 if (string.Equals(p.Name, Before, StringComparison.OrdinalIgnoreCase)) continue;   // the Undo row stands for it
                 if (!saved) { pg.Head("Saved"); saved = true; }
                 var sub = new MenuPage(pg, p.Name, Lang.Count(Differs(p), " setting differs from the defaults.", " settings differ from the defaults.", "Differences from the defaults: ") + (Lang.Ru ? "." : ""));
-                sub.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Load", Info = "Loads everything. Sensitivity and keybinds only when Include controls is on.", Take = s => { string r = Load(p); Fill(); return r; } });
+                sub.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Load", Info = "Loads everything. Sensitivity and keybinds only when Include controls is on.", Take = ThenFill(s => Load(p)) });
                 sub.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Export to clipboard", Info = "This config as one line of text. Paste it to a friend.", Take = s => Export(p) });
-                sub.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Overwrite", Confirm = true, Info = "Saves your current config under this name.", Take = s => { string r = SaveAs(p.Name); Fill(); return r; } });
-                sub.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Delete", Confirm = true, Info = "", Take = s => { string r = Delete(p); Fill(); return r; } });
+                sub.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Overwrite", Confirm = true, Info = "Saves your current config under this name.", Take = ThenFill(s => SaveAs(p.Name)) });
+                sub.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Delete", Confirm = true, Info = "", Take = ThenFill(s => Delete(p)) });
                 pg.Go(sub);
             }
             pg.Head("Presets");
-            pg.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Dorsth", Confirm = true, Info = "The config Dorsth plays with, except sensitivity and keybinds.", Take = s => { string r = Load(Made("Dorsth", Dorsth)); Fill(); return r; } });
-            pg.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "vayknn", Confirm = true, Info = "The config vayknn plays with, except sensitivity and keybinds.", Take = s => { string r = Load(Made("vayknn", Vayknn)); Fill(); return r; } });
-            pg.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "SillyCitter69", Confirm = true, Info = "The config SillyCitter69 plays with, except sensitivity and keybinds.", Take = s => { string r = Load(Made("SillyCitter69", SillyCitter69)); Fill(); return r; } });
-            pg.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Defaults", Confirm = true, Info = "Every mod setting back to its default, except keybinds and outline colors. The game's own settings stay as they are.", Take = s => { string r = Load(Made("Defaults", new string[0, 4])); Fill(); return r; } });
+            pg.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Dorsth", Confirm = true, Info = "The config Dorsth plays with, except sensitivity and keybinds.", Take = ThenFill(s => Load(Made("Dorsth", Dorsth))) });
+            pg.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "vayknn", Confirm = true, Info = "The config vayknn plays with, except sensitivity and keybinds.", Take = ThenFill(s => Load(Made("vayknn", Vayknn))) });
+            pg.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "SillyCitter69", Confirm = true, Info = "The config SillyCitter69 plays with, except sensitivity and keybinds.", Take = ThenFill(s => Load(Made("SillyCitter69", SillyCitter69))) });
+            pg.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Defaults", Confirm = true, Info = "Every mod setting back to its default, except keybinds and outline colors. The game's own settings stay as they are.", Take = ThenFill(s => Load(Made("Defaults", new string[0, 4]))) });
         }
     }
 }

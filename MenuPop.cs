@@ -185,10 +185,11 @@ namespace Monolith
             // the colors move in their rows of eight; a typed hex value goes on below
             if (p.Palette && (k == KeyCode.UpArrow || k == KeyCode.DownArrow || k == KeyCode.LeftArrow || k == KeyCode.RightArrow))
             {
-                if (k == KeyCode.UpArrow) { p.Typed = ""; PopMove(c >= PaletteCols ? c - PaletteCols : Mathf.Max(c, 0)); }
-                else if (k == KeyCode.DownArrow) { p.Typed = ""; PopMove(c < 0 ? 0 : c < DefaultSlot - PaletteCols ? c + PaletteCols : c); }
-                else if (k == KeyCode.LeftArrow) { p.Typed = ""; PopMove(c < 0 ? 0 : c < DefaultSlot && c % PaletteCols > 0 ? c - 1 : c); }
-                else if (k == KeyCode.RightArrow) { p.Typed = ""; PopMove(c < 0 ? 0 : c < DefaultSlot && c % PaletteCols < PaletteCols - 1 ? c + 1 : c); }
+                p.Typed = "";
+                if (k == KeyCode.UpArrow) PopMove(c >= PaletteCols ? c - PaletteCols : Mathf.Max(c, 0));
+                else if (k == KeyCode.DownArrow) PopMove(c < 0 ? 0 : c < DefaultSlot - PaletteCols ? c + PaletteCols : c);
+                else if (k == KeyCode.LeftArrow) PopMove(c < 0 ? 0 : c < DefaultSlot && c % PaletteCols > 0 ? c - 1 : c);
+                else PopMove(c < 0 ? 0 : c < DefaultSlot && c % PaletteCols < PaletteCols - 1 ? c + 1 : c);
                 ev.Use(); return;
             }
             // up and down go a name, or a row of pictures; from the first and the last row they stay, and a list
@@ -278,7 +279,7 @@ namespace Monolith
         // where the pictures start
         private float PopLeft(Pop p) { return Px(p.R.x + 0.5f * _cw) + GridPad; }
         // where what a dropdown holds starts
-        private float PopTop(Pop p) { return p.Out ?Px(p.R.y + 0.5f * _ch) + GridPad : p.R.y + _ch; }
+        private float PopTop(Pop p) { return p.Out ? Px(p.R.y + 0.5f * _ch) + GridPad : p.R.y + _ch; }
 
         // one color of the dropdown: three cells, on whole pixels so the colors touch
         private float SwatchW { get { return Px(SwatchCols * _cw); } }
@@ -308,12 +309,7 @@ namespace Monolith
         private Rect PopBar(Pop p) { return new Rect(BarX(p.R.xMax - _cw * 0.5f), PopTop(p), _cw * BarW, p.Shown * PopRowH(p)); }
 
         // the list shows from where the mouse is on its scroll bar
-        private void PopScrollTo(Pop p, float y)
-        {
-            Rect b = PopBar(p);
-            float f = Mathf.Clamp01((y - b.y - _ch) / Mathf.Max(1f, b.height - 2f * _ch));
-            p.Top = Mathf.RoundToInt(f * Mathf.Max(0, PopRows(p) - p.Shown)); p.Free = true;
-        }
+        private void PopScrollTo(Pop p, float y) { p.Top = Mathf.RoundToInt(BarAt(PopBar(p), y) * Mathf.Max(0, PopRows(p) - p.Shown)); p.Free = true; }
 
         private void PopMouse(Event ev)
         {
