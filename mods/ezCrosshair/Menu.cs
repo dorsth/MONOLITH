@@ -90,7 +90,7 @@ namespace EzCrosshair
 
         // ---- where the window is: moved by its top bar, kept on screen, remembered
 
-        private static Vector2? spot;
+        internal static Vector2? spot;
 
         private static Vector2 Spot()
         {
@@ -106,7 +106,7 @@ namespace EzCrosshair
             return v;
         }
 
-        private static void SaveSpot(Vector2 p)
+        internal static void SaveSpot(Vector2 p)
         {
             spot = p;
             EzCrosshairPlugin.MenuSpot.Value = Mathf.RoundToInt(p.x).ToString(CultureInfo.InvariantCulture) + "," + Mathf.RoundToInt(p.y).ToString(CultureInfo.InvariantCulture);
@@ -116,7 +116,7 @@ namespace EzCrosshair
         private static float PerUnit { get { return Mathf.Max(0.01f, Screen.height / 1080f); } }
 
         // the whole window stays on the screen (the canvas is 1080 high, as wide as the screen's shape makes it)
-        private static Vector2 ClampSpot(Vector2 p)
+        internal static Vector2 ClampSpot(Vector2 p)
         {
             float canvasW = 1080f * Screen.width / Mathf.Max(1f, Screen.height);
             float hw = Mathf.Max(0f, (canvasW - W) / 2f), hh = Mathf.Max(0f, (1080f - H) / 2f);
@@ -132,24 +132,20 @@ namespace EzCrosshair
 
         public void Open()
         {
-            if (!_open)
-            {
-                _open = true;
-                var pm = PauseManager.Instance;
-                _pauseBefore = pm != null && pm.pause;
-                // the game ignores your mouse and keys while it thinks it's paused
-                if (pm != null) pm.pause = true;
-                Ui.Prepare();
-                Ui.EnsureEventSystem();
-                // STRAFTH's menu colors, if it's installed (picked up again each time the menu opens)
-                Ui.LoadColors();
-            }
+            _open = true;
+            var pm = PauseManager.Instance;
+            _pauseBefore = pm != null && pm.pause;
+            // the game ignores your mouse and keys while it thinks it's paused
+            if (pm != null) pm.pause = true;
+            Ui.Prepare();
+            Ui.EnsureEventSystem();
+            // STRAFTH's menu colors, if it's installed (picked up again each time the menu opens)
+            Ui.LoadColors();
             Build();
         }
 
         public void Close()
         {
-            if (!_open) return;
             _open = false;
             _gridY = -1f;
             _rebinding = false;
@@ -159,7 +155,6 @@ namespace EzCrosshair
             var pm = PauseManager.Instance;
             if (pm != null) pm.pause = _pauseBefore;
         }
-
 
         private void Rebuild() { if (_open) Build(); }
 
@@ -185,18 +180,13 @@ namespace EzCrosshair
             var dragBar = Ui.Panel(w, new Color(0f, 0f, 0f, 0f));
             dragBar.raycastTarget = true;
             Ui.At(dragBar.rectTransform, 0f, 0f, W, 72f);
-            var drag = dragBar.gameObject.AddComponent<WindowDrag>();
-            drag.Window = w;
-            drag.Clamp = ClampSpot;
-            drag.Moving = p => spot = p;
-            drag.Moved = SaveSpot;
+            dragBar.gameObject.AddComponent<WindowDrag>().Window = w;
 
             // header: the name, close on the right
             var title = Ui.Label(w, "ezCrosshair", 26f, Ui.Txt);
             Ui.At(title.rectTransform, Pad, 16f, 400f, 40f);
             var close = Ui.Btn(w, "x", 20f, Close);
             Ui.At((RectTransform)close.transform, W - 64f, 16f, 40f, 40f);
-            Ui.Center(close);
 
             Preview(w);
             Pictures(w);
@@ -211,7 +201,6 @@ namespace EzCrosshair
             {
                 var b = Ui.Btn(r, _rebinding ? "press a key" : KeyLabel(EzCrosshairPlugin.MenuKey.Value), 20f, () => { _rebinding = true; Rebuild(); }, _rebinding);
                 Ui.At((RectTransform)b.transform, W - Pad * 2f - 220f, 4f, 220f, 40f);
-                Ui.Center(b);
             });
 
             // last on the window: makes it solid in the menu's picture (see Blur.AlphaOnly)
@@ -280,14 +269,9 @@ namespace EzCrosshair
                 SizePreview();
             });
             Ui.At((RectTransform)slider.transform, right - 360f, 12f, 240f, 24f);
-            string shown = EzCrosshairPlugin.Size.Value.ToString(CultureInfo.InvariantCulture);
             TextBox box = null;
-            box = TextBox.Make(r, right - 100f, 4f, 70f, 40f, new TextBox.Options
-            {
-                Text = shown,
-                Limit = 4,
-                Filter = c => char.IsDigit(c) ? c : '\0',
-                Left = text =>
+            box = TextBox.Make(r, right - 100f, 4f, 70f, 40f, EzCrosshairPlugin.Size.Value.ToString(CultureInfo.InvariantCulture), 4, c => char.IsDigit(c) ? c : '\0',
+                left: text =>
                 {
                     int v;
                     if (int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out v))
@@ -296,8 +280,7 @@ namespace EzCrosshair
                         if (v != EzCrosshairPlugin.Size.Value) { EzCrosshairPlugin.Size.Value = v; Rebuild(); return; }
                     }
                     if (box != null) box.SetTextWithoutNotify(EzCrosshairPlugin.Size.Value.ToString(CultureInfo.InvariantCulture));
-                },
-            });
+                });
             _scaleBox = box;
             Ui.At(Ui.Label(r, "%", 18f, Ui.Txt).rectTransform, right - 26f, 4f, 26f, 40f);
         }
@@ -359,7 +342,9 @@ namespace EzCrosshair
                 float x = (i % Columns) * (TileW + Gap), y = (i / Columns) * (TileH + Gap);
                 if (picked)
                 {
-                    var hl = Ui.Accent(content);
+                    // a mint tint with a brighter mint edge
+                    var hl = Ui.Panel(content, Ui.Tint(0.15f), Ui.RoundSmall);
+                    Ui.Edge(hl, Ui.Tint(0.5f));
                     Ui.At(hl.rectTransform, x, y, TileW, TileH);
                 }
                 var b = Ui.Btn(content, null, 0f, () => { EzCrosshairPlugin.Pick.Value = name; Rebuild(); });
@@ -405,24 +390,17 @@ namespace EzCrosshair
         {
             string good = ColorUtility.ToHtmlStringRGB(color.Value).ToLowerInvariant();
             TextBox hex = null;
-            hex = TextBox.Make(parent, x, y, width, 40f, new TextBox.Options
-            {
-                Text = good,
-                Prefix = "#",
-                Limit = 6,
-                Key = key,
-                Filter = c => Uri.IsHexDigit(c) ? char.ToLowerInvariant(c) : '\0',
-                Changed = v =>
+            hex = TextBox.Make(parent, x, y, width, 40f, good, 6, c => Uri.IsHexDigit(c) ? char.ToLowerInvariant(c) : '\0',
+                left: v => { if (v.Length != 6 && hex != null) hex.SetTextWithoutNotify(good); },
+                prefix: "#", focus: key, changed: v =>
                 {
                     Color c;
                     if (v.Length != 6 || v == good || !ColorUtility.TryParseHtmlString("#" + v, out c)) return;
                     good = v;
                     color.Value = c;
-                    // built again with the new color; the field keeps its cursor (Key)
+                    // built again with the new color; the field keeps its cursor (focus)
                     Rebuild();
-                },
-                Left = v => { if (v.Length != 6 && hex != null) hex.SetTextWithoutNotify(good); },
-            });
+                });
         }
 
         // the hit color: on / off, and its color as a hex code with a swatch of it
@@ -453,10 +431,8 @@ namespace EzCrosshair
             float right = W - Pad * 2f;
             var off = Ui.Btn(r, "off", 18f, () => { set(false); Rebuild(); }, !on);
             Ui.At((RectTransform)off.transform, right - 180f, 4f, 84f, 40f);
-            Ui.Center(off);
             var yes = Ui.Btn(r, "on", 18f, () => { set(true); Rebuild(); }, on);
             Ui.At((RectTransform)yes.transform, right - 92f, 4f, 84f, 40f);
-            Ui.Center(yes);
         }
 
         // ---------------------------------------------------------- the name tip
@@ -550,8 +526,6 @@ namespace EzCrosshair
     internal sealed class WindowDrag : MonoBehaviour, IPointerDownHandler, IBeginDragHandler, IDragHandler, IEndDragHandler, IPointerClickHandler
     {
         public RectTransform Window;
-        public Func<Vector2, Vector2> Clamp;
-        public Action<Vector2> Moving, Moved;
         private static bool dragged;
         private static float lastDrag = -10f;
 
@@ -562,21 +536,21 @@ namespace EzCrosshair
         {
             var c = Window.GetComponentInParent<Canvas>();
             float scale = c != null && c.rootCanvas.scaleFactor > 0f ? c.rootCanvas.scaleFactor : 1f;
-            Window.anchoredPosition = Clamp(Window.anchoredPosition + e.delta / scale);
-            Moving(Window.anchoredPosition);
+            Window.anchoredPosition = Menu.ClampSpot(Window.anchoredPosition + e.delta / scale);
+            Menu.spot = Window.anchoredPosition;
         }
 
         public void OnEndDrag(PointerEventData e)
         {
             lastDrag = Time.unscaledTime;
-            Moved(Window.anchoredPosition);
+            Menu.SaveSpot(Window.anchoredPosition);
         }
 
         public void OnPointerClick(PointerEventData e)
         {
             if (e.clickCount < 2 || dragged || Time.unscaledTime - lastDrag < 0.5f) return;
             Window.anchoredPosition = Vector2.zero;
-            Moved(Vector2.zero);
+            Menu.SaveSpot(Vector2.zero);
         }
     }
 
@@ -614,7 +588,8 @@ namespace EzCrosshair
 
         public static void LoadColors()
         {
-            string text = "B5F7B7", back = "151610";
+            Txt = MintTxt;
+            Bg = MintBg;
             try
             {
                 string path = System.IO.Path.Combine(Paths.ConfigPath, StrafthConfig);
@@ -625,21 +600,15 @@ namespace EzCrosshair
                         int eq = line.IndexOf('=');
                         if (eq < 0 || line.TrimStart().StartsWith("#")) continue;
                         string key = line.Substring(0, eq).Trim(), val = line.Substring(eq + 1).Trim().TrimStart('#');
-                        if (val.Length != 6) continue;
-                        if (key == "Menu color") text = val;
-                        else if (key == "Menu background") back = val;
+                        if (val.Length != 6 || !ColorUtility.TryParseHtmlString("#" + val, out Color c)) continue;
+                        if (key == "Menu color") Txt = c;
+                        else if (key == "Menu background") Bg = c;
                     }
                 }
             }
             catch (Exception e) { EzCrosshairPlugin.WarnOnce("STRAFTH's menu colors were not read: " + e.Message); }
-            Color t, b;
-            if (!ColorUtility.TryParseHtmlString("#" + text, out t)) t = MintTxt;
-            if (!ColorUtility.TryParseHtmlString("#" + back, out b)) b = MintBg;
-            t.a = b.a = 1f;
-            Txt = t;
-            Bg = b;
-            bool mint = Mathf.Abs(b.r - MintBg.r) + Mathf.Abs(b.g - MintBg.g) + Mathf.Abs(b.b - MintBg.b) < 0.01f;
-            GlassColor = mint ? MintGlass : new Color(b.r * 0.6f, b.g * 0.6f, b.b * 0.6f, 1f);
+            bool mint = Mathf.Abs(Bg.r - MintBg.r) + Mathf.Abs(Bg.g - MintBg.g) + Mathf.Abs(Bg.b - MintBg.b) < 0.01f;
+            GlassColor = mint ? MintGlass : new Color(Bg.r * 0.6f, Bg.g * 0.6f, Bg.b * 0.6f, 1f);
         }
 
         public static void Prepare()
@@ -785,11 +754,7 @@ namespace EzCrosshair
             trt.anchorMin = new Vector2(0f, 0.5f);
             trt.anchorMax = new Vector2(1f, 0.5f);
             trt.sizeDelta = new Vector2(0f, 8f);
-            var fillArea = Node("fill area", root);
-            fillArea.anchorMin = new Vector2(0f, 0.5f);
-            fillArea.anchorMax = new Vector2(1f, 0.5f);
-            fillArea.sizeDelta = new Vector2(0f, 8f);
-            var fill = Panel(fillArea, A(Txt, 0.55f), RoundSmall);
+            var fill = Panel(trt, A(Txt, 0.55f), RoundSmall);
             fill.rectTransform.sizeDelta = Vector2.zero;
             var handleArea = Node("handle area", root);
             Fill(handleArea);
@@ -801,7 +766,6 @@ namespace EzCrosshair
             s.fillRect = fill.rectTransform;
             s.handleRect = handle.rectTransform;
             s.targetGraphic = handle;
-            s.direction = Slider.Direction.LeftToRight;
             s.minValue = min;
             s.maxValue = max;
             s.value = val;
@@ -826,14 +790,6 @@ namespace EzCrosshair
             var e = Panel(host.transform, c, small ? RoundSmallRing : RoundRing);
             Fill(e.rectTransform);
             return e;
-        }
-
-        // the selected one: a mint tint with a brighter mint edge
-        public static Image Accent(Transform parent)
-        {
-            var p = Panel(parent, Tint(0.15f), RoundSmall);
-            Edge(p, Tint(0.5f));
-            return p;
         }
 
         private static readonly Dictionary<TMP_FontAsset, Material> CleanMats = new Dictionary<TMP_FontAsset, Material>();
@@ -900,20 +856,11 @@ namespace EzCrosshair
             if (onClick != null) b.onClick.AddListener(onClick);
             if (text != null)
             {
-                var t = Label(img.transform, text, size, filled ? OnFill : Txt, filled ? TextAlignmentOptions.Center : TextAlignmentOptions.MidlineLeft);
+                var t = Label(img.transform, text, size, filled ? OnFill : Txt, TextAlignmentOptions.Center);
                 t.characterSpacing = 0f;
                 Fill(t.rectTransform);
-                t.margin = filled ? Vector4.zero : new Vector4(16f, 0f, 16f, 0f);
             }
             return b;
-        }
-
-        public static void Center(Button b)
-        {
-            var t = b.GetComponentInChildren<TextMeshProUGUI>();
-            if (t == null) return;
-            t.alignment = TextAlignmentOptions.Center;
-            t.margin = Vector4.zero;
         }
 
         public static Canvas MakeCanvas(string name, int order)

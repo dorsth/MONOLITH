@@ -8,28 +8,14 @@ using UnityEngine.UI;
 
 namespace EzCrosshair
 {
-    // A text field in the menu (the size and the hex codes), in FieldStyle: darker than the window, a thin edge that lights up while
-    // typing. It's a normal text field (click to place the cursor, drag, double-click or shift+arrows to select,
+    // A text field in the menu (the size and the hex codes), the same as in the STRAFTH menu: darker than the window, a thin edge
+    // that lights up while typing. It's a normal text field (click to place the cursor, drag, double-click or shift+arrows to select,
     // ctrl+a/c/v/x). A field made with a key keeps its focus and cursor when the page is built again under it.
     internal sealed class TextBox : TMP_InputField
     {
-        // the same field as the STRAFTH menu's, without the options this menu doesn't use
-        public sealed class Options
-        {
-            public string Text = "";
-            // shown in front and not part of the text, like the "#" of a hex code
-            public string Prefix;
-            public int Limit;
-            // turns a typed or pasted character into what goes in, or '\0' to drop it
-            public Func<char, char> Filter;
-            public Action<string> Changed;
-            public Action<string> Left;
-            // keeps its focus when the page is built again under it
-            public string Key;
-        }
-
         private const float Size = 18f;
-        private Image edge;
+        // a see-through shade, never a solid block: darker over a dark window, lighter over a light one
+        private static Color Back { get { return new Color(0f, 0f, 0f, Mathf.Lerp(0.38f, 0.14f, Mathf.InverseLerp(0.1f, 0.6f, Ui.Bg.grayscale))); } }
         private string key;
         private int pendingCaret = -1, caretFrames;
         private string pendingText;
@@ -99,33 +85,32 @@ namespace EzCrosshair
             }
         }
 
-        public static TextBox Make(Transform parent, float x, float y, float w, float h, Options o)
+        // filter: turns a typed or pasted character into what goes in, or '\0' to drop it. prefix: shown in front and not part of
+        // the text, like the "#" of a hex code. focus: a name under which it keeps its focus when the page is built again under it.
+        public static TextBox Make(Transform parent, float x, float y, float w, float h, string start, int limit, Func<char, char> filter, Action<string> left,
+            string prefix = null, string focus = null, Action<string> changed = null)
         {
-            var bg = Ui.Panel(parent, FieldStyle.Fill, Ui.RoundSmall);
+            var bg = Ui.Panel(parent, Back, Ui.RoundSmall);
             bg.raycastTarget = true;
             Ui.At(bg.rectTransform, x, y, w, h);
-            var edge = Ui.Edge(bg, FieldStyle.EdgeIdle);
-            edge.raycastTarget = false;
+            var edge = Ui.Edge(bg, Ui.Tint(0.2f));
 
-            float left = 12f;
-            if (!string.IsNullOrEmpty(o.Prefix))
+            float textX = 12f;
+            if (prefix != null)
             {
-                var pre = Ui.Label(bg.transform, o.Prefix, Size, Ui.Txt, TextAlignmentOptions.Left);
+                var pre = Ui.Label(bg.transform, prefix, Size, Ui.Txt, TextAlignmentOptions.Left);
                 pre.enableWordWrapping = false;
-                pre.raycastTarget = false;
                 pre.characterSpacing = 0f;
                 Ui.Fill(pre.rectTransform);
                 // measured without the margin, so the text starts right after it
-                pre.margin = Vector4.zero;
-                float pw = pre.GetPreferredValues(o.Prefix).x;
-                pre.margin = new Vector4(left, 0f, 0f, 0f);
-                left += pw + 2f;
+                float pw = pre.GetPreferredValues(prefix).x;
+                pre.margin = new Vector4(textX, 0f, 0f, 0f);
+                textX += pw + 2f;
             }
 
             var area = Ui.Node("area", bg.transform);
-            area.anchorMin = Vector2.zero;
-            area.anchorMax = Vector2.one;
-            area.offsetMin = new Vector2(left, 0f);
+            Ui.Fill(area);
+            area.offsetMin = new Vector2(textX, 0f);
             area.offsetMax = new Vector2(-10f, 0f);
             area.gameObject.AddComponent<RectMask2D>();
             // middle by the font's line height, not the letters': the text doesn't move as you type
@@ -133,14 +118,12 @@ namespace EzCrosshair
             text.enableWordWrapping = false;
             text.richText = false;
             Ui.Fill(text.rectTransform);
-            text.margin = Vector4.zero;
 
             // set up while inactive, so the field starts with its parts in place
             var go = bg.gameObject;
             go.SetActive(false);
             var f = go.AddComponent<TextBox>();
-            f.edge = edge;
-            f.key = o.Key;
+            f.key = focus;
             f.textViewport = area;
             f.textComponent = text;
             f.targetGraphic = bg;
@@ -149,31 +132,31 @@ namespace EzCrosshair
             f.lineType = LineType.SingleLine;
             f.contentType = ContentType.Custom;
             f.characterValidation = CharacterValidation.None;
-            f.characterLimit = o.Limit;
+            f.characterLimit = limit;
             f.richText = false;
-            f.restoreOriginalTextOnEscape = o.Key == null;
-            f.onFocusSelectAll = o.Key == null;
-            if (o.Filter != null) { var filter = o.Filter; f.onValidateInput = (s, i, c) => filter(c); }
+            f.restoreOriginalTextOnEscape = focus == null;
+            f.onFocusSelectAll = focus == null;
+            f.onValidateInput = (s, i, c) => filter(c);
             f.customCaretColor = true;
             f.caretColor = Ui.Txt;
             f.caretWidth = 2;
             // blinking is done here (Blink), not by the field
             f.caretBlinkRate = 0f;
             f.selectionColor = Ui.A(Ui.Txt, 0.35f);
-            f.SetTextWithoutNotify(o.Text ?? "");
-            if (o.Changed != null) f.onValueChanged.AddListener(v => o.Changed(v));
+            f.SetTextWithoutNotify(start);
+            if (changed != null) f.onValueChanged.AddListener(v => changed(v));
             // enter (or escape) ends typing too, like a click elsewhere
-            if (o.Left != null) f.onEndEdit.AddListener(v => o.Left(v));
-            f.onSelect.AddListener(v => f.edge.color = FieldStyle.EdgeTyping);
+            f.onEndEdit.AddListener(v => left(v));
+            f.onSelect.AddListener(v => edge.color = Ui.Tint(0.45f));
             f.onDeselect.AddListener(v =>
             {
-                f.edge.color = FieldStyle.EdgeIdle;
-                if (o.Left != null) o.Left(f.text);
+                edge.color = Ui.Tint(0.2f);
+                left(f.text);
             });
             go.SetActive(true);
 
             // typing in this field when the page was built again: carry on where the cursor was
-            if (o.Key != null && o.Key == focusKey && Time.frameCount - focusFrame <= 2)
+            if (focus != null && focus == focusKey && Time.frameCount - focusFrame <= 2)
             {
                 f.pendingCaret = focusCaret;
                 f.pendingText = f.text;

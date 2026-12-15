@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using BepInEx.Configuration;
 using HarmonyLib;
 using TMPro;
 using UnityEngine;
@@ -225,7 +226,7 @@ namespace TrueSens
                 slider.wholeNumbers = false;
                 if (kind == SettingsMenu.Kind.Cm) { slider.minValue = Plugin.MinCm; slider.maxValue = 100f; }
                 else { slider.minValue = Plugin.MinMult; slider.maxValue = Plugin.MaxMult; }
-                slider.SetValueWithoutNotify(Current());
+                slider.SetValueWithoutNotify(Entry.Value);
             }
             else if (hidden.Count == 0)
             {
@@ -289,29 +290,16 @@ namespace TrueSens
             }
         }
 
-        private float Current()
-        {
-            switch (kind)
-            {
-                case SettingsMenu.Kind.Cm: return Plugin.Cm360.Value;
-                case SettingsMenu.Kind.Ads: return Plugin.AdsMult.Value;
-                case SettingsMenu.Kind.Scoped: return Plugin.ScopedMult.Value;
-                default: return Plugin.HipSens();
-            }
-        }
+        // the setting of a slider (not Dpi and Sens, which have none)
+        private ConfigEntry<float> Entry { get { return kind == SettingsMenu.Kind.Cm ? Plugin.Cm360 : kind == SettingsMenu.Kind.Ads ? Plugin.AdsMult : Plugin.ScopedMult; } }
 
+        // the settings keep themselves in their range
         private void Set(float v)
         {
-            switch (kind)
-            {
-                case SettingsMenu.Kind.Cm: Plugin.Cm360.Value = Mathf.Clamp(Mathf.Round(v * 10f) / 10f, Plugin.MinCm, Plugin.MaxCm); break;
-                case SettingsMenu.Kind.Ads: Plugin.AdsMult.Value = Mult(v); break;
-                case SettingsMenu.Kind.Scoped: Plugin.ScopedMult.Value = Mult(v); break;
-                case SettingsMenu.Kind.Dpi: Plugin.Dpi.Value = Mathf.Clamp(Mathf.RoundToInt(v), 100, 32000); break;
-            }
+            if (kind == SettingsMenu.Kind.Dpi) { Plugin.Dpi.Value = Mathf.RoundToInt(v); return; }
+            float steps = kind == SettingsMenu.Kind.Cm ? 10f : 100f;
+            Entry.Value = Mathf.Round(v * steps) / steps;
         }
-
-        private static float Mult(float v) { return Mathf.Clamp(Mathf.Round(v * 100f) / 100f, Plugin.MinMult, Plugin.MaxMult); }
 
         private void Slid(float v)
         {
@@ -322,15 +310,8 @@ namespace TrueSens
         // underlined when you can click it and type
         private string ShowValue()
         {
-            string s;
-            switch (kind)
-            {
-                case SettingsMenu.Kind.Cm: s = SettingsMenu.Fmt(Plugin.Cm360.Value, "0.0"); break;
-                case SettingsMenu.Kind.Dpi: s = Plugin.Dpi.Value.ToString(CultureInfo.InvariantCulture); break;
-                case SettingsMenu.Kind.Sens: return SettingsMenu.Fmt(Plugin.HipSens(), "0.###");
-                default: s = SettingsMenu.Fmt(Current(), "0.00"); break;
-            }
-            return "<u>" + s + "</u>";
+            if (kind == SettingsMenu.Kind.Sens) return SettingsMenu.Fmt(Plugin.HipSens(), "0.###");
+            return "<u>" + (kind == SettingsMenu.Kind.Dpi ? Plugin.Dpi.Value.ToString(CultureInfo.InvariantCulture) : SettingsMenu.Fmt(Entry.Value, kind == SettingsMenu.Kind.Cm ? "0.0" : "0.00")) + "</u>";
         }
 
         private bool TypedValue(string text)

@@ -87,23 +87,23 @@ namespace ViewmodelTweaks
                 {
                     slot.Weapon.Value = v;
                     if (v != Weapon.None) ((TextDummy)head).Text = Weapons.Label(v);
-                    ViewmodelTweaksPlugin.Changed();
                     Menu.Refresh();
                 });
                 // Mod Menu lists the enum's own names, in the enum's order
                 for (int i = 0; i < pick.dropdown.options.Count; i++) pick.dropdown.options[i].text = Weapons.Label((Weapon)i);
                 pick.dropdown.RefreshShownValue();
                 rows.Add(pick.gameObject); refresh.Add(pick.UpdateAppearance);
-                refresh.Add(Slider(c, rows, "Viewmodel FOV", slot.Fov, 30f, 120f).UpdateAppearance);
-                refresh.Add(Slider(c, rows, "Viewmodel X Offset", slot.X, -5f, 5f).UpdateAppearance);
-                refresh.Add(Slider(c, rows, "Viewmodel Y Offset", slot.Y, -5f, 5f).UpdateAppearance);
-                refresh.Add(Slider(c, rows, "Viewmodel Z Offset", slot.Z, -5f, 5f).UpdateAppearance);
-                BoolValueController arms = c.AppendCheckbox("Invisible Arms", () => slot.NoArms.Value, v => { slot.NoArms.Value = v; ViewmodelTweaksPlugin.Changed(); });
+                foreach (ConfigEntry<float> entry in new[] { slot.Fov, slot.X, slot.Y, slot.Z })
+                {
+                    var range = (AcceptableValueRange<float>)entry.Description.AcceptableValues;
+                    NumericSliderValueController s = c.AppendNumericSlider<float>(entry.Definition.Key, () => entry.Value, v => entry.Value = v, range.MinValue, range.MaxValue);
+                    rows.Add(s.gameObject); refresh.Add(s.UpdateAppearance);
+                }
+                BoolValueController arms = c.AppendCheckbox("Invisible Arms", () => slot.NoArms.Value, v => slot.NoArms.Value = v);
                 rows.Add(arms.gameObject); refresh.Add(arms.UpdateAppearance);
                 ButtonDummy remove = c.AppendButton("", "remove", () =>
                 {
                     slot.Weapon.Value = Weapon.None;
-                    ViewmodelTweaksPlugin.Changed();
                     Menu.Refresh();
                 });
                 rows.Add(remove.gameObject);
@@ -124,7 +124,6 @@ namespace ViewmodelTweaks
                 Slot free = ViewmodelTweaksPlugin.Slots.FirstOrDefault(s => !s.Used);
                 if (free == null) return;
                 Adders[free]();
-                ViewmodelTweaksPlugin.Changed();
                 Menu.Refresh();
             });
             Menu.AddRow = add.gameObject;
@@ -132,12 +131,5 @@ namespace ViewmodelTweaks
         }
 
         private static readonly Dictionary<Slot, Action> Adders = new Dictionary<Slot, Action>();
-
-        private static BoxedValueController Slider(OptionListContext c, List<GameObject> rows, string name, ConfigEntry<float> entry, float min, float max)
-        {
-            NumericSliderValueController s = c.AppendNumericSlider<float>(name, () => entry.Value, v => { entry.Value = v; ViewmodelTweaksPlugin.Changed(); }, min, max);
-            rows.Add(s.gameObject);
-            return s;
-        }
     }
 }

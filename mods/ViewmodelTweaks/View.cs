@@ -53,9 +53,7 @@ namespace ViewmodelTweaks
         {
             int l = LayerMask.NameToLayer("HeldWeapon");
             if (l >= 0) HeldLayer = l;
-            Type me = typeof(View);
-            const BindingFlags st = BindingFlags.Static | BindingFlags.NonPublic;
-            Func<string, HarmonyMethod> M = n => new HarmonyMethod(me.GetMethod(n, st));
+            Func<string, HarmonyMethod> M = n => new HarmonyMethod(typeof(View), n);
 
             Try("your player's cameras", () => h.Patch(AccessTools.Method(typeof(PlayerSetup), "OnStartClient"), postfix: M("PlayerStarted")));
             Try("sway and bob", () =>
@@ -69,7 +67,7 @@ namespace ViewmodelTweaks
             // what the weapon makes in the world, onto the weapon layer while it is made
             Try("weapon effects", () =>
             {
-                HarmonyMethod done = M("FxDone");
+                HarmonyMethod done = M("End");
                 h.Patch(AccessTools.Method(typeof(global::Weapon), "OnShoot"), prefix: M("FxCase"), finalizer: done);
                 h.Patch(AccessTools.Method(typeof(DualLauncher), "Update"), prefix: M("FxSmoke"), finalizer: done);
                 foreach (Type type in AccessTools.GetTypesFromAssembly(typeof(global::Weapon).Assembly))
@@ -178,32 +176,27 @@ namespace ViewmodelTweaks
 
         private static FPArms _arms;
         private static Vector3 _jump, _fall;
-        private static float _bobScale, _crouch, _sprint, _aim, _idle, _rot;
+        private static float[] _was;      // the game's own numbers, in the order of FloatsOf
         private static int _bobHits;
 
         // the arms script keeps these to itself
         private static AccessTools.FieldRef<FPArms, Vector3> JumpOf, FallOf;
-        private static AccessTools.FieldRef<FPArms, float> BobOf, CrouchOf, SprintOf, AimOf, IdleOf, RotOf;
-        private static bool _armFields;
+        private static AccessTools.FieldRef<FPArms, float>[] FloatsOf;      // the first is sway, the rest is bob
 
         private static void ArmFields()
         {
             JumpOf = AccessTools.FieldRefAccess<FPArms, Vector3>("jumpOffset"); FallOf = AccessTools.FieldRefAccess<FPArms, Vector3>("fallOffset");
-            BobOf = AccessTools.FieldRefAccess<FPArms, float>("bobScale"); CrouchOf = AccessTools.FieldRefAccess<FPArms, float>("crouchBobScale");
-            SprintOf = AccessTools.FieldRefAccess<FPArms, float>("sprintBobScale"); AimOf = AccessTools.FieldRefAccess<FPArms, float>("aimBobScale");
-            IdleOf = AccessTools.FieldRefAccess<FPArms, float>("idleScale"); RotOf = AccessTools.FieldRefAccess<FPArms, float>("maxRotationAmount");
-            _armFields = true;
+            FloatsOf = Array.ConvertAll(new[] { "maxRotationAmount", "bobScale", "crouchBobScale", "sprintBobScale", "aimBobScale", "idleScale" }, n => AccessTools.FieldRefAccess<FPArms, float>(n));
         }
 
         private static void ArmsStarted(FPArms __instance)
         {
             try
             {
-                if (!_armFields) return;
+                if (FloatsOf == null) return;
                 _arms = __instance;
                 _jump = JumpOf(__instance); _fall = FallOf(__instance);
-                _bobScale = BobOf(__instance); _crouch = CrouchOf(__instance); _sprint = SprintOf(__instance);
-                _aim = AimOf(__instance); _idle = IdleOf(__instance); _rot = RotOf(__instance);
+                _was = Array.ConvertAll(FloatsOf, f => f(__instance));
                 ApplyArmsScript();
             }
             catch (Exception e) { ViewmodelTweaksPlugin.Log.LogWarning("Sway and bob: " + e.Message); }
@@ -212,13 +205,12 @@ namespace ViewmodelTweaks
         private static void ApplyArmsScript()
         {
             FPArms a = _arms;
-            if (a == null || !_armFields) return;
+            if (a == null || FloatsOf == null) return;
             try
             {
                 float sway = Sway.Value, bob = Bob.Value;
-                RotOf(a) = _rot * sway; JumpOf(a) = _jump * sway; FallOf(a) = _fall * sway;
-                BobOf(a) = _bobScale * bob; CrouchOf(a) = _crouch * bob; SprintOf(a) = _sprint * bob;
-                AimOf(a) = _aim * bob; IdleOf(a) = _idle * bob;
+                JumpOf(a) = _jump * sway; FallOf(a) = _fall * sway;
+                for (int i = 0; i < _was.Length; i++) FloatsOf[i](a) = _was[i] * (i == 0 ? sway : bob);
             }
             catch (Exception e) { ViewmodelTweaksPlugin.WarnOnce("Sway and bob: " + e.Message); }
         }
@@ -323,7 +315,7 @@ namespace ViewmodelTweaks
 
         private static bool Mine(global::Weapon w) { return w != null && w.IsOwner && (object)WeaponCam != null; }
 
-        // Runs before one of the game's effect methods: Begin always (FxDone ends it), the prefab lifted when the weapon is yours.
+        // Runs before one of the game's effect methods: Begin always (End closes it), the prefab lifted when the weapon is yours.
         private static void Fx(global::Weapon w, GameObject prefab)
         {
             Begin();
@@ -338,7 +330,6 @@ namespace ViewmodelTweaks
         {
             Fx(__instance, ___grenadeOpen && ___grenadeSmoke != null ? ___grenadeSmoke.gameObject : null);
         }
-        private static void FxDone() { End(); }
 
         /// <summary>Your own trail, while it is made: its prefab on the weapon layer, its far end shifted by where the second camera stands.</summary>
         internal static void TrailLift(global::Weapon w, ref Vector3 hitPoint)

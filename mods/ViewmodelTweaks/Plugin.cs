@@ -96,7 +96,7 @@ namespace ViewmodelTweaks
         private static Camera _main; private static Transform _bob; private static Camera _second;
         private static bool _oneOn, _posed, _hooked;
         private static Vector3 _bobPos, _bobScale;
-        private static int _heldLayerBit;
+        private static int HeldLayerBit { get { return 1 << View.HeldLayer; } }
 
         // The values the weapon is drawn with right now: the weapon's own (if you added it) or the general ones.
         private static float ViewFov() { Slot s = _shown; return s != null ? s.Fov.Value : View.Fov.Value; }
@@ -204,9 +204,7 @@ namespace ViewmodelTweaks
             }
             if (want)
             {
-                if (_heldLayerBit == 0) { int l = LayerMask.NameToLayer("HeldWeapon"); _heldLayerBit = 1 << (l < 0 ? 8 : l); }
                 if (!_hooked) { Camera.onPreCull += PreCull; Camera.onPostRender += PostRender; _hooked = true; }
-                // which camera draws the weapon is decided every frame (ModeNow): the main one, unless a loose effect is showing
                 // every weapon there is gets its effect prefabs marked now: one held before One Camera came on would
                 // show its effect, big, at the real muzzle
                 if (!_oneOn)
@@ -227,7 +225,7 @@ namespace ViewmodelTweaks
                 {
                     _oneOn = false; _two = false;
                     LooseClear();
-                    if (_main != null) _main.cullingMask &= ~_heldLayerBit;
+                    if (_main != null) _main.cullingMask &= ~HeldLayerBit;
                     // the second camera, its place and its FOV back as the general settings say (and a weapon's own on top, next frame)
                     try { View.Apply(); } catch (Exception e) { WarnOnce("One Camera, switching off: " + e.Message); }
                 }
@@ -336,19 +334,14 @@ namespace ViewmodelTweaks
             catch (Exception e) { WarnOnce("One Camera, a weapon's effects: " + e.Message); }
         }
 
-        private static FieldInfo[] EffectFieldsOf(Type t)
-        {
-            return Array.FindAll(Array.ConvertAll(EffectFields, name => AccessTools.FindIncludingBaseTypes(t, x => x.GetField(name, AccessTools.allDeclared))), f => f != null);
-        }
-
         private static void MarkEffects(GameObject weapon)
         {
-            if (weapon == null) return;
             global::Weapon w = weapon.GetComponent<global::Weapon>();
             if (w == null) return;
             Type t = w.GetType();
             FieldInfo[] fs;
-            if (!_effectFields.TryGetValue(t, out fs)) _effectFields[t] = fs = EffectFieldsOf(t);
+            if (!_effectFields.TryGetValue(t, out fs))
+                _effectFields[t] = fs = Array.FindAll(Array.ConvertAll(EffectFields, name => AccessTools.FindIncludingBaseTypes(t, x => x.GetField(name, AccessTools.allDeclared))), f => f != null);
             for (int i = 0; i < fs.Length; i++)
             {
                 object v = fs[i].GetValue(w);
@@ -455,7 +448,7 @@ namespace ViewmodelTweaks
         private static void ModeNow()
         {
             // this frame's new effects: kept when something of them is on the weapon layer (the game puts that on after making them)
-            int held = _heldLayerBit;
+            int held = HeldLayerBit;
             for (int i = 0; i < _bornCount; i++)
             {
                 OwnLoose m = _born[i]; _born[i] = null;
@@ -479,7 +472,8 @@ namespace ViewmodelTweaks
                 _loose[_looseCount++] = m;
             }
             _bornCount = 0;
-            bool two = false;
+            // a weapon in your hands with a particle effect of its own, and "hide" off; or a melee weapon: never moved
+            bool two = _heldFx || _heldMelee;
             for (int i = _looseCount - 1; i >= 0; i--)
             {
                 OwnLoose m = _loose[i];
@@ -488,8 +482,6 @@ namespace ViewmodelTweaks
                 ParticleSystem ps = m.Root;
                 if (ps != null ? ps.IsAlive(true) : m.gameObject.activeInHierarchy) two = true;
             }
-            if (_heldFx) two = true;        // a weapon in your hands with a particle effect of its own, and "hide" off
-            if (_heldMelee) two = true;     // a melee weapon in your hands: never moved
             Camera main = _main, second = _second;
             if (main == null || second == null || !main.isActiveAndEnabled) { _two = false; return; }   // dead or gone: the game's own camera states
             if (second.enabled != two) second.enabled = two;
@@ -642,7 +634,7 @@ namespace ViewmodelTweaks
         {
             try
             {
-                Weapons.Touch();
+                Weapons.FromName("pistol");   // builds the name tables now, not with your first weapon in a match
                 const BindingFlags all = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
                 foreach (Type t in new[] { typeof(ViewmodelTweaksPlugin), typeof(Weapons) })
                     foreach (MethodInfo m in t.GetMethods(all))
@@ -711,7 +703,7 @@ namespace ViewmodelTweaks
             Config.SettingChanged += (s, e) =>
             {
                 try { View.Apply(); } catch (Exception x) { Log.LogWarning(x.Message); }
-                Changed();
+                _dirty = true; SlotOf.Clear();
             };
             View.Install(new Harmony(Guid));
             // your own bullet trails, while they are made (every gun has its own trail method)
@@ -843,8 +835,6 @@ namespace ViewmodelTweaks
             SlotOf[id] = found;
             return found;
         }
-
-        internal static void Changed() { _dirty = true; SlotOf.Clear(); }
     }
 
     /// <summary>Sits on the line a gun's bullet trails are copied from; a copy tells One Camera it exists. Does nothing else.</summary>
@@ -926,9 +916,6 @@ namespace ViewmodelTweaks
 
     internal static class Weapons
     {
-        /// Builds the name tables now (they are built the first time this class is used; without this that is your first weapon in a match).
-        internal static void Touch() { FromName("pistol"); }
-
         // a few weapons go by another name in the game
         private static readonly Dictionary<string, Weapon> Aliases = new Dictionary<string, Weapon>(StringComparer.OrdinalIgnoreCase)
         {

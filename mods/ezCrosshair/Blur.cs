@@ -78,7 +78,6 @@ namespace EzCrosshair
             var shape = holder.gameObject.AddComponent<Image>();
             shape.sprite = panel.sprite;
             shape.type = Image.Type.Sliced;
-            shape.color = Color.white;
             shape.raycastTarget = false;
             holder.gameObject.AddComponent<Mask>().showMaskGraphic = false;
             var pic = Ui.Node("picture", holder).gameObject.AddComponent<RawImage>();
@@ -119,16 +118,9 @@ namespace EzCrosshair
             }
         }
 
-        // A 9 tap Gaussian (sigma about 2 pixels) in 5 smooth samples, each drawn at the share of the total it adds.
+        // A 9 tap Gaussian (sigma about 2 pixels) in 5 smooth samples, each drawn at its weight's share of the weights so far.
         private static readonly float[] TapAt = { 0f, 1.3846f, -1.3846f, 3.2308f, -3.2308f };
-        private static readonly float[] TapAlpha = MakeAlphas(new[] { 0.2270f, 0.3162f, 0.3162f, 0.0703f, 0.0703f });
-        private static float[] MakeAlphas(float[] weights)
-        {
-            var a = new float[weights.Length];
-            float sum = 0f;
-            for (int i = 0; i < weights.Length; i++) { sum += weights[i]; a[i] = weights[i] / sum; }
-            return a;
-        }
+        private static readonly float[] TapAlpha = { 1f, 0.3162f / 0.5432f, 0.3162f / 0.8594f, 0.0703f / 0.9297f, 0.0703f };
 
         private static void Pass(RenderTexture src, RenderTexture dst, bool across)
         {

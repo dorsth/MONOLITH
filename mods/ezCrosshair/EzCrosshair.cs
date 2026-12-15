@@ -6,6 +6,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using BepInEx;
@@ -240,12 +241,7 @@ namespace EzCrosshair
         internal const string Game = "Default";   // the choice that leaves the game's own crosshair on
         internal static string[] All = WithGame(EzCrosshairPlugin.Names);
 
-        private static string[] WithGame(IList<string> names)
-        {
-            var all = new List<string> { Game };
-            foreach (string n in names) if (n != Game) all.Add(n);
-            return all.ToArray();
-        }
+        private static string[] WithGame(IEnumerable<string> names) { return new[] { Game }.Concat(names.Where(n => n != Game)).ToArray(); }
         // next to the dll, like the sound folders (a dll loose in plugins: plugins\MONOLITH)
         internal static string Folder { get { return _folder ?? (_folder = Mine()); } }
         private static string _folder;
@@ -310,8 +306,7 @@ namespace EzCrosshair
                 int old = 0;
                 if (!string.Equals(System.IO.Path.GetFullPath(Old), System.IO.Path.GetFullPath(Folder), StringComparison.OrdinalIgnoreCase) && System.IO.Directory.Exists(Old))
                 {
-                    var here = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                    foreach (string f in found) here.Add(System.IO.Path.GetFileNameWithoutExtension(f));
+                    var here = new HashSet<string>(found.Select(System.IO.Path.GetFileNameWithoutExtension), StringComparer.OrdinalIgnoreCase);
                     foreach (string f in System.IO.Directory.GetFiles(Old, "*.png"))
                         if (here.Add(System.IO.Path.GetFileNameWithoutExtension(f))) { found.Add(f); old++; }
                 }
@@ -322,10 +317,9 @@ namespace EzCrosshair
                     if (name.Length > 0) Files[name] = f;
                 }
                 // the ones that came with it first, in their own order; then yours by name
-                var all = new List<string>();
-                foreach (string n in EzCrosshairPlugin.Names) if (Files.ContainsKey(n)) all.Add(n);
-                int own = 0;
-                foreach (string name in Files.Keys) if (!all.Contains(name)) { all.Add(name); own++; }
+                var all = EzCrosshairPlugin.Names.Where(Files.ContainsKey).ToList();
+                int own = Files.Count - all.Count;
+                all.AddRange(Files.Keys.Except(all).ToList());
                 if (all.Count > 0) All = WithGame(all);   // an empty folder: the ones in the dll
                 EzCrosshairPlugin.Log.LogInfo(all.Count + " crosshairs in " + Folder + (own > 0 ? " (" + own + " of your own)" : "") + (old > 0 ? ", " + old + " of them from " + Old : "") + ".");
             }
