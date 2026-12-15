@@ -1,6 +1,7 @@
 # MONOLITH changelog
 
 ## Unreleased
+- New: skipper, a preset in Configs with the config skipper plays with. Like the others, it leaves your sensitivity, keybinds, volumes and music alone.
 - Match stats is now three switches: Round end stats, Tab stats and Match end stats. If Match stats was off, all three are off.
 - Effects: Hide bodies and No blood are gone. The switches under them are their own, and all five are on by default. Your settings carry over.
 - Menu: the Hitmarker style row no longer changes the first time you open the menu.

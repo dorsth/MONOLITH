@@ -5,7 +5,7 @@ namespace Monolith
 {
     internal static partial class Lang
     {
-        private static readonly Dictionary<string, string> Table = new Dictionary<string, string>(336)
+        private static readonly Dictionary<string, string> Table = new Dictionary<string, string>(337)
         {
             { "Crosshair", "Прицел" },
             { "Viewmodel", "Вьюмодель" },
@@ -274,6 +274,7 @@ namespace Monolith
             { "The config Dorsth plays with, except sensitivity and keybinds.", "Конфиг, с которым играет Dorsth, кроме чувствительности и клавиш." },
             { "The config vayknn plays with, except sensitivity and keybinds.", "Конфиг, с которым играет vayknn, кроме чувствительности и клавиш." },
             { "The config SillyCitter69 plays with, except sensitivity and keybinds.", "Конфиг, с которым играет SillyCitter69, кроме чувствительности и клавиш." },
+            { "The config skipper plays with, except sensitivity and keybinds.", "Конфиг, с которым играет skipper, кроме чувствительности и клавиш." },
             { "Defaults", "По умолчанию" },
             { "Every mod setting back to its default, except keybinds and outline colors. The game's own settings stay as they are.", "Все настройки модов к значениям по умолчанию, кроме клавиш и цветов обводки. Настройки самой игры не меняются." },
             { ": E again", ": ещё раз E" },
