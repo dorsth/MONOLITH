@@ -200,16 +200,13 @@ namespace EzCrosshair
         // off here meant off and on again each frame, and the whole HUD was laid out and redrawn each frame for it.
         private static bool _hidGame;
 
-        // the crosshair picked has no picture that can be read: the game's own stays on until another one is picked
-        internal static string NoPicture;
-
         /// <summary>Whether a crosshair of this mod is shown in place of the game's.</summary>
         internal static bool Ours
         {
 #if DORSTH_BUNDLE
-            get { return On.Value && Pick.Value != Custom.Game && Pick.Value != NoPicture; }
+            get { return On.Value && Pick.Value != Custom.Game; }
 #else
-            get { return On.Value && Pick.Value != NoPicture; }
+            get { return On.Value; }
 #endif
         }
 
@@ -462,7 +459,7 @@ namespace EzCrosshair
             if (_canvas.sortingOrder != order) _canvas.sortingOrder = order;
 
             Texture2D tex = Pictures.Get(EzCrosshairPlugin.Pick.Value);
-            if (tex == null) { EzCrosshairPlugin.NoPicture = EzCrosshairPlugin.Pick.Value; _image.enabled = false; _showing = false; return; }
+            if (tex == null) { _image.enabled = false; _showing = false; return; }
             if (_image.texture != tex) _image.texture = tex;
             Color tint = flash ? EzCrosshairPlugin.HitTint.Value : EzCrosshairPlugin.Tint.Value;
             if (_image.color != tint) _image.color = tint;

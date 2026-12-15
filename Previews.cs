@@ -36,19 +36,22 @@ namespace Monolith
                 n.Cols = cols; n.Ru = Lang.Ru;
                 string text = Lang.T(name);
                 int cut = -1, half = text.Length / 2;
-                n.Small = text.Length >= cols && (text.Length + 1) * _cwSmall <= cell.width;
+                Func<int, bool> small = length => length >= cols && (length + 1) * _cwSmall <= cell.width;
+                n.Small = small(text.Length);
                 if (text.Length < cols || n.Small) { n.A = text; n.B = null; }
                 else
                 {
                     for (int i = text.IndexOf(' '); i >= 0; i = text.IndexOf(' ', i + 1))
                         if (cut < 0 || Mathf.Max(i, text.Length - i - 1) < Mathf.Max(cut, text.Length - cut - 1)) cut = i;
-                    n.A = Fit(cut < 0 ? text.Substring(0, half) + "-" : text.Substring(0, cut), cols);
-                    n.B = Fit(text.Substring(cut < 0 ? half : cut + 1), cols);
+                    n.A = cut < 0 ? text.Substring(0, half) + "-" : text.Substring(0, cut);
+                    n.B = text.Substring(cut < 0 ? half : cut + 1);
+                    n.Small = small(Mathf.Max(n.A.Length, n.B.Length));
+                    if (!n.Small) { n.A = Fit(n.A, cols); n.B = Fit(n.B, cols); }
                 }
             }
             float x = cell.x + cell.width / 2f, y = cell.y + cell.height / 2f;
             if (n.B == null) Put(x, y - _ch / 2f, n.A, color, n.Small);
-            else { Put(x, y - _ch, n.A, color); Put(x, y, n.B, color); }
+            else { Put(x, y - _ch, n.A, color, n.Small); Put(x, y, n.B, color, n.Small); }
         }
 
         // a picture stays a sixth of a row inside its cell, clear of the cursor's line; a name has the whole cell
