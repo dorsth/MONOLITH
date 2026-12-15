@@ -12,6 +12,7 @@ using System.Reflection;
 using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
+using System.Threading.Tasks;
 using BepInEx;
 using BepInEx.Bootstrap;
 using BepInEx.Configuration;
@@ -74,20 +75,13 @@ namespace DorsthTweaks
         internal static ConfigEntry<bool> ReduceUIAnimations;
         internal static ConfigEntry<bool> MuteVoice, MuteText, MuteTaunts, AutoGg;
         internal static ConfigEntry<string> GgMessage;
-        internal static ConfigEntry<bool> DisableRain, StaticTextures, WarmUpEffects, ReduceEffects, FewerEffects, NoPostProcessing, UltimateTweaksOn;
-
-        private static void FromPerformance()
-        {
-            bool on = FewerEffects.Value;
-            // each fires its own change (and what it hooks) only if it changed
-            if (DisableRain.Value != on) DisableRain.Value = on;
-            if (StaticTextures.Value != on) StaticTextures.Value = on;
-            if (WarmUpEffects.Value != on) WarmUpEffects.Value = on;
-            if (ReduceEffects.Value != on) ReduceEffects.Value = on;
-        }
+        internal static ConfigEntry<bool> FewerEffects, NoPostProcessing, UltimateTweaksOn;
 
         // Reduce VFX+ is applied 0.3 s after its last change, once: flicking it on and off in Mod Menu would otherwise
         // run the whole switch (a look over the map, every hook) for every click.
+        // This is what it is applied as; the setting itself can be ahead of it for that long.
+        internal static bool Fewer { get; private set; }
+        private static event Action FewerChanged;
         private static float _fewerAt;
         private static bool _fewerWaiting;
 
@@ -95,8 +89,20 @@ namespace DorsthTweaks
         {
             while (Time.unscaledTime < _fewerAt) yield return null;
             _fewerWaiting = false;
-            try { FromPerformance(); }
-            catch (Exception e) { LogErrorOnce(e); }
+            if (Fewer == FewerEffects.Value) yield break;
+            Fewer = FewerEffects.Value;
+            GameHook.RefreshAll();
+            FewerChanged?.Invoke();
+        }
+
+        /// <summary>When Reduce VFX+ is applied, after the hooks are updated.</summary>
+        internal static void OnFewer(Action apply)
+        {
+            FewerChanged += () =>
+            {
+                try { apply(); }
+                catch (Exception e) { LogErrorOnce(e); }
+            };
         }
 
         internal static ConfigEntry<int> LowerTextures;
@@ -196,7 +202,7 @@ namespace DorsthTweaks
 
         private static void ReplayBound()
         {
-            try { Hitmarkers.Prepare(); }
+            try { Hitmarkers.Prepare(true); }
             catch (Exception e) { LogErrorOnce(e); }
         }
 
@@ -288,9 +294,6 @@ namespace DorsthTweaks
             NoViewmodelClimb = Config.Bind(View, "No Viewmodel Climb", false, "Your gun stays in place while spraying.");
             NoBulletCasings = Config.Bind(View, "No Bullet Casings", false, "No casings or their sound.");
 
-            // Reduce VFX+ stands for four older settings (Disable Rain, Static Textures, Warm Up Effects, Reduce
-            // Effects). The code still reads those four; they live in a settings file of their own that is never written
-            // and are set from Reduce VFX+.
             FewerEffects = Config.Bind(Map, "Reduce VFX+", false,
                 "More FPS. No shadows, rain, light rays, anti-aliasing, screen effects (color grading stays) or kill grey-out. Fewer lights and particles, still water, simpler far models, no stutter on your first hit.");
             // forward rendering and the soft fill light come with this setting
@@ -301,12 +304,7 @@ namespace DorsthTweaks
                 "More FPS and fewer stutters: about 30 fixes to the game's own code (garbage, needless work every frame, the voice key freeze, code compiled at start, fewer worker threads). Nothing you see, hear or send changes.");
             if (IsTrue(Old(Map, "Reduce Effects")) || IsTrue(Old(Map, "Performance Mode"))
                 || IsTrue(Old(Map, "Fewer Effects")) || IsTrue(Old(Map, "Reuse Effects"))) FewerEffects.Value = true;
-            var inside = new ConfigFile(Path.Combine(Paths.CachePath, Guid + ".inside.cfg"), false) { SaveOnConfigSet = false };
-            DisableRain = inside.Bind(Map, "Disable Rain", false, "");
-            StaticTextures = inside.Bind(Map, "Static Textures", false, "");
-            WarmUpEffects = inside.Bind(Map, "Warm Up Effects", false, "");
-            ReduceEffects = inside.Bind(Map, "Reduce Effects", false, "");
-            FromPerformance();
+            Fewer = FewerEffects.Value;
             Host.Recreated += () => _fewerWaiting = false;      // the object the wait ran on is gone, and the wait with it
             FewerEffects.SettingChanged += (sender, args) =>
             {
@@ -936,9 +934,10 @@ namespace DorsthTweaks
             {
                 // pictures a new look replaced, once nothing on screen can still be showing them
                 if (GapKept.AnyDoomed) GapKept.DropOld();
+                GapKept.TakeDrawn();
                 if (_prepareAt < 0f || Time.unscaledTime < _prepareAt) return;
                 _prepareAt = -1f;
-                try { Prepare(); } catch (Exception e) { DorsthTweaksPlugin.LogErrorOnce(e); }
+                try { if (Looks.Count > 0) DrawLooks(); else Prepare(); } catch (Exception e) { DorsthTweaksPlugin.LogErrorOnce(e); }
             }
         }
 
@@ -1087,13 +1086,11 @@ namespace DorsthTweaks
         /// While a map loads: every hitmarker picture redrawn for the current size and gap now, and the colors of
         /// their lines read, instead of on the first hit. A picture has to come back from the graphics card first:
         /// that is asked for here without waiting (GapKept.Request), and this runs again when the answers are in.
-        /// Made once per game and size, then reused.
+        /// Made once per game and size, then reused. now: they have to be there when this returns (a replay looks for them).
         /// </summary>
-        internal static void Prepare()
+        internal static void Prepare(bool now = false)
         {
             if (Hidden) return;
-            bool resize = Resized();
-            float gap = Gap;
             Common();
             // every hitmarker a gun or a projectile can show
             var markers = new HashSet<GameObject>();
@@ -1110,19 +1107,34 @@ namespace DorsthTweaks
                     if (marker != null) markers.Add(marker);
                 }
             }
-            PauseManager pm = PauseManager.Instance;
-            // one picture per sprite and size on screen
-            var done = new HashSet<long>();
+            Looks.Clear();
             foreach (GameObject marker in markers)
             {
                 Image img = marker.GetComponent<Image>();
                 var rt = marker.transform as RectTransform;
                 if (img == null || img.sprite == null || rt == null) continue;
-                float px = ScreenPx(pm != null ? pm.transform : null, rt.sizeDelta.x * marker.transform.localScale.x);
-                if (!done.Add(((long)img.sprite.GetInstanceID() << 16) ^ Mathf.RoundToInt(px))) continue;
+                var look = new KeyValuePair<Sprite, float>(img.sprite, rt.sizeDelta.x * marker.transform.localScale.x);
+                if (!Looks.Contains(look)) Looks.Add(look);
+            }
+            DrawLooks(now);
+        }
+
+        // the hitmarker pictures the last search found, and how wide each is (in UI units)
+        private static readonly List<KeyValuePair<Sprite, float>> Looks = new List<KeyValuePair<Sprite, float>>();
+
+        /// <summary>Has the pictures found before drawn for the settings as they are now, without searching for them again.</summary>
+        private static void DrawLooks(bool now = false)
+        {
+            if (Hidden) return;
+            PauseManager pm = PauseManager.Instance;
+            foreach (var look in Looks)
+            {
+                if (look.Key == null) continue;
                 // the color of its lines is read now too (asks for the picture if it isn't in yet)
-                GapKept.LineColor(img.sprite);
-                if (resize) GapKept.Get(img.sprite, Width, gap, Length, px);
+                GapKept.LineColor(look.Key);
+                if (!Resized()) continue;
+                float px = ScreenPx(pm != null ? pm.transform : null, look.Value);
+                if (now) GapKept.Get(look.Key, Width, Gap, Length, px); else GapKept.GetSoon(look.Key, Width, Gap, Length, px);
             }
         }
 
@@ -1235,9 +1247,20 @@ namespace DorsthTweaks
         }
 
 
+        /// <summary>
+        /// The redrawn picture on a hitmarker. A hit never waits for one to be drawn: until it is there, the one for
+        /// another size on screen is shown, or else the game's own (null).
+        /// </summary>
         internal static Made Apply(Image image, float width, float gap, float length, float px)
         {
-            Made made = Get(image.sprite, width, gap, length, px);
+            Sprite src = image.sprite;
+            Made made = Have(src, width, gap, length, px);
+            if (made == null)
+            {
+                GetSoon(src, width, gap, length, px);
+                // (Have left only the ones with this look)
+                if (src != null && Cache.TryGetValue(src, out List<Made> kept) && kept.Count > 0) made = kept[kept.Count - 1];
+            }
             if (made == null) return null;
             image.sprite = made.Sprite;
             // a bigger picture for longer lines: the box grows with it, to a whole number of screen pixels, so each
@@ -1250,31 +1273,71 @@ namespace DorsthTweaks
         /// <summary>The redrawn picture for this size, made now if it isn't yet. Null when it can't be made.</summary>
         internal static Made Get(Sprite src, float width, float gap, float length, float px)
         {
-            if (src == null || Failed.Contains(src)) return null;
-            // its pixels aren't in yet (asked for now if they weren't): the game's own picture until they are
-            if (!Ready(src)) return null;
-            if (!Cache.TryGetValue(src, out List<Made> kept)) Cache[src] = kept = new List<Made>();
-            DorsthTweaksPlugin.LineEnds ends = DorsthTweaksPlugin.HitmarkerEnds.Value;
+            Made made = Have(src, width, gap, length, px);
+            if (made != null || src == null || Failed.Contains(src) || !Ready(src)) return made;
+            try
+            {
+                Drawing d = Plan(src, width, gap, length, px, DorsthTweaksPlugin.HitmarkerEnds.Value);
+                Warp(d);
+                return Keep(Finish(d), src);
+            }
+            catch (Exception e) { Fail(src, e); return null; }
+        }
+
+        // pictures being drawn for the next hit
+        private static readonly List<Drawing> Coming = new List<Drawing>();
+
+        /// <summary>The same, drawn beside the game (another processor core): it is there a few frames later.</summary>
+        internal static void GetSoon(Sprite src, float width, float gap, float length, float px)
+        {
+            if (Have(src, width, gap, length, px) != null || src == null || Failed.Contains(src) || !Ready(src)) return;
+            try { Coming.Add(Start(Plan(src, width, gap, length, px, DorsthTweaksPlugin.HitmarkerEnds.Value))); }
+            catch (Exception e) { Fail(src, e); }
+        }
+
+        /// <summary>Keeps the pictures that are done, every frame.</summary>
+        internal static void TakeDrawn()
+        {
+            for (int i = Coming.Count - 1; i >= 0; i--)
+            {
+                Drawing d = Coming[i];
+                if (!d.Work.IsCompleted) continue;
+                Coming.RemoveAt(i);
+                // drawn for settings that changed since, already there, or its picture is gone
+                if (d.Src == null || d.Ends != DorsthTweaksPlugin.HitmarkerEnds.Value || d.Width != Hitmarkers.Width || d.Gap != Hitmarkers.Gap || d.Length != Hitmarkers.Length || Have(d.Src, d.Width, d.Gap, d.Length, d.Px) != null) continue;
+                try { Keep(Finish(d), d.Src); }
+                catch (Exception e) { Fail(d.Src, e); }
+            }
+        }
+
+        private static void Fail(Sprite src, Exception e)
+        {
+            Failed.Add(src);
+            DorsthTweaksPlugin.Log.LogWarning("Couldn't resize the hitmarker picture, it keeps its size. (" + e.Message + ")");
+        }
+
+        // the kept picture for this size, or null. Ones for another look than the settings ask for now (or whose
+        // picture is gone) go, a second from now
+        private static Made Have(Sprite src, float width, float gap, float length, float px)
+        {
+            if (src == null || !Cache.TryGetValue(src, out List<Made> kept)) return null;
             Made made = null;
             for (int i = kept.Count - 1; i >= 0; i--)
             {
                 Made was = kept[i];
-                // another look than the settings ask for now (or its picture is gone): it goes, a second from now
-                if (!Fits(was, width, gap, length) || was.Ends != ends)
+                if (!Fits(was, width, gap, length) || was.Ends != DorsthTweaksPlugin.HitmarkerEnds.Value)
                 {
                     kept.RemoveAt(i);
                     Doom(was);
                 }
                 else if (Mathf.Abs(was.Px - px) <= 0.5f) made = was;
             }
-            if (made != null) return made;
-            try { made = Make(src, width, gap, length, px, ends); }
-            catch (Exception e)
-            {
-                Failed.Add(src);
-                DorsthTweaksPlugin.Log.LogWarning("Couldn't resize the hitmarker picture, it keeps its size. (" + e.Message + ")");
-                return null;
-            }
+            return made;
+        }
+
+        private static Made Keep(Made made, Sprite src)
+        {
+            if (!Cache.TryGetValue(src, out List<Made> kept)) Cache[src] = kept = new List<Made>();
             kept.Add(made);
             if (kept.Count > 4)
             {
@@ -1292,33 +1355,47 @@ namespace DorsthTweaks
         /// <summary>Whether Sample can draw from this picture now: its pixels are in, and making one has not failed.</summary>
         internal static bool CanSample(Sprite src) { return src != null && src != _sampleFailed && Ready(src); }
 
-        /// <summary>The redrawn picture with these line ends, made now if it isn't yet. Null when it can't be made.</summary>
+        /// <summary>
+        /// The redrawn picture with these line ends. It is drawn beside the game (another processor core), so a slider
+        /// that moves does not hold the game up: until the new one is done, a few frames, it gives the one before it.
+        /// Null when there is none yet or it can't be made.
+        /// </summary>
         internal static Made Sample(Sprite src, DorsthTweaksPlugin.LineEnds ends, float width, float gap, float length, float px)
         {
             int i = (int)ends;
             if (!CanSample(src) || i < 0 || i >= Samples.Length) return null;
             if (src != _samplesOf)
             {
-                for (int k = 0; k < Samples.Length; k++) Retire(k);
+                for (int k = 0; k < Samples.Length; k++) { Retire(k); SampleComing[k] = null; }
                 _samplesOf = src;
+            }
+            float now = Time.unscaledTime;
+            bool away = now - SampleAsked[i] > 0.25f;
+            SampleAsked[i] = now;
+            Drawing d = SampleComing[i];
+            if (d != null && d.Work.IsCompleted)
+            {
+                SampleComing[i] = null;
+                Retire(i);
+                try { Samples[i] = Finish(d); }
+                catch (Exception) { _sampleFailed = src; return null; }
             }
             Made was = Samples[i];
             if (was != null && Fits(was, width, gap, length) && Mathf.Abs(was.Px - px) <= 0.5f) return was;
-            // A slider being dragged changes the size every frame: a new picture is made at most 30 times a second, the
-            // one made last shown in between.
-            if (was != null && was.Sprite != null && Time.unscaledTime - _sampleMade < 1f / 30f) return was;
-            _sampleMade = Time.unscaledTime;
-            return MakeSample(i, src, ends, width, gap, length, px);
+            // not on screen a moment ago (a list that opens): a picture of an old size is not shown at all
+            if (away && was != null) { Retire(i); was = null; }
+            // at most 30 a second of each kind
+            if (SampleComing[i] == null && (was == null || now - SampleMade[i] >= 1f / 30f))
+            {
+                SampleMade[i] = now;
+                try { SampleComing[i] = Start(Plan(src, width, gap, length, px, ends)); }
+                catch (Exception) { _sampleFailed = src; return null; }
+            }
+            return was;
         }
 
-        private static float _sampleMade = -9f;
-
-        private static Made MakeSample(int i, Sprite src, DorsthTweaksPlugin.LineEnds ends, float width, float gap, float length, float px)
-        {
-            Retire(i);
-            try { return Samples[i] = Make(src, width, gap, length, px, ends); }
-            catch (Exception) { _sampleFailed = src; return null; }
-        }
+        private static readonly float[] SampleMade = new float[Samples.Length], SampleAsked = new float[Samples.Length];
+        private static readonly Drawing[] SampleComing = new Drawing[Samples.Length];
 
         private static void Retire(int i)
         {
@@ -1354,10 +1431,27 @@ namespace DorsthTweaks
 
         private static readonly Dictionary<Sprite, Measured> Measures = new Dictionary<Sprite, Measured>();
 
-        private static Made Make(Sprite src, float width, float gap, float length, float px, DorsthTweaksPlugin.LineEnds ends)
+        // A picture being drawn: what it is for, and its pixels. Warp only works with these, not with anything of the
+        // game, so it can run beside it.
+        private sealed class Drawing
         {
-            if (!Measures.TryGetValue(src, out Measured m)) Measures[src] = m = Measure(src);
-            return Draw(src, m, width, gap, length, px, ends);
+            public Sprite Src; public Measured M; public Color[] From;
+            public float Width, Gap, Length, Px; public DorsthTweaksPlugin.LineEnds Ends;
+            public int W, H; public float Scale, GrowX, GrowY, Pop;
+            public Color32[] Out; public Task Work;
+        }
+
+        private static Drawing Start(Drawing d) { d.Work = Task.Run(() => Warp(d)); return d; }
+
+        // Pixels of pictures that are done, used again for the next ones: a new set for every step of a slider was up to
+        // 600 KB each, 30 times a second, for the game's memory cleanup to stop the game over.
+        private static readonly List<Color32[]> Spare = new List<Color32[]>();
+
+        private static Color32[] Room(int size)
+        {
+            for (int i = 0; i < Spare.Count; i++)
+                if (Spare[i].Length >= size) { Color32[] room = Spare[i]; Spare.RemoveAt(i); return room; }
+            return new Color32[Mathf.NextPowerOfTwo(size)];
         }
 
         private static Measured Measure(Sprite src)
@@ -1411,8 +1505,9 @@ namespace DorsthTweaks
             return new Measured { W = w, H = h, Lines = lines };
         }
 
-        private static Made Draw(Sprite src, Measured m, float width, float gap, float length, float px, DorsthTweaksPlugin.LineEnds ends)
+        private static Drawing Plan(Sprite src, float width, float gap, float length, float px, DorsthTweaksPlugin.LineEnds ends)
         {
+            if (!Measures.TryGetValue(src, out Measured m)) Measures[src] = m = Measure(src);
             int w = m.W, h = m.H;
             Line[] lines = m.Lines;
 
@@ -1433,21 +1528,28 @@ namespace DorsthTweaks
             float scale = k * Fine;
             int sw = 2 * Mathf.CeilToInt(w * grow * k / 2f), sh = 2 * Mathf.CeilToInt(h * grow * k / 2f);
             int W = sw * Fine, H = sh * Fine;
-            float hx = W / (2f * scale), hy = H / (2f * scale);
-            return Finish(src, Warp(src, m, width, gap, length, W, H, scale, hx, hy, ends), W, H, scale, width, gap, length, px, ends, sw / (w * k), sh / (h * k), pop);
+            return new Drawing
+            {
+                Src = src, M = m, From = Read(src), Width = width, Gap = gap, Length = length, Px = px, Ends = ends,
+                W = W, H = H, Scale = scale, GrowX = sw / (w * k), GrowY = sh / (h * k), Pop = pop, Out = Room(W * H),
+            };
         }
 
-        private static Made Finish(Sprite src, Color32[] outPx, int W, int H, float scale, float width, float gap, float length, float px,
-            DorsthTweaksPlugin.LineEnds ends, float growX, float growY, float pop)
+        // the drawn pixels as a picture the game can show
+        private static Made Finish(Drawing d)
         {
+            if (d.Work != null && d.Work.IsFaulted) throw d.Work.Exception.GetBaseException();
             // no smaller versions (they blur it), left out of the game's texture quality limit
-            var tex = new Texture2D(W, H, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, name = src.name + " (DorsthTweaks)" };
+            var tex = new Texture2D(d.W, d.H, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, name = d.Src.name + " (DorsthTweaks)" };
             tex.ignoreMipmapLimit = true;
-            tex.SetPixels32(outPx);
+            Unity.Collections.NativeArray<Color32>.Copy(d.Out, 0, tex.GetRawTextureData<Color32>(), 0, d.W * d.H);
             tex.Apply(false, true);
-            Sprite sprite = Sprite.Create(tex, new Rect(0f, 0f, W, H), new Vector2(0.5f, 0.5f), src.pixelsPerUnit * scale);
+            if (Spare.Count < 8) Spare.Add(d.Out);
+            d.Out = null;
+            // a plain rectangle: the engine does not have to trace the lines
+            Sprite sprite = Sprite.Create(tex, new Rect(0f, 0f, d.W, d.H), new Vector2(0.5f, 0.5f), d.Src.pixelsPerUnit * d.Scale, 0, SpriteMeshType.FullRect);
             sprite.name = tex.name;
-            return new Made { Width = width, Gap = gap, Length = length, Px = px, Ends = ends, Sprite = sprite, GrowX = growX, GrowY = growY, Pop = pop };
+            return new Made { Width = d.Width, Gap = d.Gap, Length = d.Length, Px = d.Px, Ends = d.Ends, Sprite = sprite, GrowX = d.GrowX, GrowY = d.GrowY, Pop = d.Pop };
         }
 
         // the game's lines are slanted 45 degrees: along one, its pixels repeat every square root of 2
@@ -1458,15 +1560,19 @@ namespace DorsthTweaks
         /// length and width: every new pixel is read from where it was in the game's picture, so it keeps its exact
         /// look (fill, edge and all). Pixels much smaller on screen than the game's are averaged, so it stays smooth.
         /// </summary>
-        private static Color32[] Warp(Sprite src, Measured m, float width, float gap, float length, int W, int H, float scale, float hx, float hy, DorsthTweaksPlugin.LineEnds ends)
+        private static void Warp(Drawing d)
         {
-            int w = m.W, h = m.H;
-            Color[] px = Read(src);
+            Measured m = d.M;
+            DorsthTweaksPlugin.LineEnds ends = d.Ends;
+            float width = d.Width, gap = d.Gap, length = d.Length, scale = d.Scale;
+            int w = m.W, h = m.H, W = d.W, H = d.H;
+            float hx = W / (2f * scale), hy = H / (2f * scale);
+            Color[] px = d.From;
             if (ends >= DorsthTweaksPlugin.LineEnds.SolidDefault) { px = NoRim(px); ends -= DorsthTweaksPlugin.LineEnds.SolidDefault; }
             float cx = w / 2f, cy = h / 2f;
             int ss = Mathf.Clamp(Mathf.CeilToInt(1f / scale), 1, 4);
             bool spiked = ends == DorsthTweaksPlugin.LineEnds.Spiked, nail = ends == DorsthTweaksPlugin.LineEnds.Nail, squared = ends == DorsthTweaksPlugin.LineEnds.Squared;
-            var outPx = new Color32[W * H];
+            Color32[] outPx = d.Out;
             for (int y = 0; y < H; y++)
                 for (int x = 0; x < W; x++)
                 {
@@ -1481,6 +1587,8 @@ namespace DorsthTweaks
                             {
                                 Line l = m.Lines[q];
                                 float al = fx * l.U.x + fy * l.U.y, ac = fx * l.V.x + fy * l.V.y - l.Off;
+                                // well beside the line, where the game's picture is empty: most of the picture
+                                if (Mathf.Abs(ac) > (l.Half + 2.5f) * width) continue;
                                 float from = l.Inner + (al - l.Inner * gap) / length, u = (from - l.Inner) / (l.Outer - l.Inner), across = ac / (width * (spiked ? Taper(u) : nail ? Taper(1f - u) : 1f));
                                 bool end = false;
                                 if (squared)
@@ -1525,7 +1633,6 @@ namespace DorsthTweaks
                     float n = ss * ss;
                     outPx[y * W + x] = a > 0f ? new Color(r / a, g / a, b / a, a / n) : new Color(0f, 0f, 0f, 0f);
                 }
-            return outPx;
         }
 
         // The picture without its dark rim. The rim is black, so how bright a pixel is says how much of it is line: that
@@ -3198,7 +3305,7 @@ namespace DorsthTweaks
     // ==================================================================== warm up effects
 
     /// <summary>
-    /// Warm Up Effects. The first time the game shows an effect (a hit's impact, blood, the hitmarker) Unity loads its
+    /// Reduce VFX+, warming up effects. The first time the game shows an effect (a hit's impact, blood, the hitmarker) Unity loads its
     /// textures and the graphics card compiles its shaders, all in the frame of your first hit. Here that happens while a
     /// map loads: every gun's effect prefabs, the player's death effects and every gun and player model are drawn once on
     /// a small hidden camera far from the map (nothing shows on your screen, nothing is spawned in the game), each only
@@ -3270,7 +3377,7 @@ namespace DorsthTweaks
             // DorsthTweaks' own: the resized hitmarker pictures, made now instead of on the first hit (always, it's cheap)
             try { Hitmarkers.Prepare(); }
             catch (Exception e) { DorsthTweaksPlugin.LogErrorOnce(e); }
-            if (!DorsthTweaksPlugin.WarmUpEffects.Value) yield break;
+            if (!DorsthTweaksPlugin.Fewer) yield break;
             try
             {
                 // the effects guns and players make, the ones not done in an earlier map of this game
@@ -3633,7 +3740,7 @@ namespace DorsthTweaks
     // ==================================================================== reuse shot effects
 
     /// <summary>
-    /// Reduce Effects, reusing shot effects (and hiding bullet holes, in the same hook). Every surface a bullet hits
+    /// Reduce VFX+, reusing shot effects (and hiding bullet holes, in the same hook). Every surface a bullet hits
     /// makes an impact (10 or more for a shotgun shot) and every shot a muzzle flash, each a new object thrown away a
     /// moment later, which drops frames. Effects that end by themselves (CFX_AutoDestructShuriken) and are only
     /// particles, lights, light fades and sounds switch off when done instead, and the next one of that kind is that
@@ -3641,7 +3748,7 @@ namespace DorsthTweaks
     /// </summary>
     internal static class ShotEffects
     {
-        private static readonly Func<bool> On = () => DorsthTweaksPlugin.ReduceEffects.Value;
+        private static readonly Func<bool> On = () => DorsthTweaksPlugin.Fewer;
         private const int MaxKept = 48;
 
         private static readonly HashSet<Type> Safe = new HashSet<Type>
@@ -3669,7 +3776,6 @@ namespace DorsthTweaks
                 typeof(ShotEffects), "MakePrefix", "MakePostfix", On);
             GameHook.Add(typeof(UnityEngine.Object), "Instantiate", new[] { typeof(UnityEngine.Object), typeof(Vector3), typeof(Quaternion), typeof(Transform) },
                 typeof(ShotEffects), "MakeUnderPrefix", "MakePostfix", On);
-            DorsthTweaksPlugin.ReduceEffects.SettingChanged += (sender, args) => GameHook.RefreshAll();
             Scenes.Loaded += (scene, mode) => Forget();
             Host.Add<GatherClock>();
         }
@@ -3921,7 +4027,7 @@ namespace DorsthTweaks
     /// <summary>
     /// The prefabs the game's scripts point to (impacts, muzzle flashes, explosions, dust, death effects): every
     /// GameObject or GameObject[] field of a game script that holds a prefab, not something in a scene. Gathered once
-    /// per map on first use, for Reduce Effects and Warm Up Effects alike, instead of each scanning on its own.
+    /// per map on first use, for ShotEffects, Effects and WarmUp alike, instead of each scanning on its own.
     /// </summary>
     internal static class EffectPrefabs
     {
@@ -3997,7 +4103,7 @@ namespace DorsthTweaks
     // ==================================================================== reduce effects (all but the reused shots)
 
     /// <summary>
-    /// Reduce Effects, the removals (reusing shot effects is ShotEffects):
+    /// Reduce VFX+, the removals (reusing shot effects is ShotEffects):
     ///  - slide dust and a dropped gun's despawn puff aren't made (skipped on your client only, the game still tells everyone);
     ///  - the lights inside effect prefabs are off, and the scripts that fade or flicker them stop; fires burn at a steady light;
     ///  - light shafts (volumetric beams and their dust) and lens flares on maps are off;
@@ -4008,7 +4114,7 @@ namespace DorsthTweaks
     /// </summary>
     internal static class Effects
     {
-        private static readonly Func<bool> On = () => DorsthTweaksPlugin.ReduceEffects.Value;
+        private static readonly Func<bool> On = () => DorsthTweaksPlugin.Fewer;
 
         // every post-processing effect but color grading (the game's brightness setting is color grading, so it stays):
         // looks, and auto exposure (the eye adjusting to light and dark)
@@ -4086,7 +4192,7 @@ namespace DorsthTweaks
                     GameHook.Add(t, "KillShockWave", Type.EmptyTypes, me, null, "KillPostfix", On);
             // each player's camera has its own post-processing: dealt with as the player is made, no scene search
             DorsthTweaksPlugin.Harmony.Patch(DorsthTweaksPlugin.Target(typeof(FirstPersonController), "Awake___UserLogic"), null, DorsthTweaksPlugin.Patch(me, "PlayerPostfix"));
-            DorsthTweaksPlugin.OnChange(DorsthTweaksPlugin.ReduceEffects, () => { Quality.Apply(); Apply(); });
+            DorsthTweaksPlugin.OnFewer(() => { Quality.Apply(); Apply(); });
             Scenes.Loaded += (scene, mode) =>
             {
                 // (not for FishNet's holder scene, which loads along with every map)
@@ -4522,7 +4628,7 @@ namespace DorsthTweaks
     // Players (their arms, bodies and hitboxes) and weapons (blade trails, muzzle flashes) are never touched. All of it goes back when the setting is turned off.
     internal static class Perf
     {
-        private static bool On() { return DorsthTweaksPlugin.ReduceEffects.Value; }
+        private static bool On() { return DorsthTweaksPlugin.Fewer; }
 
         private static readonly HashSet<Animator> Culled = new HashSet<Animator>();
         private static readonly HashSet<ParticleSystemRenderer> ParticlesOff = new HashSet<ParticleSystemRenderer>();
@@ -4549,7 +4655,7 @@ namespace DorsthTweaks
         {
             GameHook.Add(typeof(PP.PostProcessLayer), "OnPreCull", null, typeof(Perf), "PreCull", null, NoPost);
             DorsthTweaksPlugin.OnChange(DorsthTweaksPlugin.NoPostProcessing, Small);
-            DorsthTweaksPlugin.OnChange(DorsthTweaksPlugin.ReduceEffects, () => { if (On()) Scan(); else Restore(); });
+            DorsthTweaksPlugin.OnFewer(() => { if (On()) Scan(); else Restore(); });
             Scenes.Loaded += (scene, mode) =>
             {
                 RayMaterial.Clear();
@@ -4682,7 +4788,7 @@ namespace DorsthTweaks
     }
 
     /// <summary>
-    /// Unity's quality settings on top of the game's own: Reduce Effects turns off real time shadows, MSAA and
+    /// Unity's quality settings on top of the game's own: Reduce VFX+ turns off real time shadows, MSAA and
     /// the reflection probes that redraw while you play.
     /// The game's values are kept and put back when a setting goes off. When the game
     /// sets a new quality level (its own setting), those are its values now and these go on top again.
@@ -4740,7 +4846,7 @@ namespace DorsthTweaks
 
         internal static void Apply()
         {
-            bool reduce = DorsthTweaksPlugin.ReduceEffects.Value;
+            bool reduce = DorsthTweaksPlugin.Fewer;
             if (!_saved)
             {
                 // the game's own values, what everything goes back to
@@ -5115,16 +5221,16 @@ namespace DorsthTweaks
     // ==================================================================== rain and static textures
 
     /// <summary>
-    /// Disable Rain: rain is particle effects placed in the map (no code of its own), found by name ("Rain", "VFX_Rain",
+    /// Reduce VFX+, rain: it is particle effects placed in the map (no code of its own), found by name ("Rain", "VFX_Rain",
     /// "HeavyRain", not "Terrain" or "Train") and switched off with its sounds when a map loads.
     ///
-    /// Static Textures: in maps, animated materials get their speed settings zeroed, the water scripts stop, the water drops
+    /// Reduce VFX+, still textures: in maps, animated materials get their speed settings zeroed, the water scripts stop, the water drops
     /// its reflection and refraction cameras (each one renders the scene again every frame, which is where most of the FPS
     /// comes from), light beam noise and the sky stop. All of it comes back when it's turned off.
     /// </summary>
     internal static class World
     {
-        private static readonly Func<bool> Textures = () => DorsthTweaksPlugin.StaticTextures.Value;
+        private static readonly Func<bool> Textures = () => DorsthTweaksPlugin.Fewer;
 
         private struct BeamNoise
         {
@@ -5151,10 +5257,10 @@ namespace DorsthTweaks
             GameHook.Add(typeof(PlanarReflection), "WaterTileBeingRendered", null, me, "Skip", null, Textures);
             GameHook.Add(typeof(Wobble), "Update", null, me, "Skip", null, Textures);
             GameHook.Add(typeof(DF_SkyRotation), "Update", null, me, "SkyPrefix", null,
-                () => DorsthTweaksPlugin.StaticTextures.Value || DorsthTweaksPlugin.ReduceUIAnimations.Value);
+                () => DorsthTweaksPlugin.Fewer || DorsthTweaksPlugin.ReduceUIAnimations.Value);
 
-            DorsthTweaksPlugin.OnChange(DorsthTweaksPlugin.StaticTextures, ApplyTextures);
-            DorsthTweaksPlugin.OnChange(DorsthTweaksPlugin.DisableRain, ApplyRain);
+            DorsthTweaksPlugin.OnFewer(ApplyRain);
+            DorsthTweaksPlugin.OnFewer(ApplyTextures);
             Scenes.Loaded += OnSceneLoaded;
             SceneManager.activeSceneChanged += (previous, now) =>
             {
@@ -5171,7 +5277,7 @@ namespace DorsthTweaks
 
         private static bool Skip() { return false; }
 
-        /// <summary>The active scene's sky stands still: in the menus with Reduce UI Animations, in maps with Static Textures.</summary>
+        /// <summary>The active scene's sky stands still: in the menus with Reduce UI Animations, in maps with Reduce VFX+.</summary>
         internal static void StillSky()
         {
             Scene active = SceneManager.GetActiveScene();
@@ -5183,7 +5289,7 @@ namespace DorsthTweaks
 
         private static bool SkyPrefix()
         {
-            return !(Scenes.InMainMenu() ? DorsthTweaksPlugin.ReduceUIAnimations.Value : DorsthTweaksPlugin.StaticTextures.Value);
+            return !(Scenes.InMainMenu() ? DorsthTweaksPlugin.ReduceUIAnimations.Value : DorsthTweaksPlugin.Fewer);
         }
 
         private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
@@ -5191,7 +5297,7 @@ namespace DorsthTweaks
             try
             {
                 if (Scenes.IsMenu(scene)) return;
-                if (DorsthTweaksPlugin.DisableRain.Value) RemoveRain(scene);
+                if (DorsthTweaksPlugin.Fewer) RemoveRain(scene);
                 if (!Textures()) return;
                 StillTextures(scene);
             }
@@ -5266,7 +5372,7 @@ namespace DorsthTweaks
 
         private static void ApplyRain()
         {
-            if (DorsthTweaksPlugin.DisableRain.Value)
+            if (DorsthTweaksPlugin.Fewer)
             {
                 RemoveRain(null);
                 return;

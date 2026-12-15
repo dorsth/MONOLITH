@@ -6,6 +6,9 @@
 - Effects: Hide bodies and No blood are gone. The switches under them are their own, and all five are on by default. Your settings carry over.
 - Menu: the Hitmarker style row no longer changes the first time you open the menu.
 - Reduce VFX+: platforms that fall during a round come back the next round again. Animated parts of a map you can stand on or hit keep moving while off screen.
+- Hitmarkers: a hit never waits for the hitmarker to be drawn.
+- Reduce VFX+: cleanup. Nothing changes in game.
+- Menu: dragging a slider or a popup is smoother. Settings are saved when you let go of a slider.
 - Menu: shorter descriptions.
 - Hitmarkers: Line ends is now Hitmarker style.
 - Hitmarkers: Spiked is new: each line starts round, then tapers to a point.
