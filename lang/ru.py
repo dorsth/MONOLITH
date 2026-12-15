@@ -154,8 +154,7 @@ T = [
 # ---- profiles
 ('Presets', 'Пресеты', 'L50'), ('Saved', 'Сохранённые', 'L50'),
 ('Credits', 'Благодарности', 'L50'), ('Menu', 'Меню', 'L52'),
-('Menu inspired by the STRAFTAT theme for Far Manager by klammvs.', 'Меню по теме STRAFTAT для Far Manager от klammvs.', 'info'), ('Menu font', 'Шрифт меню', 'L52'),
-('Inconsolata LGC by Raph Levien, Dimosthenis Kaponis and MihailJP.', 'Inconsolata LGC, авторы: Raph Levien, Dimosthenis Kaponis и MihailJP.', 'info'), ('Slide timer', 'Таймер подката', 'L52'),
+('Menu inspired by the STRAFTAT theme for Far Manager by klammvs.', 'Меню по теме STRAFTAT для Far Manager от klammvs.', 'info'), ('Slide timer', 'Таймер подката', 'L52'),
 ('Slide cooldown timer based on MovementPro by Glizzmn.', 'Таймер подката основан на MovementPro от Glizzmn.', 'info'),
 ('No blood was originally made by scream.', 'Без крови изначально сделал scream.', 'info'), ('Interaction prompts', 'Подсказки взаимодействия', 'L52'),
 ('Interaction prompt tweaks were originally made by clodcan.', 'Настройки подсказок взаимодействия изначально сделал clodcan.', 'info'), ('Weapon outlines', 'Обводка оружия', 'L52'),

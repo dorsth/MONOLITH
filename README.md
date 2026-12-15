@@ -55,7 +55,6 @@ Press F2 in game to open the menu.
 ## Credits
 
 - [klammvs](https://github.com/vsklamm) - made the STRAFTAT theme for [Far Manager](https://www.farmanager.com/) that inspired the menu.
-- Raph Levien, Dimosthenis Kaponis and [MihailJP](https://github.com/MihailJP) - made [Inconsolata LGC](https://github.com/MihailJP/Inconsolata-LGC), the menu's font.
 - Glizzmn - made MovementPro, which the slide cooldown timer is based on.
 - scream - made the first No Blood mod.
 - clodcan - made the first prompt and weapon outline tweaks.
@@ -64,4 +63,4 @@ Press F2 in game to open the menu.
 
 ## License
 
-Minimal Viewmodels Reborn and the Mod Menu API are MIT too. The menu's font, Inconsolata LGC, is under the SIL Open Font License 1.1. Their license texts are next to MONOLITH.dll.
+Minimal Viewmodels Reborn and the Mod Menu API are MIT too. Their license texts are next to MONOLITH.dll.
