@@ -59,9 +59,6 @@ namespace ViewmodelTweaks
         private const string ModMenuGuid = "kestrel.straftat.modmenu";
 
         internal static ManualLogSource Log;
-        internal static ConfigEntry<bool> Detail;
-        // what One Camera does, for measuring: only with Detailed Log on
-        internal static void Note(string s) { if (Detail != null && Detail.Value) Log.LogInfo(s); }
         // This mod's code runs every frame and inside the game's own methods: a problem is written once, not every frame.
         private static readonly HashSet<string> Said = new HashSet<string>();
         internal static void WarnOnce(string s) { if (Said.Count < 32 && Said.Add(s)) Log.LogWarning(s); }
@@ -194,7 +191,6 @@ namespace ViewmodelTweaks
             {
                 // a new player (a new round): find its cameras again
                 if (_posed) Unpose();
-                ModeReport();
                 LooseClear();
                 _second = second; _oneOn = false;
                 Transform parent = second.transform.parent;
@@ -220,7 +216,7 @@ namespace ViewmodelTweaks
                     _loopBroken = true;
                     Log.LogWarning("One Camera: Unity's frame loop is not built as expected. Your weapon is still drawn right, your arms can be the wrong size.");
                 }
-                if (!_oneOn) { _oneOn = true; Note("One Camera on: the main camera draws your weapon and arms; the second camera only comes on while a loose effect of a weapon is showing."); }
+                _oneOn = true;
             }
             else if (_oneOn || _hooked)
             {
@@ -230,12 +226,10 @@ namespace ViewmodelTweaks
                 if (_oneOn)
                 {
                     _oneOn = false; _two = false;
-                    ModeReport();
                     LooseClear();
                     if (_main != null) _main.cullingMask &= ~_heldLayerBit;
                     // the second camera, its place and its FOV back as the general settings say (and a weapon's own on top, next frame)
                     try { View.Apply(); } catch (Exception e) { WarnOnce("One Camera, switching off: " + e.Message); }
-                    Note("One Camera off: the second camera draws your weapon again.");
                 }
             }
         }
@@ -332,7 +326,7 @@ namespace ViewmodelTweaks
         private static readonly Dictionary<Type, FieldInfo[]> _effectFields = new Dictionary<Type, FieldInfo[]>();
         private static readonly HashSet<int> _markedFx = new HashSet<int>();
         private static readonly OwnLoose[] _born = new OwnLoose[64], _loose = new OwnLoose[64];
-        private static int _bornCount, _looseCount, _framesOne, _framesTwo;
+        private static int _bornCount, _looseCount;
         private static bool _two;
         private static readonly List<Renderer> _rends = new List<Renderer>();
 
@@ -381,14 +375,11 @@ namespace ViewmodelTweaks
             if (_markedFx.Add(prefab.GetInstanceID()) && prefab.GetComponent<OwnLoose>() == null) prefab.AddComponent<OwnLoose>();
         }
 
-        private static readonly HashSet<string> _hidSaid = new HashSet<string>();
         private static void HideNow(GameObject go)
         {
             go.GetComponentsInChildren(true, _rends);
-            int n = _rends.Count;
-            for (int r = 0; r < n; r++) _rends[r].enabled = false;
+            for (int r = 0; r < _rends.Count; r++) _rends[r].enabled = false;
             _rends.Clear();
-            if (_hidSaid.Count < 40 && _hidSaid.Add(go.name)) Note("One Camera: your weapon's effect " + Weapons.Bare(go.name) + " is not drawn (" + n + " parts).");
         }
 
         // ---- Particle effects that are part of the weapon you hold (the Prophet has one at its muzzle, always on)
@@ -426,33 +417,20 @@ namespace ViewmodelTweaks
         {
             if (weapon == null) return;
             weapon.GetComponentsInChildren(false, _partBuf);
-            int n = 0;
             for (int i = 0; i < _partBuf.Count; i++)
             {
                 ParticleSystemRenderer p = _partBuf[i];
                 if (p == null || !p.enabled) continue;
-                n++;
                 if (hide) { p.enabled = false; _heldParts.Add(p); }
+                else _heldFx = true;
             }
             _partBuf.Clear();
-            if (n == 0) return;
-            if (!hide) _heldFx = true;
-            string name = Weapons.Bare(weapon.name);
-            if (_hidSaid.Count < 40 && _hidSaid.Add("held " + name))
-                Note("One Camera: " + name + " has " + n + " particle effect" + (n == 1 ? "" : "s") + " of its own; " + (hide ? "not drawn while you hold it." : "the second camera stays on while you hold it."));
         }
 
         private static void LooseClear()
         {
             Array.Clear(_born, 0, _born.Length); Array.Clear(_loose, 0, _loose.Length);
             _bornCount = 0; _looseCount = 0;
-        }
-
-        private static void ModeReport()
-        {
-            int n = _framesOne + _framesTwo;
-            if (n > 600) Note("One Camera: of the last " + n + " frames, " + (100f * _framesTwo / n).ToString("0.0") + "% needed the second camera (a weapon effect was showing, or a melee weapon was in your hands).");
-            _framesOne = 0; _framesTwo = 0;
         }
 
         // once a frame, after the last script: which camera draws the weapon this frame, then the trails for that
@@ -518,7 +496,6 @@ namespace ViewmodelTweaks
             bool has = (main.cullingMask & held) != 0;
             if (has == two) main.cullingMask = two ? (main.cullingMask & ~held) : (main.cullingMask | held);
             _two = two;
-            if (two) _framesTwo++; else _framesOne++;
         }
 
         // ---- Your own bullet trails under One Camera
@@ -702,7 +679,6 @@ namespace ViewmodelTweaks
             // in MONOLITH only MONOLITH says it loaded, so the line shows once
             Log.LogInfo(Name + " " + Version + " loaded. Dorsth was here.");
 #endif
-            Detail = Config.Bind("Internal", "Detailed Log", false, "Writes what One Camera does to the log (for measuring). Off: only problems are written.");
             for (int i = 1; i <= MaxSlots; i++)
             {
                 string s = "Weapon " + i;
@@ -729,7 +705,7 @@ namespace ViewmodelTweaks
 #if !DORSTH_BUNDLE
             FromOldName(new ConfigDefinition("Experimental", "One Camera Hides Weapon Effects"), HideEffects);
 #endif
-            // switched at once, not on the next frame: whoever flips the setting (the benchmark does) can rely on the cameras being as it says
+            // switched at once, not on the next frame: whoever flips the setting can rely on the cameras being as it says
             OneCamera.SettingChanged += (s, e) => { try { SyncOneCamera(); } catch (Exception x) { Log.LogWarning("One Camera: " + x.Message); } };
             // a changed setting is on the camera and the arms at once; a weapon's own values go back on top the next frame
             Config.SettingChanged += (s, e) =>
@@ -794,7 +770,7 @@ namespace ViewmodelTweaks
         {
             // never left posed past a frame (the camera was switched off while it drew, an error in another mod's hook)
             if (_posed) Unpose();
-            // another mod (or the diagnostics) put Unity's frame loop back without this mod's steps: in again, a few times at most
+            // another mod put Unity's frame loop back without this mod's steps: in again, a few times at most
             if (_oneOn && _loopIn)
             {
                 if (_poseFrame >= Time.frameCount - 1) _loopTries = 0;

@@ -14,6 +14,7 @@
 - Menu: sliders of other mods with very large numbers no longer jump to the wrong end.
 - Menu: the help of No recoil recovery is in Russian too.
 - Ultimate Tweaks: the test setting GC Between Takes is gone. It was off by default, and it made a longer stutter at the countdown and when you die.
+- The hidden test setting Detailed Log and the code for testing are gone.
 - Cleanup. Nothing changes in game.
 - Menu: dragging a slider or a popup is smoother. Settings are saved when you let go of a slider.
 - Menu: shorter descriptions.

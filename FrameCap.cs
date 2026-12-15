@@ -21,7 +21,6 @@
 //  * Off: nothing is left in the game's frame (the step is taken out of Unity's player loop).
 // No garbage per frame: the clock, a few numbers, and calls into Windows and Unity.
 // It only sets when the next frame starts, as the game's own cap does: nothing about shooting, damage or what is sent changes.
-// Measuring it: Ultimate Diag's benchmark prints the frame pacing (spread, frames off the average) for a run with it on or off.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

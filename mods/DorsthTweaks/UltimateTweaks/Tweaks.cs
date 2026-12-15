@@ -4,7 +4,7 @@
 // hear, hit registration, damage, or what is sent to other players.
 // Forward rendering (with the depth picture kept) and the soft fill light come with DorsthTweaks' No Post-Processing;
 // switching the post-processing layers off is DorsthTweaks' own code.
-// Every tweak has a name, so a benchmark (Ultimate Diag) can run them one by one through Test(); that is never saved.
+// What each tweak does and what it measured, by name: ULTIMATE-TWEAKS.md.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -26,17 +26,12 @@ namespace UltimateTweaks
         internal static ManualLogSource L; internal static TweaksPlugin I;
         /// DorsthTweaks' "Ultimate Tweaks" setting.
         internal static ConfigEntry<bool> Master;
-        /// Benchmarks only (Ultimate Diag, by reflection through Test). Empty = normal; "none" = every tweak off; tweak names
-        /// joined with '+' = only those; "tier:Safe" / "tier:Experimental" / "tier:All". Never saved.
-        internal static string Solo = "";
-        static readonly Dictionary<string, string> tierOf = new Dictionary<string, string>();
 
         // live state read by the patches (plain statics: cheapest possible check)
-        internal static ulong GcStepNs = 250000;   // 0.25 ms a frame for the garbage collector (the game's own is 3 ms)
-        internal static bool FadedLines, KillCamText, LineMatOne, ArcPath, WeaponLayer, GuiNoLayout, FovReuse, SvNoSearch, OtherArcs, FovPile, MycPoll, ItemNameOn, SceneNameOn, HudText, LobbyRowsLate, DecalSmall, MouseEventsOff, CrosshairFix, LobbyThrottle, SteamCheckThrottle, PreviewDollIdle, Plain, Forward, OwnTagCanvasOff, KillCamLean, KillCamNoOne, WeaponInputCopyOff, DeadInputOff, DeadNetOff, GcSteps, VoiceOffThread, PreCompileOn, JobLimit, TrickLine, GunScan, PinOn;
-        /// Worker threads with JobWorkerLimit. A benchmark can try others through Test("jobworkers", n).
-        internal static int JobCount = 2;
-        internal static float LobbyInterval = 0.2f;   // the lobby list is rebuilt 5 times a second during a match
+        internal static bool On, NoPost;   // Ultimate Tweaks; No Post-Processing, which brings forward rendering and the soft fill light
+        internal const ulong GcStepNs = 250000;   // 0.25 ms a frame for the garbage collector (the game's own is 3 ms)
+        internal const int JobCount = 2;   // worker threads
+        internal const float LobbyInterval = 0.2f;   // the lobby list is rebuilt 5 times a second during a match
         internal static bool InMenu = true;
 
         /// Called by DorsthTweaks once its settings are bound.
@@ -44,20 +39,6 @@ namespace UltimateTweaks
         {
             Master = master; L = log;
             host.AddComponent<TweaksPlugin>();
-        }
-
-        /// For Ultimate Diag (by reflection): "solo" = see Solo; "jobworkers" = the worker threads with JobWorkerLimit.
-        /// Returns null when done, otherwise what was wrong.
-        public static string Test(string key, string value)
-        {
-            switch ((key ?? "").ToLowerInvariant())
-            {
-                case "solo": Solo = value ?? ""; break;
-                case "jobworkers": int n; if (!int.TryParse(value, out n)) return "jobworkers needs a number"; JobCount = n; break;
-                default: return "unknown key " + key;
-            }
-            if (I != null) I.Refresh();
-            return null;
         }
 
         // Plugins that load after this one are not there yet in Awake; Start runs when all of them are.
@@ -71,16 +52,6 @@ namespace UltimateTweaks
         void Awake()
         {
             I = this;
-            // What each tweak does and what it measured: ULTIMATE-TWEAKS.md. The tier only matters to a benchmark (Test).
-            foreach (string n in new[]
-            {
-                "FadedLinesEndEarly", "NoMouseEvents", "CrosshairFix", "LobbyListThrottle", "SteamRunningCheckThrottle", "PreviewDollIdle",
-                "OwnNameTagCanvasOff", "KillCamLean", "WeaponNoInputCopy", "DeadInputCallbacks", "TrickShotLineNoGarbage", "GunSoundsNoScanInPlay",
-                "DecalSmallBuffers", "ItemNameNoGarbage", "SceneNameNoGarbage", "HudNumbersNoGarbage", "LobbyRowsNotInPlay", "MyceliumPollRate",
-                "OtherArcsAtScreenRate", "FovTweensNoPileUp", "SpawnViewerNoSearch", "WeaponLayerNoGarbage", "OnGuiNoLayout", "FovTweensReuse",
-                "ArcPathNoGarbage", "ExplosionLinesOneMaterial", "KillCamNoGarbage", "KillCamNoOneAlive", "DeadNetworkObjects", "GcSmallSteps", "MainThreadPin"
-            }) tierOf[n] = "Safe";
-            foreach (string n in new[] { "PreCompile", "VoiceKeyOffThread", "JobWorkerLimit" }) tierOf[n] = "Experimental";
             Master.SettingChanged += (s, e) => Refresh();
             DorsthTweaks.DorsthTweaksPlugin.NoPostProcessing.SettingChanged += (s, e) => Refresh();
             SceneManager.sceneLoaded += (sc, m) => { Keeper.SceneLoaded(sc); Keeper.Dirty = true; }; SceneManager.sceneUnloaded += sc => { Keeper.SceneUnloaded(sc); };
@@ -90,35 +61,12 @@ namespace UltimateTweaks
             SceneManager.activeSceneChanged += (a, b) => { InMenu = b.name == "MainMenu"; Keeper.Dirty = true; };
             InMenu = SceneManager.GetActiveScene().name == "MainMenu";
             Refresh();
-            DorsthTweaks.DorsthTweaksPlugin.Note("Ultimate Tweaks " + (Master.Value ? "on: " + string.Join(", ", tierOf.Keys.Where(Active).ToArray()) : "off"));
-        }
-
-        bool Active(string name)
-        {
-            string s = (Solo ?? "").Trim(), tier = tierOf[name];
-            if (s.Length == 0) return Master.Value;
-            if (s.Equals("none", StringComparison.OrdinalIgnoreCase)) return false;
-            foreach (var raw in s.Split('+'))
-            {
-                string x = raw.Trim();
-                if (x.StartsWith("tier:", StringComparison.OrdinalIgnoreCase)) { string t = x.Substring(5); if (t.Equals("All", StringComparison.OrdinalIgnoreCase) || t.Equals(tier, StringComparison.OrdinalIgnoreCase)) return true; }
-                else if (x.Equals(name, StringComparison.OrdinalIgnoreCase)) return true;
-            }
-            return false;
         }
 
         internal void Refresh()
         {
-            // DorsthTweaks' No Post-Processing brings forward rendering and the soft fill light (0.1, matte)
-            Plain = Forward = DorsthTweaks.DorsthTweaksPlugin.NoPostProcessing.Value;
-            MouseEventsOff = Active("NoMouseEvents"); CrosshairFix = Active("CrosshairFix"); LobbyThrottle = Active("LobbyListThrottle"); SteamCheckThrottle = Active("SteamRunningCheckThrottle");
-            PreviewDollIdle = Active("PreviewDollIdle"); OwnTagCanvasOff = Active("OwnNameTagCanvasOff"); JobLimit = Active("JobWorkerLimit");
-            KillCamLean = Active("KillCamLean"); KillCamNoOne = Active("KillCamNoOneAlive"); WeaponInputCopyOff = Active("WeaponNoInputCopy"); DeadInputOff = Active("DeadInputCallbacks"); DeadNetOff = Active("DeadNetworkObjects");
-            TrickLine = Active("TrickShotLineNoGarbage"); GunScan = Active("GunSoundsNoScanInPlay");
-            DecalSmall = Active("DecalSmallBuffers"); MycPoll = Active("MyceliumPollRate"); OtherArcs = Active("OtherArcsAtScreenRate"); FovPile = Active("FovTweensNoPileUp"); SvNoSearch = Active("SpawnViewerNoSearch"); WeaponLayer = Active("WeaponLayerNoGarbage"); ArcPath = Active("ArcPathNoGarbage"); LineMatOne = Active("ExplosionLinesOneMaterial"); FadedLines = Active("FadedLinesEndEarly"); KillCamText = Active("KillCamNoGarbage"); GuiNoLayout = Active("OnGuiNoLayout"); FovReuse = Active("FovTweensReuse") && FovPile; Patches.GuiLayoutRefresh();
-            ItemNameOn = Active("ItemNameNoGarbage"); SceneNameOn = Active("SceneNameNoGarbage"); HudText = Active("HudNumbersNoGarbage"); LobbyRowsLate = Active("LobbyRowsNotInPlay");
-            PinOn = Active("MainThreadPin");
-            GcSteps = Active("GcSmallSteps"); VoiceOffThread = Active("VoiceKeyOffThread"); PreCompileOn = Active("PreCompile"); Patches.PreCompile();
+            On = Master.Value; NoPost = DorsthTweaks.DorsthTweaksPlugin.NoPostProcessing.Value;
+            Patches.GuiLayoutRefresh(); Patches.PreCompile();
             Keeper.Dirty = true;
         }
     }
@@ -138,7 +86,7 @@ namespace UltimateTweaks
         /// FPS and nothing in the 1% lows, cost a 4 to 5 ms frame when it came on, and needed a complete list of what uses the picture.
         internal void Depth()
         {
-            if (TweaksPlugin.Forward)
+            if (TweaksPlugin.NoPost)
             {
                 for (int i = 0; i < camPaths.Count; i++)
                 {
@@ -190,7 +138,7 @@ namespace UltimateTweaks
             // takes stay held by this list
             if (full) { MouseEvents(); JobWorkers(); GcSteps(); Fullbright.Refresh(); camPaths.RemoveAll(kv => !kv.Key); }
             // ---- forward rendering: comes with DorsthTweaks' No Post-Processing
-            if (TweaksPlugin.Forward) { foreach (var c in Camera.allCameras) if (WorldCamera(c) && c.actualRenderingPath == RenderingPath.DeferredShading) { camPaths.Add(new KeyValuePair<Camera, RenderingPath>(c, c.renderingPath)); c.renderingPath = RenderingPath.Forward; } }
+            if (TweaksPlugin.NoPost) { foreach (var c in Camera.allCameras) if (WorldCamera(c) && c.actualRenderingPath == RenderingPath.DeferredShading) { camPaths.Add(new KeyValuePair<Camera, RenderingPath>(c, c.renderingPath)); c.renderingPath = RenderingPath.Forward; } }
             else if (camPaths.Count > 0) { foreach (var kv in camPaths) if (kv.Key) kv.Key.renderingPath = kv.Value; camPaths.Clear(); }
             if (camPaths.Count > 32) camPaths.RemoveAll(kv => kv.Key == null);   // cameras of players long gone (one more at every spawn)
             Depth();
@@ -198,41 +146,41 @@ namespace UltimateTweaks
             OwnTag();
         }
 
-        // ---- Safe: the garbage collector's allowance per frame
+        // ---- the garbage collector's allowance per frame
         static ulong gcOrig; static bool gcSet;
         void GcSteps()
         {
-            if (TweaksPlugin.GcSteps && UnityEngine.Scripting.GarbageCollector.isIncremental)
+            if (TweaksPlugin.On && UnityEngine.Scripting.GarbageCollector.isIncremental)
             {
-                if (!gcSet) { gcOrig = UnityEngine.Scripting.GarbageCollector.incrementalTimeSliceNanoseconds; gcSet = true; DorsthTweaks.DorsthTweaksPlugin.Note("GcSmallSteps: the game allows the garbage collector " + (gcOrig / 1e6).ToString("0.##") + " ms per frame; now " + (TweaksPlugin.GcStepNs / 1e6).ToString("0.##") + " ms"); }
+                if (!gcSet) { gcOrig = UnityEngine.Scripting.GarbageCollector.incrementalTimeSliceNanoseconds; gcSet = true; }
                 if (UnityEngine.Scripting.GarbageCollector.incrementalTimeSliceNanoseconds != TweaksPlugin.GcStepNs) UnityEngine.Scripting.GarbageCollector.incrementalTimeSliceNanoseconds = TweaksPlugin.GcStepNs;
             }
             else if (gcSet) { UnityEngine.Scripting.GarbageCollector.incrementalTimeSliceNanoseconds = gcOrig; gcSet = false; }
         }
 
-        // ---- Experimental: job worker threads
+        // ---- job worker threads
         static int jobOrig = -1;
         void JobWorkers()
         {
-            if (TweaksPlugin.JobLimit)
+            if (TweaksPlugin.On)
             {
                 int max = Unity.Jobs.LowLevel.Unsafe.JobsUtility.JobWorkerMaximumCount, n = Mathf.Clamp(TweaksPlugin.JobCount, 0, max), cur = Unity.Jobs.LowLevel.Unsafe.JobsUtility.JobWorkerCount;
-                if (jobOrig < 0) { jobOrig = cur; DorsthTweaks.DorsthTweaksPlugin.Note("JobWorkerLimit: the game runs " + cur + " job worker threads (maximum " + max + ")"); }
-                if (cur != n) { Unity.Jobs.LowLevel.Unsafe.JobsUtility.JobWorkerCount = n; DorsthTweaks.DorsthTweaksPlugin.Note("JobWorkerLimit: now " + n); }
+                if (jobOrig < 0) jobOrig = cur;
+                if (cur != n) Unity.Jobs.LowLevel.Unsafe.JobsUtility.JobWorkerCount = n;
             }
-            else if (jobOrig >= 0) { Unity.Jobs.LowLevel.Unsafe.JobsUtility.JobWorkerCount = jobOrig; DorsthTweaks.DorsthTweaksPlugin.Note("JobWorkerLimit: back to " + jobOrig); jobOrig = -1; }
+            else if (jobOrig >= 0) { Unity.Jobs.LowLevel.Unsafe.JobsUtility.JobWorkerCount = jobOrig; jobOrig = -1; }
         }
 
-        // ---- Safe: own name-tag canvas
+        // ---- own name-tag canvas
         Canvas ownTag; FirstPersonController ownTagOwner;
         void OwnTag()
         {
             var me = Settings.Instance != null ? Settings.Instance.localPlayer : null;
-            if (!TweaksPlugin.OwnTagCanvasOff || me == null || me != ownTagOwner)
+            if (!TweaksPlugin.On || me == null || me != ownTagOwner)
             {
                 if (ownTag) ownTag.enabled = true;
                 ownTag = null; ownTagOwner = null;
-                if (!TweaksPlugin.OwnTagCanvasOff || me == null) return;
+                if (!TweaksPlugin.On || me == null) return;
             }
             if (ownTagOwner == me) return;
             ownTagOwner = me;
@@ -242,7 +190,7 @@ namespace UltimateTweaks
             if (c != null && c.enabled && c.transform.IsChildOf(me.transform.root)) { c.enabled = false; ownTag = c; }
         }
 
-        // ---- Safe: lobby preview character
+        // ---- lobby preview character
         void Doll(bool full)
         {
             if (dollRoot == null && full && searchDoll) { searchDoll = false; var host = GameObject.Find("HostGameCamera"); if (host != null) { var p = host.transform.Find("Preview"); dollRoot = p != null ? p.gameObject : null; dollCams = dollRoot != null ? host.transform.root.GetComponentsInChildren<Camera>(true) : null; } }
@@ -250,7 +198,7 @@ namespace UltimateTweaks
             bool drawn = false;
             if (TweaksPlugin.InMenu || dollCams == null) drawn = true;
             else foreach (var c in dollCams) if (c && c.isActiveAndEnabled) { drawn = true; break; }
-            bool wantIdle = TweaksPlugin.PreviewDollIdle && !drawn;
+            bool wantIdle = TweaksPlugin.On && !drawn;
             if (wantIdle && !dollIdle)
             {
                 foreach (var a in dollRoot.GetComponentsInChildren<Animator>(true)) if (a.enabled) { a.enabled = false; dollAnim.Add(a); }
@@ -265,10 +213,10 @@ namespace UltimateTweaks
             }
         }
 
-        // ---- Safe: legacy mouse events
+        // ---- legacy mouse events
         void MouseEvents()
         {
-            bool want = TweaksPlugin.MouseEventsOff && !LiveMouseHandlers();
+            bool want = TweaksPlugin.On && !LiveMouseHandlers();
             if (want == mouseRemoved) return;
             var loop = PlayerLoop.GetCurrentPlayerLoop(); var phases = (PlayerLoopSystem[])loop.subSystemList.Clone();
             if (want)
@@ -322,12 +270,11 @@ namespace UltimateTweaks
         }
         public static void SceneLoaded(Scene sc) { searchDoll = true; try { sceneHasHandlers[sc.handle] = HasHandlers(sc); } catch (Exception ex) { DorsthTweaks.DorsthTweaksPlugin.LogErrorOnce(ex); } DeadInput(); DeadNet(); deadAgainAt = Time.unscaledTime + 4f; }
         static float deadAgainAt;
-        static int deadNetLogged, deadNetRemoved; static MethodInfo setFirst; static readonly Predicate<FishNet.Object.NetworkObject> isGone = o => o == null;
+        static MethodInfo setFirst; static readonly Predicate<FishNet.Object.NetworkObject> isGone = o => o == null;
         static void PruneOwned(FishNet.Connection.NetworkConnection c)
         {
             if (c == null || c.Objects == null || c.Objects.Count == 0) return;
-            int n = c.Objects.RemoveWhere(isGone); if (n == 0) return;
-            deadNetRemoved += n;
+            if (c.Objects.RemoveWhere(isGone) == 0) return;
             // the library also remembers the first object a player owns: if that one is gone, have the library pick again
             var first = c.FirstObject;
             if (!ReferenceEquals(first, null) && first == null)
@@ -348,8 +295,8 @@ namespace UltimateTweaks
             foreach (FieldInfo f in fields)
             {
                 object v = f.GetValue(objects); if (v == null) continue;
-                var list = v as List<FishNet.Object.NetworkObject>; if (list != null) { if (list.Count > 0) deadNetRemoved += list.RemoveAll(isGone); continue; }
-                var set = v as HashSet<FishNet.Object.NetworkObject>; if (set != null) { if (set.Count > 0) deadNetRemoved += set.RemoveWhere(isGone); continue; }
+                var list = v as List<FishNet.Object.NetworkObject>; if (list != null) { list.RemoveAll(isGone); continue; }
+                var set = v as HashSet<FishNet.Object.NetworkObject>; if (set != null) { set.RemoveWhere(isGone); continue; }
                 PruneTable(v as Dictionary<int, FishNet.Object.NetworkObject>);
             }
         }
@@ -358,7 +305,7 @@ namespace UltimateTweaks
             if (table == null || table.Count == 0) return;
             goneIds.Clear(); foreach (var kv in table) if (kv.Value == null) goneIds.Add(kv.Key);
             foreach (int id in goneIds) table.Remove(id);
-            deadNetRemoved += goneIds.Count; goneIds.Clear();
+            goneIds.Clear();
         }
         static bool OwnerGone(Delegate d)
         {
@@ -377,18 +324,17 @@ namespace UltimateTweaks
             foreach (FieldInfo f in fields)
             {
                 var d = f.GetValue(manager) as Delegate; if (d == null) continue;
-                Delegate kept = d; int n = 0;
-                foreach (Delegate one in d.GetInvocationList()) if (OwnerGone(one)) { kept = Delegate.Remove(kept, one); n++; }
-                if (n > 0) { f.SetValue(manager, kept); deadNetRemoved += n; }
+                Delegate kept = d;
+                foreach (Delegate one in d.GetInvocationList()) if (OwnerGone(one)) kept = Delegate.Remove(kept, one);
+                if (!ReferenceEquals(kept, d)) f.SetValue(manager, kept);
             }
         }
         static void DeadNet()
         {
-            if (!TweaksPlugin.DeadNetOff) return;
+            if (!TweaksPlugin.On) return;
             try
             {
                 var nm = FishNet.InstanceFinder.NetworkManager; if (nm == null) return;
-                deadNetRemoved = 0;
                 if (nm.ClientManager != null) { PruneOwned(nm.ClientManager.Connection); foreach (var kv in nm.ClientManager.Clients) PruneOwned(kv.Value); }
                 if (nm.ServerManager != null) foreach (var kv in nm.ServerManager.Clients) PruneOwned(kv.Value);
                 if (nm.ClientManager != null) PruneLists(nm.ClientManager.Objects);
@@ -398,20 +344,13 @@ namespace UltimateTweaks
                 PruneEvents(nm.SceneManager); PruneEvents(nm.TimeManager); PruneEvents(nm.ClientManager); PruneEvents(nm.ServerManager);
                 var gm = GameManager.Instance;
                 if (gm != null) { foreach (var c in gm.ConnectionsToStartGame) PruneOwned(c); foreach (var c in gm.NetworkConnectionsReady) PruneOwned(c); }
-                if (deadNetRemoved > 0 && deadNetLogged < 3) { deadNetLogged++; DorsthTweaks.DorsthTweaksPlugin.Note("DeadNetworkObjects: " + deadNetRemoved + " destroyed objects and dead subscribers taken off the network library's lists (owned, spawned, pending destroy, events)" + (deadNetLogged == 3 ? " (not logged again)" : "")); }
             }
-            catch (Exception e) { if (deadNetLogged < 3) { deadNetLogged = 3; TweaksPlugin.L.LogWarning("DeadNetworkObjects: could not read the lists (" + e.Message + "); nothing changed"); } }
+            catch (Exception ex) { DorsthTweaks.DorsthTweaksPlugin.LogErrorOnce(ex); }
         }
-        static int deadInputLogged;
         static void DeadInput()
         {
-            if (!TweaksPlugin.DeadInputOff) return;
-            try
-            {
-                int total, gone; InputCallbacks.Scan(true, out total, out gone);
-                if (gone > 0 && deadInputLogged < 3) { deadInputLogged++; DorsthTweaks.DorsthTweaksPlugin.Note("DeadInputCallbacks: " + gone + " of " + total + " input callbacks belonged to destroyed objects and were taken off" + (deadInputLogged == 3 ? " (not logged again)" : "")); }
-            }
-            catch (Exception e) { if (deadInputLogged < 3) { deadInputLogged = 3; TweaksPlugin.L.LogWarning("DeadInputCallbacks: could not read the input callbacks (" + e.Message + "); nothing changed"); } }
+            if (!TweaksPlugin.On) return;
+            try { InputCallbacks.TakeOffDead(); } catch (Exception ex) { DorsthTweaks.DorsthTweaksPlugin.LogErrorOnce(ex); }
         }
         public static void SceneUnloaded(Scene sc) { sceneHasHandlers.Remove(sc.handle); }
         bool LiveMouseHandlers()
@@ -441,15 +380,15 @@ namespace UltimateTweaks
 
         internal static void Tick()
         {
-            if (TweaksPlugin.PinOn == isPinned) { seen = null; return; }
+            if (TweaksPlugin.On == isPinned) { seen = null; return; }
             try
             {
                 IntPtr me = GetCurrentThread();
 
-                if (!TweaksPlugin.PinOn)
+                if (!TweaksPlugin.On)
                 {
                     if (before != UIntPtr.Zero) SetThreadAffinityMask(me, before);
-                    isPinned = false; TweaksPlugin.L.LogInfo("MainThreadPin: the main thread may run on any processor again");
+                    isPinned = false;
                     return;
                 }
                 if (seen == null) { seen = new int[64]; counted = 0; }
@@ -459,11 +398,10 @@ namespace UltimateTweaks
                 // tried once: what can't be pinned now is not tried again until the setting is switched
                 isPinned = true; before = UIntPtr.Zero;
                 List<KeyValuePair<ulong, int>> cores, caches; Table(out cores, out caches);
-                string why; ulong mask = Choose(cores, caches, seen, out why);
-                if (mask == 0) { TweaksPlugin.L.LogInfo("MainThreadPin: not pinned, " + why); return; }
+                ulong mask = Choose(cores, caches, seen);
+                if (mask == 0) return;
                 before = SetThreadAffinityMask(me, new UIntPtr(mask));
-                if (before == UIntPtr.Zero) { TweaksPlugin.L.LogWarning("MainThreadPin: Windows refused the processor mask " + mask.ToString("X")); return; }
-                TweaksPlugin.L.LogInfo("MainThreadPin: the main thread stays on processors " + mask.ToString("X") + " from now on (" + why + ")");
+                if (before == UIntPtr.Zero) TweaksPlugin.L.LogWarning("MainThreadPin: Windows refused the processor mask " + mask.ToString("X"));
             }
             catch (Exception ex) { DorsthTweaks.DorsthTweaksPlugin.LogErrorOnce(ex); }
         }
@@ -476,13 +414,12 @@ namespace UltimateTweaks
         /// most. Of what is left, the core the thread was on most. cores and caches are (mask, efficiency class) and
         /// (mask, L3 size) from Windows' processor table; seen counts the frames per processor.
         /// </summary>
-        internal static ulong Choose(List<KeyValuePair<ulong, int>> cores, List<KeyValuePair<ulong, int>> caches, int[] seen, out string why)
+        internal static ulong Choose(List<KeyValuePair<ulong, int>> cores, List<KeyValuePair<ulong, int>> caches, int[] seen)
         {
             int fast = -1; foreach (var c in cores) fast = Math.Max(fast, c.Value);
-            ulong ok = 0; int fastCount = 0;
-            foreach (var c in cores) if (c.Value == fast && (c.Key & 1UL) == 0) { ok |= c.Key; fastCount++; }
-            if (ok == 0) { why = "no fast core besides the first"; return 0; }
-            why = fastCount + " fast cores besides the first";
+            ulong ok = 0;
+            foreach (var c in cores) if (c.Value == fast && (c.Key & 1UL) == 0) ok |= c.Key;
+            if (ok == 0) return 0;
             int l3 = 0; foreach (var c in caches) if ((c.Key & ok) != 0) l3++;
             if (l3 > 1)
             {
@@ -493,10 +430,9 @@ namespace UltimateTweaks
                     int f = 0; for (int i = 0; i < 64; i++) if ((c.Key & (1UL << i)) != 0) f += seen[i];
                     if (c.Value > size || (c.Value == size && f > frames)) { pick = c.Key; size = c.Value; frames = f; }
                 }
-                ok &= pick; why += ", L3 cache of " + (size >> 20) + " MB of " + l3;
+                ok &= pick;
             }
             int best = -1; for (int i = 0; i < 64; i++) if ((ok & (1UL << i)) != 0 && (best < 0 || seen[i] > seen[best])) best = i;
-            why += ", on processor " + best + " for " + seen[best] + " of " + Count + " frames";
             foreach (var c in cores) if ((c.Key & (1UL << best)) != 0) return c.Key;
             return 1UL << best;
         }
@@ -556,7 +492,6 @@ namespace UltimateTweaks
                 gsScan = (Action)Delegate.CreateDelegate(typeof(Action), scan);
                 h.Patch(scan, prefix: M("GunScanPre"));
                 PauseManager.OnRoundStarted += GunScanAtCountdown;
-                DorsthTweaks.DorsthTweaksPlugin.Note("GunSoundsNoScanInPlay: GunSounds found, its weapon search is kept out of play time");
             });
             Try("DecalSmallBuffers", () =>
             {
@@ -564,18 +499,13 @@ namespace UltimateTweaks
                 decalHits = 0;
                 foreach (var c in AccessTools.GetDeclaredConstructors(dm)) if (!c.IsStatic) h.Patch(c, transpiler: M("DecalCapTr"));
                 if (decalHits == 0) throw new Exception("no list of 4048 found in the decal library (changed?)");
-                DorsthTweaks.DorsthTweaksPlugin.Note("DecalSmallBuffers: " + decalHits + " lists in the decal library start small");
             });
             Try("ItemNameNoGarbage", () => { nameHits = 0; h.Patch(AccessTools.Method(typeof(ItemBehaviour), "Update"), transpiler: M("ItemNameTr")); if (nameHits != 1) throw new Exception(nameHits + " name reads found in ItemBehaviour.Update, expected 1"); });
-            sceneHits = 0;
             TranspileEach(h, "SceneNameNoGarbage", "SceneNameTr", (typeof(PauseManager), "Update"), (typeof(SetMenuMusicVolume), "UpdateMusic"), (typeof(Settings), "Update"),
                 (typeof(Crosshair), "Update"), (typeof(SceneLoader), "Update"), (typeof(TabScreen), "Update"));
-            DorsthTweaks.DorsthTweaksPlugin.Note("SceneNameNoGarbage: " + sceneHits + " reads of the map name are remembered (14 expected)");
             SceneManager.sceneLoaded += (sc, m) => { snHandle = int.MinValue; }; SceneManager.sceneUnloaded += sc => { snHandle = int.MinValue; itemNames.Clear(); }; SceneManager.activeSceneChanged += (x, y) => { snHandle = int.MinValue; };
-            textHits = 0;
             TranspileEach(h, "HudNumbersNoGarbage", "HudTextTr", (typeof(PlayerHealth), "Update"), (typeof(ProgressManager), "HandleUIUpdate"), (typeof(Weapon), "WeaponUpdate"),
                 (typeof(PauseManager), "ChangeAmmoText"));
-            DorsthTweaks.DorsthTweaksPlugin.Note("HudNumbersNoGarbage: " + textHits + " places where a number is turned into text use a remembered text (14 expected)");
             Try("LobbyRowsNotInPlay", () =>
             {
                 lobbyTab = AccessTools.FieldRefAccess<LobbyController, Transform>("tabScreen");
@@ -598,7 +528,6 @@ namespace UltimateTweaks
                 int hz = Screen.currentResolution.refreshRate;
                 if (hz < 120) hz = 120;
                 arcStep = 1f / hz;
-                DorsthTweaks.DorsthTweaksPlugin.Note("OtherArcsAtScreenRate: other players' launcher arcs are worked out " + hz + " times a second");
             }
             SceneManager.sceneUnloaded += sc => { arcWeapon.Clear(); arcNext.Clear(); fovTweens.Clear(); };
             Try("KillCamLean", () => h.Patch(AccessTools.Method(typeof(KillCam), "Update"), transpiler: M("KillCamTr")));
@@ -607,7 +536,6 @@ namespace UltimateTweaks
                 kcHits = 0;
                 h.Patch(AccessTools.Method(typeof(KillCam), "Update"), transpiler: M("KillCamTextTr"));
                 if (kcHits != 10) TweaksPlugin.L.LogWarning("KillCamNoGarbage: " + kcHits + " of 10 places found in KillCam.Update (game update?); the ones found are handled");
-                else DorsthTweaks.DorsthTweaksPlugin.Note("KillCamNoGarbage: 10 places in the kill camera no longer make garbage every frame");
             });
             Try("KillCamNoOneAlive", () =>
             {
@@ -620,7 +548,6 @@ namespace UltimateTweaks
                 fadeHits = 0;
                 foreach (var t in new[] { typeof(ShrapnelBallistic), typeof(PhysicsGrenade) }) PatchRenderObject(h, t, "LineLifeTr");
                 if (fadeHits != 2) TweaksPlugin.L.LogWarning("FadedLinesEndEarly: " + fadeHits + " of 2 places found (game update?); the others keep the game's 2.5 seconds");
-                else DorsthTweaks.DorsthTweaksPlugin.Note("FadedLinesEndEarly: the fragment lines of 2 explosion scripts are removed when they have faded out");
             });
             Try("ExplosionLinesOneMaterial", () =>
             {
@@ -628,7 +555,6 @@ namespace UltimateTweaks
                 foreach (var t in new[] { typeof(ShrapnelBallistic), typeof(PhysicsGrenade), typeof(Claymore) }) PatchRenderObject(h, t, "LineMatTr");
                 if (lineHits != 3) throw new Exception(lineHits + " of 3 material creations found");
                 LineMat();   // made now, not in the first explosion
-                DorsthTweaks.DorsthTweaksPlugin.Note("ExplosionLinesOneMaterial: the fragment lines of 3 explosion scripts share one material");
             });
             Try("ArcPathNoGarbage", () =>
             {
@@ -642,7 +568,6 @@ namespace UltimateTweaks
                     h.Patch(m, transpiler: M("ArcPathTr")); methods++;
                 }
                 if (arcHits != methods || methods == 0) throw new Exception(arcHits + " list creations found in " + methods + " path methods (library changed?)");
-                DorsthTweaks.DorsthTweaksPlugin.Note("ArcPathNoGarbage: " + arcHits + " path builders of the arc library use one reused point list");
             });
             Try("GunSoundsNoScanInPlay (countdown)", () => h.Patch(AccessTools.Method(typeof(PlayerManager), "WaitForRoundStartCoroutineStart"), postfix: M("CountdownPost")));
             // not PauseManager.OnRoundStarted: that comes on the frame you are let go
@@ -655,8 +580,7 @@ namespace UltimateTweaks
             Try("OnGuiNoLayout", () =>
             {
                 h.Patch(AccessTools.Method(typeof(FirstPersonController), "Awake"), postfix: M("FpcGuiPost"));
-                SceneManager.sceneLoaded += (sc, mode) => { if (TweaksPlugin.GuiNoLayout && !GuiKept()) GuiLayoutRefresh(false); };
-                DorsthTweaks.DorsthTweaksPlugin.Note("OnGuiNoLayout: no GUI layout pass for the player script, the ping script and the FPS counter");
+                SceneManager.sceneLoaded += (sc, mode) => { if (TweaksPlugin.On && !GuiKept()) GuiLayoutRefresh(false); };
             });
             Try("WeaponNoInputCopy", () => h.Patch(AccessTools.Method(typeof(Weapon), "Awake___UserLogic"), transpiler: M("WeaponControlsTr")));
             Try("VoiceKeyOffThread", () =>
@@ -688,7 +612,7 @@ namespace UltimateTweaks
         // recreate, because its id differs from the prefab's) and again in OnEnable. So one decal = 582,912 bytes, and the first
         // half is garbage at once. Only the starting size changes here; a List grows by itself when it needs more.
         internal static int decalHits;
-        public static int DecalCap() { return TweaksPlugin.DecalSmall ? 256 : 4048; }
+        public static int DecalCap() { return TweaksPlugin.On ? 256 : 4048; }
         // ---- FadedLinesEndEarly. ShrapnelBallistic / PhysicsGrenade .RenderObject end with Object.Destroy(obj, 2.5f), while the
         // line's LineFade multiplies its alpha by (1 - deltaTime * speed) every frame: at most e^(-speed * t) is left after t
         // seconds (less at a low frame rate). With the game's speed of 9 that is 0.15% after 0.72 s; the line is drawn with
@@ -697,7 +621,7 @@ namespace UltimateTweaks
         internal static int fadeHits;
         static float LineLife(float game, LineRenderer line)
         {
-            if (!TweaksPlugin.FadedLines || line == null) return game;
+            if (!TweaksPlugin.On || line == null) return game;
             LineFade fade = line.GetComponent<LineFade>();
             if (fade == null) return game;
             float s = fade.speed;
@@ -744,7 +668,7 @@ namespace UltimateTweaks
         internal static int lineHits; static Material lineMat;
         static Material LineMat()
         {
-            if (!TweaksPlugin.LineMatOne) return new Material(Shader.Find("Sprites/Default"));
+            if (!TweaksPlugin.On) return new Material(Shader.Find("Sprites/Default"));
             if (lineMat == null) { lineMat = new Material(Shader.Find("Sprites/Default")); lineMat.name = "UltimateTweaks shared line material"; lineMat.hideFlags = HideFlags.HideAndDontSave; }
             return lineMat;
         }
@@ -777,7 +701,7 @@ namespace UltimateTweaks
         static readonly List<(Vector3, Vector3, float)> arcPathBuf = new List<(Vector3, Vector3, float)>(512);
         static List<(Vector3, Vector3, float)> ArcPathList()
         {
-            if (!TweaksPlugin.ArcPath) return new List<(Vector3, Vector3, float)>();
+            if (!TweaksPlugin.On) return new List<(Vector3, Vector3, float)>();
             arcPathBuf.Clear(); return arcPathBuf;
         }
         static IEnumerable<CodeInstruction> ArcPathTr(IEnumerable<CodeInstruction> ins)
@@ -794,11 +718,11 @@ namespace UltimateTweaks
 
         // ---- ItemNameNoGarbage. ItemBehaviour.Update starts with: if (gameObject.name == "Pig Held Item") return;
         // Object.name builds a new string in the engine on every call. One per item per frame.
-        internal static int nameHits, sceneHits, textHits;
+        internal static int nameHits;
         internal static readonly Dictionary<int, string> itemNames = new Dictionary<int, string>();
         public static string ItemNameOf(UnityEngine.Object o)
         {
-            return TweaksPlugin.ItemNameOn ? CachedName(o) : o.name;
+            return TweaksPlugin.On ? CachedName(o) : o.name;
         }
         static string CachedName(UnityEngine.Object o)
         {
@@ -817,7 +741,7 @@ namespace UltimateTweaks
         internal static int snHandle = int.MinValue; static string snName;
         public static string SceneNameOf(ref Scene s)
         {
-            if (!TweaksPlugin.SceneNameOn) return s.name;
+            if (!TweaksPlugin.On) return s.name;
             int hnd = s.handle;
             if (hnd == snHandle && snName != null) return snName;
             snName = s.name; snHandle = hnd; return snName;
@@ -825,7 +749,7 @@ namespace UltimateTweaks
         static IEnumerable<CodeInstruction> SceneNameTr(IEnumerable<CodeInstruction> ins)
         {
             var get = AccessTools.PropertyGetter(typeof(Scene), "name"); var rep = AccessTools.Method(typeof(Patches), "SceneNameOf");
-            return Swap(ins, ci => ci.Calls(get) ? rep : null, ref sceneHits);
+            return Swap(ins, ci => ci.Calls(get) ? rep : null);
         }
 
         // ---- HudNumbersNoGarbage. "health : " + number, ping + " ms", fps + " fps", xp + "/" + max, the ammo counter: built every
@@ -853,10 +777,10 @@ namespace UltimateTweaks
         {
             float f = v;
             // (not minus zero: the game writes that as "-0")
-            return TweaksPlugin.HudText && f >= 0f && f <= 4096f && (int)f == f && (f != 0f || 1f / f > 0f) ? Whole((int)f) : v.ToString();
+            return TweaksPlugin.On && f >= 0f && f <= 4096f && (int)f == f && (f != 0f || 1f / f > 0f) ? Whole((int)f) : v.ToString();
         }
-        public static string IntText(ref int v) { return TweaksPlugin.HudText ? Whole(v) : v.ToString(); }
-        public static string LongText(ref long v) { return TweaksPlugin.HudText ? Whole(v) : v.ToString(); }
+        public static string IntText(ref int v) { return TweaksPlugin.On ? Whole(v) : v.ToString(); }
+        public static string LongText(ref long v) { return TweaksPlugin.On ? Whole(v) : v.ToString(); }
         static string Whole(long i)
         {
             if (i < 0 || i > 4096) return BigText(i);
@@ -889,7 +813,7 @@ namespace UltimateTweaks
         }
         public static string Join2(string a, string b)
         {
-            if (!TweaksPlugin.HudText || a == null || b == null || a.Length == 0 || b.Length == 0) return string.Concat(a, b);
+            if (!TweaksPlugin.On || a == null || b == null || a.Length == 0 || b.Length == 0) return string.Concat(a, b);
             var k = new K3 { A = a, B = b }; string r;
             if (joined.TryGetValue(k, out r)) return r;
             r = string.Concat(a, b);
@@ -898,7 +822,7 @@ namespace UltimateTweaks
         }
         public static string Join3(string a, string b, string c)
         {
-            if (!TweaksPlugin.HudText || a == null || b == null || c == null || a.Length == 0 || b.Length == 0 || c.Length == 0) return string.Concat(a, b, c);
+            if (!TweaksPlugin.On || a == null || b == null || c == null || a.Length == 0 || b.Length == 0 || c.Length == 0) return string.Concat(a, b, c);
             var k = new K3 { A = a, B = b, C = c }; string r;
             if (joined.TryGetValue(k, out r)) return r;
             r = string.Concat(a, b, c);
@@ -918,7 +842,7 @@ namespace UltimateTweaks
             };
             // only a plain call: a ToString reached through 'constrained.' or callvirt has a different shape and is left alone
             MethodInfo to;
-            return Swap(ins, ci => ci.opcode == OpCodes.Call && ci.operand is MethodInfo && map.TryGetValue((MethodInfo)ci.operand, out to) ? to : null, ref textHits);
+            return Swap(ins, ci => ci.opcode == OpCodes.Call && ci.operand is MethodInfo && map.TryGetValue((MethodInfo)ci.operand, out to) ? to : null);
         }
 
         // ---- LobbyRowsNotInPlay. LobbyController.UpdatePlayerList runs from Update (and from join events) and calls
@@ -927,7 +851,7 @@ namespace UltimateTweaks
         static AccessTools.FieldRef<LobbyController, Transform> lobbyTab;
         static bool LobbyRowPre(LobbyController __instance)
         {
-            if (!TweaksPlugin.LobbyRowsLate) return true;
+            if (!TweaksPlugin.On) return true;
             try
             {
                 if (!LocalCanMove()) return true;
@@ -1022,7 +946,6 @@ namespace UltimateTweaks
                 var t = AccessTools.TypeByName("MyceliumNetworking.MyceliumNetwork"); if (t == null) return;   // not installed
                 var m = AccessTools.Method(t, "ReceiveMessages", Type.EmptyTypes); if (m == null) throw new Exception("Mycelium is not the version this was written for (1.1.17)");
                 h.Patch(m, prefix: M("MycPre"));
-                DorsthTweaks.DorsthTweaksPlugin.Note("MyceliumPollRate: Mycelium found, it asks Steam for mod messages 60 times a second");
             });
             Try("SpawnViewerNoSearch", () =>
             {
@@ -1038,7 +961,6 @@ namespace UltimateTweaks
                     throw new Exception("SpawnViewer " + pi.Metadata.Version + " is not a version this was written for (1.6, 2.1)");
                 svPlugin = pi.Instance; svFlag = f; svUnlock = unlock;
                 h.Patch(m, prefix: M("SvRefreshPre"));
-                DorsthTweaks.DorsthTweaksPlugin.Note("SpawnViewerNoSearch: SpawnViewer found, its refresh no longer searches every loaded object");
             });
             Try("OnGuiNoLayout (SpawnViewer)", () =>
             {
@@ -1050,7 +972,6 @@ namespace UltimateTweaks
                 if (m == null || f == null || f.FieldType != typeof(bool) || f.IsStatic) throw new Exception("SpawnViewer is not the version this was written for (1.6.0)");
                 svGui = pi.Instance; svVisible = AccessTools.FieldRefAccess<object, bool>(f);
                 h.Patch(m, postfix: M("SvGuiPost"));
-                DorsthTweaks.DorsthTweaksPlugin.Note("OnGuiNoLayout: SpawnViewer found, no GUI layout pass for it while its panel is hidden");
             });
         }
         private const BindingFlags AnyMember = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
@@ -1062,7 +983,7 @@ namespace UltimateTweaks
         static object svPlugin; static FieldInfo svFlag, svUnlock;
         static bool SvRefreshPre()
         {
-            if (!TweaksPlugin.SvNoSearch || svFlag == null) return true;
+            if (!TweaksPlugin.On || svFlag == null) return true;
             try
             {
                 var u = svPlugin as UnityEngine.Object; if (u == null) return true;     // gone: let it search as before
@@ -1079,7 +1000,7 @@ namespace UltimateTweaks
         static readonly List<Transform> layerBuf = new List<Transform>(64);
         static bool WeaponLayerPre(Transform root, int layer)
         {
-            if (!TweaksPlugin.WeaponLayer || root == null) return true;
+            if (!TweaksPlugin.On || root == null) return true;
             try
             {
                 root.GetComponentsInChildren(true, layerBuf);
@@ -1099,7 +1020,7 @@ namespace UltimateTweaks
         static object svGui; static AccessTools.FieldRef<object, bool> svVisible; static bool svLayoutOff;
         static void FpcGuiPost(FirstPersonController __instance)
         {
-            if (!TweaksPlugin.GuiNoLayout) return;
+            if (!TweaksPlugin.On) return;
             __instance.useGUILayout = false;
         }
         // A scene load searches every loaded object (1 to 5 ms a search in a match). The FPS counter and ping script found are
@@ -1124,7 +1045,7 @@ namespace UltimateTweaks
         {
             try
             {
-                bool off = TweaksPlugin.GuiNoLayout;
+                bool off = TweaksPlugin.On;
                 guiKept.Clear(); guiAllKept = true;
                 foreach (var c in UnityEngine.Object.FindObjectsOfType<FpsCounter>(true)) GuiSet(c, off);
                 foreach (var c in UnityEngine.Object.FindObjectsOfType<FishNet.Component.Utility.PingDisplay>(true)) GuiSet(c, off);
@@ -1139,7 +1060,7 @@ namespace UltimateTweaks
             if (svVisible == null) return;
             try
             {
-                bool wantOff = TweaksPlugin.GuiNoLayout && !svVisible(__instance);
+                bool wantOff = TweaksPlugin.On && !svVisible(__instance);
                 if (wantOff == svLayoutOff) return;
                 __instance.useGUILayout = !wantOff; svLayoutOff = wantOff;
             }
@@ -1148,7 +1069,7 @@ namespace UltimateTweaks
 
         static bool MycPre()
         {
-            return !TweaksPlugin.MycPoll || Due(ref mycNext, 1f / 60f);
+            return !TweaksPlugin.On || Due(ref mycNext, 1f / 60f);
         }
 
         // ---- OtherArcsAtScreenRate (state; the test itself is at the top of TrickLinePre)
@@ -1175,7 +1096,7 @@ namespace UltimateTweaks
         }
         static void FovTweenPost(Camera target, float duration, DG.Tweening.Tween __result)
         {
-            if (!TweaksPlugin.FovPile || __result == null || target == null) return;
+            if (!TweaksPlugin.On || __result == null || target == null) return;
             try
             {
                 int id = target.GetInstanceID(); List<FovT> list;
@@ -1190,7 +1111,7 @@ namespace UltimateTweaks
                 __result.intId = FovMark;
                 // FovTweensReuse: when this one ends or is stopped, DOTween keeps the object in its pool and hands it out for the next one.
                 // DOTween wipes this flag (and the mark) when it recycles, so it is set on every new one. The game keeps no reference to these.
-                if (TweaksPlugin.FovReuse) DG.Tweening.TweenSettingsExtensions.SetRecyclable(__result, true);
+                DG.Tweening.TweenSettingsExtensions.SetRecyclable(__result, true);
                 int prev = list.Count - 1;          // the one before the new one: always kept
                 float cover = end;                  // the latest end among the tweens newer than the one being looked at
                 for (int i = prev; i >= 0; i--)
@@ -1206,7 +1127,7 @@ namespace UltimateTweaks
 
         static bool GunScanPre()
         {
-            if (!TweaksPlugin.GunScan || gsOwn) return true;
+            if (!TweaksPlugin.On || gsOwn) return true;
             float last; try { last = (float)gsLast.GetValue(null); } catch { return true; }
             if (Time.realtimeSinceStartup - last > 0.005f) return true;   // not started from a sound: the map-load search
             return !LocalCanMove();
@@ -1217,13 +1138,13 @@ namespace UltimateTweaks
         static bool gsDoneThisTake;
         static void CountdownPost(PlayerManager __instance)
         {
-            if (!TweaksPlugin.GunScan || gsScan == null) return;
+            if (!TweaksPlugin.On || gsScan == null) return;
             try { if (__instance != null && __instance.IsOwner && TweaksPlugin.I != null) { gsDoneThisTake = false; TweaksPlugin.I.StartCoroutine(GunScanInCountdown()); } } catch (Exception ex) { DorsthTweaks.DorsthTweaksPlugin.LogErrorOnce(ex); }
         }
         static System.Collections.IEnumerator GunScanInCountdown()
         {
             yield return new WaitForSecondsRealtime(0.6f);
-            if (!TweaksPlugin.GunScan || gsScan == null || gsDoneThisTake || LocalCanMove()) yield break;
+            if (!TweaksPlugin.On || gsScan == null || gsDoneThisTake || LocalCanMove()) yield break;
             if (OwnScan()) gsDoneThisTake = true;
         }
         // GunSounds' search, told apart from one it starts from a sound
@@ -1234,7 +1155,7 @@ namespace UltimateTweaks
         }
         static void GunScanAtCountdown()
         {
-            if (!TweaksPlugin.GunScan || gsScan == null) return;
+            if (!TweaksPlugin.On || gsScan == null) return;
             if (gsDoneThisTake) { gsDoneThisTake = false; return; }
             OwnScan();
         }
@@ -1273,7 +1194,7 @@ namespace UltimateTweaks
         }
         static bool TrickLinePre(HeathenEngineering.PhysKit.TrickShotLine __instance)
         {
-            if (TweaksPlugin.OtherArcs)
+            if (TweaksPlugin.On)
             {
                 int id = __instance.GetInstanceID(); Weapon w;
                 if (!arcWeapon.TryGetValue(id, out w)) { w = __instance.GetComponentInParent<Weapon>(); arcWeapon[id] = w; }
@@ -1284,7 +1205,7 @@ namespace UltimateTweaks
                     arcNext[id] = now + arcStep;
                 }
             }
-            if (!TweaksPlugin.TrickLine) return true;
+            if (!TweaksPlugin.On) return true;
             var shot = tsShot(__instance); var line = tsLine(__instance);
             if (shot == null || line == null) return true;   // not started: the game's own code, as it was
             if (__instance.continuousRun) shot.Predict();
@@ -1308,7 +1229,7 @@ namespace UltimateTweaks
         static readonly GameObject[] noObjects = new GameObject[0];
         static GameObject[] KillCamTags(string tag)
         {
-            if (TweaksPlugin.KillCamLean)
+            if (TweaksPlugin.On)
             {
                 var lc = LobbyController.Instance; var me = lc != null ? lc.LocalPlayerController : null; var sp = me != null ? me.PlayerSpawner : null;
                 if (sp == null || sp.player != null) return noObjects;
@@ -1319,8 +1240,8 @@ namespace UltimateTweaks
         {
             var find = AccessTools.Method(typeof(GameObject), "FindGameObjectsWithTag", new[] { typeof(string) });
             var mine = typeof(Patches).GetMethod("KillCamTags", BindingFlags.Static | BindingFlags.NonPublic);
-            bool done = false; int n = 0;
-            var list = Swap(ins, i => !done && i.opcode == OpCodes.Call && Equals(i.operand, find) && (done = true) ? mine : null, ref n);
+            bool done = false;
+            var list = Swap(ins, i => !done && i.opcode == OpCodes.Call && Equals(i.operand, find) && (done = true) ? mine : null);
             if (!done) TweaksPlugin.L.LogWarning("KillCamLean: the search was not found in KillCam.Update (game update?); nothing changed");
             return list;
         }
@@ -1337,29 +1258,29 @@ namespace UltimateTweaks
         static string kc3a, kc3b, kc3c, kc3r, kc2a, kc2b, kc2r, kcFf, kcFr; static float kcFv = float.NaN;
         static string KcJoin3(string a, string b, string c)
         {
-            if (!TweaksPlugin.KillCamText) return string.Concat(a, b, c);
+            if (!TweaksPlugin.On) return string.Concat(a, b, c);
             if (kc3r != null && a == kc3a && b == kc3b && c == kc3c) return kc3r;
             kc3a = a; kc3b = b; kc3c = c; return kc3r = string.Concat(a, b, c);
         }
         static string KcJoin2(string a, string b)
         {
-            if (!TweaksPlugin.KillCamText) return string.Concat(a, b);
+            if (!TweaksPlugin.On) return string.Concat(a, b);
             if (kc2r != null && a == kc2a && b == kc2b) return kc2r;
             kc2a = a; kc2b = b; return kc2r = string.Concat(a, b);
         }
         static string KcFormat(string format, float v)
         {
-            if (!TweaksPlugin.KillCamText) return string.Format(format, v);
+            if (!TweaksPlugin.On) return string.Format(format, v);
             if (kcFr != null && v == kcFv && format == kcFf) return kcFr;
             kcFf = format; kcFv = v; return kcFr = string.Format(format, v);
         }
         static string KcName(UnityEngine.Object o)
         {
-            return TweaksPlugin.KillCamText ? CachedName(o) : o.name;
+            return TweaksPlugin.On ? CachedName(o) : o.name;
         }
         static void KcRecycle(DG.Tweening.Tween t)
         {
-            if (TweaksPlugin.KillCamText && t != null) DG.Tweening.TweenSettingsExtensions.SetRecyclable(t, true);
+            if (TweaksPlugin.On && t != null) DG.Tweening.TweenSettingsExtensions.SetRecyclable(t, true);
         }
         static IEnumerable<CodeInstruction> KillCamTextTr(IEnumerable<CodeInstruction> ins)
         {
@@ -1403,7 +1324,7 @@ namespace UltimateTweaks
         internal static int kcPicks;
         static Transform KcPick(GameObject[] players, int id, Transform watched)
         {
-            if (TweaksPlugin.KillCamNoOne && (id < 0 || id >= players.Length)) return watched;
+            if (TweaksPlugin.On && (id < 0 || id >= players.Length)) return watched;
             return players[id].transform;
         }
         static IEnumerable<CodeInstruction> KillCamPickTr(IEnumerable<CodeInstruction> ins)
@@ -1426,7 +1347,7 @@ namespace UltimateTweaks
         // ---- WeaponNoInputCopy. Weapon.Awake___UserLogic starts with "playerControls = new PlayerControls()": a private field nothing in the
         // game reads. Building it parses the whole binding set from JSON. Only if the very next instruction stores it in that field is the
         // "new" swapped for a call that gives null while the tweak is on.
-        static PlayerControls WeaponControls() { return TweaksPlugin.WeaponInputCopyOff ? null : new PlayerControls(); }
+        static PlayerControls WeaponControls() { return TweaksPlugin.On ? null : new PlayerControls(); }
         static IEnumerable<CodeInstruction> WeaponControlsTr(IEnumerable<CodeInstruction> ins)
         {
             var ctor = AccessTools.Constructor(typeof(PlayerControls), Type.EmptyTypes);
@@ -1464,8 +1385,8 @@ namespace UltimateTweaks
         }
         // Steam's own two calls are patched, so every caller is covered (the game's voice key, and the recorder restarting the microphone
         // by itself). On the helper thread the call goes through to Steam; from anywhere else it is handed to the helper thread.
-        static bool VoiceStartPre() { if (!TweaksPlugin.VoiceOffThread || voiceStart == null || System.Threading.Thread.CurrentThread == voiceThread) return true; VoiceDo(voiceStart); return false; }
-        static bool VoiceStopPre() { if (!TweaksPlugin.VoiceOffThread || voiceStop == null || System.Threading.Thread.CurrentThread == voiceThread) return true; VoiceDo(voiceStop); return false; }
+        static bool VoiceStartPre() { if (!TweaksPlugin.On || voiceStart == null || System.Threading.Thread.CurrentThread == voiceThread) return true; VoiceDo(voiceStart); return false; }
+        static bool VoiceStopPre() { if (!TweaksPlugin.On || voiceStop == null || System.Threading.Thread.CurrentThread == voiceThread) return true; VoiceDo(voiceStop); return false; }
 
         // ---- PreCompile: the game's code is compiled to machine code method by method, each one the first time it runs. The first shot
         // with a weapon type runs a lot of code for the first time, and the frame waits for the compiler (13 to 30 ms measured).
@@ -1492,7 +1413,7 @@ namespace UltimateTweaks
         {
             try
             {
-                if (TweaksPlugin.PreCompileOn)
+                if (TweaksPlugin.On)
                     foreach (var name in MainThreadInit)
                     {
                         try
@@ -1569,45 +1490,42 @@ namespace UltimateTweaks
 
         public static void PreCompile()
         {
-            if (preStarted || !TweaksPlugin.PreCompileOn) return; preStarted = true;
+            if (preStarted || !TweaksPlugin.On) return; preStarted = true;
             var th = new System.Threading.Thread(() =>
             {
                 try
                 {
                     System.Threading.Thread.Sleep(4000);   // let the game finish starting first
                     for (int w = 0; w < 200 && !preInitReady; w++) System.Threading.Thread.Sleep(100);   // and the main thread run the listed start-up code
-                    var sw = System.Diagnostics.Stopwatch.StartNew(); int done = 0, skipped = 0, failed = 0;
+                    int done = 0;
                     const BindingFlags bf = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
-                    int withInit = 0, withHarmless = 0;
                     foreach (var a in AppDomain.CurrentDomain.GetAssemblies())
                     {
                         if (Array.IndexOf(PreAssemblies, a.GetName().Name) < 0) continue;
                         Type[] types; try { types = a.GetTypes(); } catch (ReflectionTypeLoadException e) { types = e.Types.Where(t => t != null).ToArray(); } catch { continue; }
                         foreach (var t in types)
                         {
-                            if (t.IsGenericTypeDefinition || t.ContainsGenericParameters || t.IsInterface) { skipped++; continue; }
+                            if (t.IsGenericTypeDefinition || t.ContainsGenericParameters || t.IsInterface) continue;
                             // On this runtime, compiling a method of a class runs that class's static start-up code
                             // first. That code must run where and when the game runs it (it may touch the engine), so
                             // classes that have any are left alone, unless that start-up code can be shown to touch
                             // nothing but the base library (it fills a table, makes a list): then it does not matter
                             // where or when it runs, and the class is compiled too.
                             bool init; try { init = t.TypeInitializer != null; } catch { init = true; }
-                            if (init) { if (preInited.Contains(t) || HarmlessInit(t)) withHarmless++; else { withInit++; continue; } }
-                            MethodBase[] ms; try { ms = t.GetMethods(bf).Cast<MethodBase>().Concat(t.GetConstructors(bf)).ToArray(); } catch { failed++; continue; }
+                            if (init && !preInited.Contains(t) && !HarmlessInit(t)) continue;
+                            MethodBase[] ms; try { ms = t.GetMethods(bf).Cast<MethodBase>().Concat(t.GetConstructors(bf)).ToArray(); } catch { continue; }
                             foreach (var m in ms)
                             {
                                 try
                                 {
-                                    if (m.IsAbstract || m.IsGenericMethodDefinition || m.ContainsGenericParameters || (m.Attributes & MethodAttributes.PinvokeImpl) != 0 || m.GetMethodBody() == null) { skipped++; continue; }
+                                    if (m.IsAbstract || m.IsGenericMethodDefinition || m.ContainsGenericParameters || (m.Attributes & MethodAttributes.PinvokeImpl) != 0 || m.GetMethodBody() == null) continue;
                                     m.MethodHandle.GetFunctionPointer(); done++;   // asks for the method's machine code, which compiles it
                                 }
-                                catch { failed++; }
+                                catch { }
                                 if ((done & 255) == 255) System.Threading.Thread.Sleep(1);   // leave the processor to the game now and then
                             }
                         }
                     }
-                    skipped += withInit;
-                    DorsthTweaks.DorsthTweaksPlugin.Note("PreCompile: " + done + " methods compiled ahead of time in " + (sw.ElapsedMilliseconds / 1000.0).ToString("0.0") + " s on a helper thread (" + skipped + " methods or classes skipped: generic, without a body, or with start-up code that touches the engine or the game, " + failed + " could not be compiled; " + withHarmless + " classes with harmless start-up code included)");
                 }
                 catch (Exception e) { TweaksPlugin.L.LogWarning("PreCompile stopped: " + e.Message); }
             }) { IsBackground = true, Priority = System.Threading.ThreadPriority.BelowNormal, Name = "UT precompile" };
@@ -1631,6 +1549,7 @@ namespace UltimateTweaks
         // a call to m in place of the instruction ci: jumps to ci and the blocks it is in go to the call
         static CodeInstruction CallFrom(MethodInfo m, CodeInstruction ci) { return new CodeInstruction(OpCodes.Call, m).WithLabels(ci.labels).WithBlocks(ci.blocks); }
         // a call in place of each instruction that to gives a method for; hits counts them
+        static IEnumerable<CodeInstruction> Swap(IEnumerable<CodeInstruction> ins, Func<CodeInstruction, MethodInfo> to) { int n = 0; return Swap(ins, to, ref n); }
         static IEnumerable<CodeInstruction> Swap(IEnumerable<CodeInstruction> ins, Func<CodeInstruction, MethodInfo> to, ref int hits)
         {
             var list = ins.ToList();
@@ -1642,11 +1561,11 @@ namespace UltimateTweaks
         static IEnumerable<CodeInstruction> EnabledTr(IEnumerable<CodeInstruction> ins)
         {
             var set = AccessTools.PropertySetter(typeof(Behaviour), "enabled"); var rep = typeof(Patches).GetMethod("SetEnabled", BindingFlags.Static | BindingFlags.Public);
-            int n = 0; return Swap(ins, ci => ci.Calls(set) ? rep : null, ref n);
+            return Swap(ins, ci => ci.Calls(set) ? rep : null);
         }
         public static void SetEnabled(Behaviour b, bool v)
         {
-            if (!TweaksPlugin.CrosshairFix) { if (pend) FlushEnabled(); b.enabled = v; return; }
+            if (!TweaksPlugin.On) { if (pend) FlushEnabled(); b.enabled = v; return; }
             if (pend && !ReferenceEquals(pendB, b)) FlushEnabled();
             pendB = b; pendV = v; pend = true;
         }
@@ -1659,9 +1578,9 @@ namespace UltimateTweaks
 
         static bool LobbyPre()
         {
-            return !TweaksPlugin.LobbyThrottle || TweaksPlugin.InMenu || Due(ref lobbyNext, TweaksPlugin.LobbyInterval);
+            return !TweaksPlugin.On || TweaksPlugin.InMenu || Due(ref lobbyNext, TweaksPlugin.LobbyInterval);
         }
-        static bool SteamCheckPre() { return !TweaksPlugin.SteamCheckThrottle || Due(ref steamCheckNext, 0.5f); }
+        static bool SteamCheckPre() { return !TweaksPlugin.On || Due(ref steamCheckNext, 0.5f); }
         // true at most once every step seconds
         static bool Due(ref float next, float step)
         {

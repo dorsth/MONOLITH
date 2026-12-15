@@ -48,9 +48,6 @@ namespace DorsthTweaks
         public const string Version = "1.6.0";
 
         internal static ManualLogSource Log;
-        internal static ConfigEntry<bool> Detail;
-        // the notes of the FPS work: only with Detailed Log on, so a normal game writes nothing it does not need
-        internal static void Note(string s) { if (Detail != null && Detail.Value) Log.LogInfo(s); }
         internal static Harmony Harmony;
 
         internal static ConfigEntry<bool> HideHitmarkers;
@@ -119,7 +116,6 @@ namespace DorsthTweaks
             // in MONOLITH only MONOLITH says it loaded, so the line shows once
             Log.LogInfo(Name + " " + Version + " loaded. Dorsth was here.");
 #endif
-            Detail = Config.Bind("Internal", "Detailed Log", false, "Writes what each tweak did to the log (for measuring). Off: only problems are written.");
             // BepInEx's manager object (every plugin's home) is a plain object the game destroys on the way into a lobby,
             // unless something hides it (Mod Menu does, so does BepInEx's HideManagerGameObject). Hidden here too.
             gameObject.hideFlags = HideFlags.HideAndDontSave;
@@ -539,7 +535,7 @@ namespace DorsthTweaks
             string text = (DorsthTweaksPlugin.GgMessage.Value ?? "").Replace("\r", " ").Replace("\n", " ").Trim();
             if (text.Length == 0) yield break;
             var chat = UnityEngine.Object.FindObjectOfType<HeathenEngineering.DEMO.LobbyChatUILogic>(true);
-            if (chat == null) { DorsthTweaksPlugin.Note("Auto GG: no lobby chat on the victory screen"); yield break; }
+            if (chat == null) yield break;
             try { chat.SendChatMessage(text); }
             catch (Exception e) { DorsthTweaksPlugin.LogErrorOnce(e); }
         }
@@ -1813,7 +1809,6 @@ namespace DorsthTweaks
                             int half = Mathf.Max(Mathf.Max(raw[0].r, raw[0].g), Mathf.Max(raw[1].r, raw[1].g));   // went in as 128
                             if (half > 30 && half < 92) curve = 1;            // 55: came back linear
                             else if (half > 160 && half < 215) curve = 2;     // 188: the curve was applied twice
-                            if (rows != 0 || curve != 0) DorsthTweaksPlugin.Note("Hitmarker pictures come back from the graphics card " + (rows != 0 ? "top row first" : "bottom row first") + (curve == 1 ? ", darker (put right)" : curve == 2 ? ", lighter (put right)" : "") + ".");
                         }
                     }
                     RenderTexture.ReleaseTemporary(rt);
@@ -1949,7 +1944,6 @@ namespace DorsthTweaks
         {
             var eq = AccessTools.Method(typeof(string), "op_Equality", new[] { typeof(string), typeof(string) });
             var tr = new HarmonyMethod(AccessTools.Method(typeof(NeckHits), nameof(Transpiler)));
-            int patched = 0;
             foreach (MethodInfo m in WeaponMethods())
             {
                 if (m.IsAbstract || m.GetMethodBody() == null) continue;
@@ -1965,9 +1959,7 @@ namespace DorsthTweaks
                 }
                 if (!neck || !head) continue;
                 DorsthTweaksPlugin.Harmony.Patch(m, transpiler: tr);
-                patched++;
             }
-            DorsthTweaksPlugin.Note("Neck hitmarkers: " + patched + " shot methods");
         }
 
         /// <summary>Every method of every kind of weapon, each from the class that declares it.</summary>
@@ -2169,8 +2161,6 @@ namespace DorsthTweaks
                     LineFade fade = line.GetComponent<LineFade>();
                     Material mat = line.sharedMaterial;
                     Trails[id] = own = new Own { Line = line, Fade = fade, Start = line.startColor, End = line.endColor, FadeColor = fade != null ? fade.color : Color.white, Mat = mat, Glow = Adds(mat) };
-                    DorsthTweaksPlugin.Note("Bullet trail of " + __instance.gameObject.name.Replace("(Clone)", "").Trim() + ": " +
-                        (mat != null && mat.shader != null ? mat.shader.name : "no material") + (own.Glow ? " (glow)" : ""));
                 }
                 Paint(own);
             }
@@ -3223,11 +3213,9 @@ namespace DorsthTweaks
                 EffectPrefabs.Forget();
                 // the long sounds stay (see KeptSounds): freed here, the game decodes them again at a later map
                 DorsthTweaksPlugin.Safe(KeptSounds.Keep);
-                float t0 = Time.realtimeSinceStartup;
                 AsyncOperation unload = null;
                 try { unload = Resources.UnloadUnusedAssets(); } catch (Exception e) { DorsthTweaksPlugin.LogErrorOnce(e); }
                 if (unload != null) yield return unload;
-                DorsthTweaksPlugin.Note("Last map's leftovers freed in " + ((Time.realtimeSinceStartup - t0) * 1000f).ToString("F0", CultureInfo.InvariantCulture) + " ms");
             }
             Settled = true;
             DorsthTweaksPlugin.Safe(Stills.ForgetGone);
@@ -3446,7 +3434,6 @@ namespace DorsthTweaks
         /// </summary>
         private static void Sounds()
         {
-            int n = 0;
             var sources = new List<AudioSource>();
             foreach (Type kind in new[] { typeof(Weapon), typeof(FirstPersonController), typeof(PlayerHealth) })
             {
@@ -3459,22 +3446,20 @@ namespace DorsthTweaks
                     {
                         object value = null;
                         try { value = f.GetValue(script); } catch (Exception ex) { DorsthTweaksPlugin.LogErrorOnce(ex); }
-                        if (value is AudioClip one) n += Load(one);
+                        if (value is AudioClip one) Load(one);
                         else if (value is AudioClip[] many)
-                            foreach (AudioClip c in many) n += Load(c);
+                            foreach (AudioClip c in many) Load(c);
                     }
                     script.GetComponentsInChildren(true, sources);
-                    foreach (AudioSource a in sources) n += Load(a.clip);
+                    foreach (AudioSource a in sources) Load(a.clip);
                 }
             }
-            if (n > 0) DorsthTweaksPlugin.Note("Warm up: " + n + " sounds read in");
         }
 
-        private static int Load(AudioClip c)
+        private static void Load(AudioClip c)
         {
-            if (c == null || !SoundsDone.Add(c.GetInstanceID()) || c.loadState != AudioDataLoadState.Unloaded) return 0;
-            try { return c.LoadAudioData() ? 1 : 0; }
-            catch { return 0; }
+            if (c == null || !SoundsDone.Add(c.GetInstanceID()) || c.loadState != AudioDataLoadState.Unloaded) return;
+            try { c.LoadAudioData(); } catch { }
         }
 
         // gun and player parts already drawn this game (by mesh and material): they stay loaded
@@ -3654,7 +3639,6 @@ namespace DorsthTweaks
                 else if (r.Field.Contains("hitimpact") || r.Field == "genericimpact" || r.Field.Contains("decal")) Decals.Add(r.Prefab);
             }
             foreach (GameObject prefab in Candidates) NoStopActions(prefab);
-            if (Marks.Count > 0) DorsthTweaksPlugin.Note("Reduce VFX: the burn marks of explosions aren't made (" + Marks.Count + " kinds).");
         }
 
         // a decal script and what it draws with, nothing else
@@ -3983,7 +3967,6 @@ namespace DorsthTweaks
         // dome, flash and shockwave stay.
         private static readonly List<GameObject> Parked = new List<GameObject>();
         private static readonly List<ParticleSystem> _parts = new List<ParticleSystem>();
-        private static int _parkedSaid = -1;
         // The smoke of an explosion ("Smoke", "Smoke (1)") and the gas cloud over the Blister's and Cyst's puddle
         // ("VFX_toxicvape" in a damage zone) go the same way. These two are the only smoke this mod removes: they hide
         // nobody and only cost frames. Smoke or cover that hides players is never removed. A damage zone loses only
@@ -4193,11 +4176,6 @@ namespace DorsthTweaks
                     if (g != r.Prefab && g.activeSelf && (Cloud(g.name) || (effect && Shards(g.name)))) { g.SetActive(false); Parked.Add(g); }
                 }
                 _parts.Clear();
-            }
-            if (Parked.Count != _parkedSaid)
-            {
-                _parkedSaid = Parked.Count;
-                DorsthTweaksPlugin.Note("Reduce VFX+: sparks, debris, smoke and gas cloud switched off in the effects: " + Parked.Count + " parts.");
             }
         }
 
@@ -4731,7 +4709,6 @@ namespace DorsthTweaks
         private static readonly Dictionary<int, Shape> ShapeOf = new Dictionary<int, Shape>();
         // the textures met in the last look through the materials: a copy of any other one isn't needed anymore
         private static readonly HashSet<int> Used = new HashSet<int>();
-        private static readonly HashSet<int> Fresh = new HashSet<int>();
         private static readonly List<int> Drop = new List<int>();
         private struct Swap { public Material Mat; public int Prop; public Texture2D Own; }
         // places waiting for a copy that has to be made first
@@ -4820,8 +4797,6 @@ namespace DorsthTweaks
             var uiMaterials = new HashSet<Material>();
             UiParts(uiTextures, uiMaterials);
             Used.Clear();
-            Fresh.Clear();
-            int swapped = 0;
             foreach (Material m in Resources.FindObjectsOfTypeAll<Material>())
             {
                 try
@@ -4842,13 +4817,11 @@ namespace DorsthTweaks
                         {
                             // no copy yet: made in the next frames (MakeQueued)
                             Queue.Add(new Swap { Mat = m, Prop = prop, Own = t });
-                            Fresh.Add(id);
                             continue;
                         }
                         if (copy == null) continue;
                         m.SetTexture(prop, copy);
                         Originals[copy.GetInstanceID()] = t;
-                        swapped++;
                     }
                 }
                 catch (Exception ex) { DorsthTweaksPlugin.LogErrorOnce(ex); }
@@ -4857,17 +4830,8 @@ namespace DorsthTweaks
             // copies nor these lists grow from map to map
             Drop.Clear();
             foreach (int id in Copies.Keys) if (!Used.Contains(id)) Drop.Add(id);
-            int dropped = 0, kept = 0;
-            foreach (int id in Drop)
-            {
-                Texture2D c = Copies[id];
-                if ((object)c != null) dropped++;
-                Forget(id, c);
-            }
+            foreach (int id in Drop) Forget(id, Copies[id]);
             Drop.Clear();
-            foreach (Texture2D c in Copies.Values) if (c) kept++;
-            DorsthTweaksPlugin.Note("Lower Textures: " + kept + " small copies kept, " + Fresh.Count + " to make, " + dropped + " dropped (in " + swapped + " places now, game texture limit " + limit + ")");
-            Fresh.Clear();
             if (Queue.Count > 0) Host.Run(MakeQueued(_run));
         }
 

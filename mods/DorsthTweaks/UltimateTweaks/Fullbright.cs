@@ -20,12 +20,12 @@ namespace UltimateTweaks
         /// Called on the slow housekeeping pass whenever settings or scenes changed.
         public static void Refresh()
         {
-            bool on = TweaksPlugin.Plain && !TweaksPlugin.InMenu;
+            bool on = TweaksPlugin.NoPost && !TweaksPlugin.InMenu;
             try
             {
                 // The fill light lives outside the maps and stays through round and map changes: nothing is rebuilt when only the active scene
                 // switches (the game does that twice at every round start). Made again only when something else destroyed it.
-                if (!on || fill == null) { Undo(); sunSaid = null; if (on) { Fill(); sunScenes.Clear(); } }
+                if (!on || fill == null) { Undo(); if (on) { Fill(); sunScenes.Clear(); } }
                 if (on) { SunCheck(); QueueNewScenes(); }
             }
             catch (Exception e) { TweaksPlugin.L.LogWarning("Fullbright could not be applied: " + e.Message); }
@@ -42,7 +42,7 @@ namespace UltimateTweaks
         static void PutGlossBack()
         {
             foreach (var d in dulled) { if (!d.M) continue; if (d.Keyword) { d.M.DisableKeyword(SpecOff); continue; } if (d.IsColor) d.M.SetColor(d.Id, d.C); else d.M.SetFloat(d.Id, d.F); }
-            dulled.Clear(); dullSeen.Clear(); touched.Clear();
+            dulled.Clear(); dullSeen.Clear();
         }
 
         // ---- shine on the map's materials
@@ -50,13 +50,13 @@ namespace UltimateTweaks
         static readonly int SpecFlag = Shader.PropertyToID("_SpecularHighlights");
         struct Dulled { public Material M; public bool Keyword, IsColor; public int Id; public float F; public Color C; }
         static readonly List<Dulled> dulled = new List<Dulled>();
-        struct Prop { public int Id; public string Name; public bool IsColor; }
+        struct Prop { public int Id; public bool IsColor; }
         static readonly Dictionary<Shader, List<Prop>> glossProps = new Dictionary<Shader, List<Prop>>();
 
         static bool Has(string n, params string[] words) { foreach (var w in words) if (n.Contains(w)) return true; return false; }
 
         // Which settings of a shader make a surface glossy, found by name. The game's maps mostly use its own shaders (S_Surfaces_00, S_ICE_00 ...),
-        // which do not have the Standard shader's switches, so this goes by what the settings are called. Every change is logged.
+        // which do not have the Standard shader's switches, so this goes by what the settings are called.
         static List<Prop> GlossProps(Shader sh)
         {
             List<Prop> l; if (glossProps.TryGetValue(sh, out l)) return l;
@@ -65,9 +65,9 @@ namespace UltimateTweaks
             {
                 string name = sh.GetPropertyName(i), n = name.ToLowerInvariant(); var t = sh.GetPropertyType(i);
                 bool number = t == ShaderPropertyType.Float || t == ShaderPropertyType.Range;
-                if (number && Has(n, "smooth", "gloss") && !Has(n, "min", "max", "remap", "channel", "use")) l.Add(new Prop { Id = Shader.PropertyToID(name), Name = name });
-                else if (number && n.Contains("spec") && Has(n, "intensity", "strength", "amount", "scale", "mult")) l.Add(new Prop { Id = Shader.PropertyToID(name), Name = name });
-                else if (t == ShaderPropertyType.Color && n.Contains("spec")) l.Add(new Prop { Id = Shader.PropertyToID(name), Name = name, IsColor = true });
+                if (number && Has(n, "smooth", "gloss") && !Has(n, "min", "max", "remap", "channel", "use")) l.Add(new Prop { Id = Shader.PropertyToID(name) });
+                else if (number && n.Contains("spec") && Has(n, "intensity", "strength", "amount", "scale", "mult")) l.Add(new Prop { Id = Shader.PropertyToID(name) });
+                else if (t == ShaderPropertyType.Color && n.Contains("spec")) l.Add(new Prop { Id = Shader.PropertyToID(name), IsColor = true });
             }
             glossProps[sh] = l; return l;
         }
@@ -78,7 +78,7 @@ namespace UltimateTweaks
         // round start never pays for it in one frame. Nothing here asks Unity for "all objects of a type": that walks every loaded object.
         static readonly HashSet<int> dullScenes = new HashSet<int>(), dullSeen = new HashSet<int>();
         static readonly List<MeshRenderer> pending = new List<MeshRenderer>(); static int pendingAt;
-        static readonly Dictionary<string, string> touched = new Dictionary<string, string>(); static readonly List<Material> matBuf = new List<Material>();
+        static readonly List<Material> matBuf = new List<Material>();
         static string dullMap; static readonly HashSet<int> liveScenes = new HashSet<int>();
         // the scenes that are loaded besides the maps
         static bool NotAMap(string n) { return n == "MainMenu" || n == "EmptyScene" || n == "VictoryScene" || n == "MovedObjectsHolder" || n == "DontDestroyOnLoad"; }
@@ -117,28 +117,22 @@ namespace UltimateTweaks
                 foreach (var m in matBuf)
                 {
                     if (m == null || m.shader == null || !dullSeen.Add(m.GetInstanceID())) continue;
-                    string what = "";
                     if (m.HasProperty(SpecFlag))
                     {
                         if (!m.IsKeywordEnabled(SpecOff)) { m.EnableKeyword(SpecOff); dulled.Add(new Dulled { M = m, Keyword = true }); }
-                        dulled.Add(new Dulled { M = m, Id = SpecFlag, F = m.GetFloat(SpecFlag) }); m.SetFloat(SpecFlag, 0f); what = "highlight switch";
+                        dulled.Add(new Dulled { M = m, Id = SpecFlag, F = m.GetFloat(SpecFlag) }); m.SetFloat(SpecFlag, 0f);
                     }
                     foreach (var pr in GlossProps(m.shader))
                     {
                         if (pr.IsColor) { var c = m.GetColor(pr.Id); dulled.Add(new Dulled { M = m, Id = pr.Id, IsColor = true, C = c }); m.SetColor(pr.Id, new Color(0f, 0f, 0f, c.a)); }
                         else { dulled.Add(new Dulled { M = m, Id = pr.Id, F = m.GetFloat(pr.Id) }); m.SetFloat(pr.Id, 0f); }
-                        what += (what.Length > 0 ? ", " : "") + pr.Name;
                     }
-                    if (what.Length > 0 && !touched.ContainsKey(m.shader.name)) touched[m.shader.name] = what;
                 }
             }
             if (pendingAt >= pending.Count)
             {
-                int n = pending.Count; pending.Clear(); pendingAt = 0;
+                pending.Clear(); pendingAt = 0;
                 if (dulled.Count > 4000) dulled.RemoveAll(d => !d.M);   // materials of maps that are gone
-                var sb = new System.Text.StringBuilder("Fullbright fill light, shine Matte: " + n + " meshes looked at, gloss taken out on");
-                foreach (var kv in touched) sb.Append(" [" + kv.Key + ": " + kv.Value + "]");
-                DorsthTweaks.DorsthTweaksPlugin.Note(sb.ToString()); touched.Clear();
             }
         }
 
@@ -148,17 +142,16 @@ namespace UltimateTweaks
         // separately drawn chunk parts); on a second map 858 against 451. So on a map that has a sun of its own the fill
         // light can stay off; elsewhere it is the only such light and costs nothing extra. Decided once per loaded scene
         // from that scene's own lights; nothing per frame.
-        static readonly HashSet<int> sunScenes = new HashSet<int>(); static readonly List<Light> lightBuf = new List<Light>(); static readonly List<DetachableObject> chunkBuf = new List<DetachableObject>(); static string sunSaid;
+        static readonly HashSet<int> sunScenes = new HashSet<int>(); static readonly List<Light> lightBuf = new List<Light>(); static readonly List<DetachableObject> chunkBuf = new List<DetachableObject>();
         static void SunCheck()
         {
             if (fill == null) return;
-            bool looked = false, sun = false; string map = null;
+            bool looked = false, sun = false;
             for (int i = 0; i < SceneManager.sceneCount; i++)
             {
                 var sc = SceneManager.GetSceneAt(i); string n = sc.name;
                 if (!sc.isLoaded || NotAMap(n)) continue;
                 if (sunScenes.Add(sc.handle)) looked = true;
-                map = n;
             }
             if (!looked) return;
             if (sunScenes.Count > 64) sunScenes.Clear();
@@ -166,7 +159,7 @@ namespace UltimateTweaks
             // baked into lightmaps, the fill light is most of what lifts the dark parts. So it goes off only where it is
             // not needed or costs far too much: a map with a sun and no lightmaps (lit by that sun as it is), or a map
             // with many chunks that can be shot off.
-            int chunks = 0; string sunKind = "none";
+            int chunks = 0;
             for (int i = 0; i < SceneManager.sceneCount; i++)
             {
                 var sc = SceneManager.GetSceneAt(i); string n = sc.name;
@@ -177,7 +170,7 @@ namespace UltimateTweaks
                     foreach (Light l in lightBuf)
                         // a sun of the map: directional, on, not baked into the lightmaps only, and lighting the default layer (the game's HUD lights light the weapon's layer only)
                         if (l.enabled && l.type == LightType.Directional && (l.cullingMask & 1) != 0 && l.intensity > 0f && !(l.bakingOutput.isBaked && l.bakingOutput.lightmapBakeType == LightmapBakeType.Baked))
-                        { sun = true; sunKind = (l.bakingOutput.isBaked ? "mixed" : "realtime") + " " + l.intensity.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture); break; }
+                        { sun = true; break; }
                     lightBuf.Clear();
                     root.GetComponentsInChildren(false, chunkBuf); chunks += chunkBuf.Count; chunkBuf.Clear();
                 }
@@ -189,12 +182,6 @@ namespace UltimateTweaks
             bool off = sun && (maps == 0 || chunks >= 50);
             var fl = fill.GetComponent<Light>();
             if (fl != null && fl.enabled == off) fl.enabled = !off;
-            if (map != null && map != sunSaid)
-            {
-                sunSaid = map;
-                DorsthTweaks.DorsthTweaksPlugin.Note("Fullbright fill light: " + (off ? "off" : "on") + " on " + map + " (sun of its own: " + sunKind + ", lightmaps: " + maps + ", chunks that can be shot off: " + chunks
-                    + (off ? "; a second sun-type light would draw every object twice" : sun ? "; kept for the dark parts, every object is drawn twice" : "") + ")");
-            }
         }
 
         static void Fill()
