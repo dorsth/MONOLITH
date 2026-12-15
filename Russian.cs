@@ -5,7 +5,7 @@ namespace Monolith
 {
     internal static partial class Lang
     {
-        private static readonly Dictionary<string, string> Table = new Dictionary<string, string>(340)
+        private static readonly Dictionary<string, string> Table = new Dictionary<string, string>(342)
         {
             { "Crosshair", "Прицел" },
             { "Viewmodel", "Вьюмодель" },
@@ -237,6 +237,8 @@ namespace Monolith
             { "Credits", "Благодарности" },
             { "Menu", "Меню" },
             { "Menu inspired by the STRAFTAT theme for Far Manager by klammvs.", "Меню по теме STRAFTAT для Far Manager от klammvs." },
+            { "Menu font", "Шрифт меню" },
+            { "The font is a custom build of Iosevka by Renzhi Li.", "Шрифт: своя сборка Iosevka, автор Renzhi Li." },
             { "Slide timer", "Таймер подката" },
             { "Slide cooldown timer based on MovementPro by Glizzmn.", "Таймер подката основан на MovementPro от Glizzmn." },
             { "No blood was originally made by scream.", "Без крови изначально сделал scream." },

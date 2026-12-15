@@ -698,6 +698,7 @@ namespace Monolith
                 // who MONOLITH builds on: a line each, the name on the right; nothing to press
                 p.Head("Credits");
                 p.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Menu", Dyn = () => "klammvs", Info = "Menu inspired by the STRAFTAT theme for Far Manager by klammvs." });
+                p.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Menu font", Dyn = () => "Renzhi Li", Info = "The font is a custom build of Iosevka by Renzhi Li." });
                 p.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Slide timer", Dyn = () => "Glizzmn", Info = "Slide cooldown timer based on MovementPro by Glizzmn." });
                 p.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "No blood", Dyn = () => "scream", Info = "No blood was originally made by scream." });
                 p.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Interaction prompts", Dyn = () => "clodcan", Info = "Interaction prompt tweaks were originally made by clodcan." });

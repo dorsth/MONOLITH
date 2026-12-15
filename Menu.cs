@@ -133,7 +133,7 @@ namespace Monolith
             // a map or the main menu loading while it is open: shut, and the pause it forced is taken back (the game
             // does not work it out again in the main menu)
             SceneManager.activeSceneChanged += (from, to) => { if (Opened) Close(); };
-            MakeFont(FontSize);
+            MakeFont();
         }
 
         // what the help says when it is not about a row
@@ -321,7 +321,7 @@ namespace Monolith
         // ---- drawing
 
         private bool _byMouse;
-        private static Font _font, _fontBold;   // _fontBold: only when the font is our own, Consolas has its bold in it
+        private static Font _font, _fontBold;
         private static GUIStyle _st, _head, _small;   // _head: a title, a heading or the time; _small: a name that is a letter or two too long for its cell
         private static Texture2D _white, _dots;
         private static int _fontFor;
@@ -372,19 +372,16 @@ namespace Monolith
 
         private static int FontSize { get { return Mathf.Clamp(Mathf.RoundToInt(Screen.height / 60f), 11, 30); } }
 
-        // Consolas: every Windows PC has it, with a bold of its own. A PC without it (Linux) gets Noto Sans Mono from inside
-        // the dll, made as large as Consolas by font/make.py.
-        // Made when the game starts: it takes about 40 ms, which was part of the long frame of the menu's first open.
-        private static void MakeFont(int size)
+        // The menu's own font, the same on every PC: font/make.py made it and the build put it in the dll.
+        // Loaded when the game starts, so the menu's first open does not wait for it.
+        private static void MakeFont()
         {
             if (_font != null) return;
-            if (Array.IndexOf(Font.GetOSInstalledFontNames(), "Consolas") < 0)
-            {
-                AssetBundle b = AssetBundle.LoadFromStream(typeof(BundleMenu).Assembly.GetManifestResourceStream("menu.font"));
-                if (b != null) { _font = b.LoadAsset<Font>("regular"); _fontBold = b.LoadAsset<Font>("bold"); b.Unload(false); }
-                if (_font == null) BundlePlugin.Log.LogWarning("The menu's font did not load. It uses Courier New.");
-            }
-            if (_font == null) _font = Font.CreateDynamicFontFromOSFont(new[] { "Consolas", "Courier New" }, size);
+            AssetBundle b = AssetBundle.LoadFromStream(typeof(BundleMenu).Assembly.GetManifestResourceStream("menu.font"));
+            if (b != null) { _font = b.LoadAsset<Font>("regular"); _fontBold = b.LoadAsset<Font>("bold"); b.Unload(false); }
+            if (_font != null) return;
+            BundlePlugin.Log.LogWarning("The menu's font did not load. It uses Courier New.");
+            _font = _fontBold = Font.CreateDynamicFontFromOSFont("Courier New", 18);
         }
 
         private void Style()
@@ -392,18 +389,17 @@ namespace Monolith
             int size = FontSize;
             if (_st != null && _fontFor == size && _font != null) return;
             _fontFor = size;
-            MakeFont(size);
+            MakeFont();
             if (_white == null) { _white = new Texture2D(1, 1, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave }; _white.SetPixel(0, 0, Color.white); _white.Apply(); }
             _st = new GUIStyle { font = _font, fontSize = size, richText = true, wordWrap = false, alignment = TextAnchor.MiddleLeft, clipping = TextClipping.Clip };
             _st.normal.textColor = Color.white;
-            // Consolas leaves more room above a capital than under it: one pixel up (at 1080p) puts a row's text in the middle of its bar
+            // the font leaves more room above a capital than under it: one pixel up (at 1080p) puts a row's text in the middle of its bar
             _st.contentOffset = new Vector2(0f, -Mathf.Max(1f, Px(size / 18f)));
             _cw = _st.CalcSize(new GUIContent("MMMMMMMMMMMMMMMMMMMM")).x / 20f;
             _small = new GUIStyle(_st) { fontSize = Mathf.RoundToInt(size * 0.75f) };
             _cwSmall = _small.CalcSize(new GUIContent("MMMMMMMMMMMMMMMMMMMM")).x / 20f;
             _ch = Mathf.Ceil(size * 1.32f);
-            _head = new GUIStyle(_st);
-            if (_fontBold != null) _head.font = _fontBold; else _head.fontStyle = FontStyle.Bold;
+            _head = new GUIStyle(_st) { font = _fontBold };
         }
 
         private void Fill(Rect r, Color c) { Color o = GUI.color; GUI.color = c; GUI.DrawTexture(r, _white); GUI.color = o; }
