@@ -126,7 +126,7 @@ namespace DorsthTweaks
             try
             {
                 BindSettings();
-                try { ForgetOld(); Config.Save(); }
+                try { Leftovers()?.Clear(); Config.Save(); }   // the old layout's lines and removed settings go
                 catch (Exception e) { Log.LogWarning("Couldn't write the settings file (read-only or in use?): " + e.Message); }
             }
             catch (Exception e) { Log.LogError("Settings: " + e); }
@@ -216,7 +216,7 @@ namespace DorsthTweaks
             string oldEnds = Old(Hud, "Hitmarker Shape");
             HitmarkerEnds = Config.Bind(Hud, "Hitmarker Shape", LineEnds.Default, "The shape of the lines. Default is the game's own. The Solid ones have no dark rim.");
             // SpikedInward (a test build) is Spiked; Needle (a test build) is Default. Rounded (until DorsthTweaks 1.6.0;
-            // Solid in a test build) is SolidDefault, twice as thick (RoundedWidth, below)
+            // Solid in a test build) is SolidDefault, twice as thick (RoundedWidth)
             string shapeWas = oldEnds?.Trim();
             if (shapeWas == "SpikedInward") HitmarkerEnds.Value = LineEnds.Spiked;
             bool wasRounded = shapeWas == "Rounded" || shapeWas == "Solid";
@@ -386,9 +386,6 @@ namespace DorsthTweaks
             return left != null && left.TryGetValue(new ConfigDefinition(section, key), out string value) ? value : null;
         }
 
-        /// <summary>Drops the old layout's lines (and removed settings) from the settings file. Awake saves it.</summary>
-        private void ForgetOld() { Leftovers()?.Clear(); }
-
         internal static MethodInfo Target(Type type, string name)
         {
             MethodInfo m = AccessTools.Method(type, name);
@@ -448,19 +445,10 @@ namespace DorsthTweaks
         private static readonly List<GameHook> All = new List<GameHook>();
         internal static readonly List<string> Missing = new List<string>();
 
-        private readonly MethodBase _target;
-        private readonly HarmonyMethod _prefix, _postfix, _finalizer;
-        private readonly Func<bool> _needed;
+        private MethodBase _target;
+        private HarmonyMethod _prefix, _postfix, _finalizer;
+        private Func<bool> _needed;
         private bool _on;
-
-        private GameHook(MethodBase target, HarmonyMethod prefix, HarmonyMethod postfix, HarmonyMethod finalizer, Func<bool> needed)
-        {
-            _target = target;
-            _prefix = prefix;
-            _postfix = postfix;
-            _finalizer = finalizer;
-            _needed = needed;
-        }
 
         internal static void Add(Type type, string method, Type[] args, Type patches, string prefix, string postfix, Func<bool> needed,
             int prefixPriority = -1, int postfixPriority = -1, string finalizer = null)
@@ -476,7 +464,7 @@ namespace DorsthTweaks
             if (pre != null && prefixPriority >= 0) pre.priority = prefixPriority;
             if (post != null && postfixPriority >= 0) post.priority = postfixPriority;
             HarmonyMethod last = finalizer == null ? null : DorsthTweaksPlugin.Patch(patches, finalizer);
-            All.Add(new GameHook(target, pre, post, last, needed));
+            All.Add(new GameHook { _target = target, _prefix = pre, _postfix = post, _finalizer = last, _needed = needed });
         }
 
         /// <summary>A prefix for a game method that should not run. Only one hook per method may use it: taking one off takes it off the method.</summary>
@@ -518,7 +506,6 @@ namespace DorsthTweaks
             GameHook.Add(typeof(FirstPersonController), "RpcLogic___PlayVoiceChatObservers_3345084894", null, typeof(GameHook), "Skip", null, () => voice.Value);
             GameHook.Add(typeof(HeathenEngineering.DEMO.LobbyChatUILogic), "HandleChatMessage", null, typeof(Mute), "TextPrefix", null, () => text.Value);
             GameHook.Add(typeof(FirstPersonController), "RpcLogic___AboubiPlayObservers_3316948804", null, typeof(Mute), "TauntPrefix", null, () => taunts.Value);
-            GameHook.RefreshAll();
         }
 
         private static bool TextPrefix(HeathenEngineering.SteamworksIntegration.LobbyChatMsg message)
@@ -559,7 +546,6 @@ namespace DorsthTweaks
         {
             // last, so it sees a parent another mod's prefix gave the item
             GameHook.Add(typeof(ItemBehaviour), "Start", null, typeof(LooseItems), "StartPrefix", "StartPostfix", () => true, Priority.Last, Priority.Last);
-            GameHook.RefreshAll();
         }
 
         private static void StartPrefix(ItemBehaviour __instance, out bool __state)
@@ -721,12 +707,6 @@ namespace DorsthTweaks
             return pm != null && pm.inMainMenu;
         }
 
-        /// <summary>Every object of a type in the loaded scenes, inactive ones too. Only run on a scene load or a setting change.</summary>
-        internal static UnityEngine.Object[] FindAll(Type type)
-        {
-            return UnityEngine.Object.FindObjectsOfType(type, true);
-        }
-
         /// <summary>Forgets saved objects that were destroyed.</summary>
         internal static void PruneGone<TKey, TValue>(Dictionary<TKey, TValue> saved) where TKey : UnityEngine.Object
         {
@@ -749,9 +729,7 @@ namespace DorsthTweaks
     /// </summary>
     internal static class MenuLinks
     {
-        private struct Rule { public Func<bool> When; public ConfigEntryBase[] Hides; }
-        private static readonly List<Rule> Rules = new List<Rule>();
-
+        private static ConfigEntryBase[] _hitmarkers, _trails;
         private static Type _panel, _boxed;
         private static FieldInfo _cache, _current, _source, _search;
         private static PropertyInfo _entry;
@@ -773,38 +751,27 @@ namespace DorsthTweaks
             _entry = option != null ? AccessTools.Property(option, "BaseEntry") : null;
             if (_boxed == null || _cache == null || _current == null || _source == null || _entry == null) return;
 
-            ConfigEntryBase[] hitmarkers =
+            _hitmarkers = new ConfigEntryBase[]
             {
                 DorsthTweaksPlugin.HitmarkerEnds, DorsthTweaksPlugin.HitmarkerLength, DorsthTweaksPlugin.HitmarkerWidth,
                 DorsthTweaksPlugin.HitmarkerGap, DorsthTweaksPlugin.HitmarkerPop,
                 DorsthTweaksPlugin.BodyshotColor.Entry, DorsthTweaksPlugin.HeadshotColor.Entry,
             };
-            Add(() => DorsthTweaksPlugin.HideHitmarkers.Value, hitmarkers);
-            Add(() => DorsthTweaksPlugin.HideMyTrails.Value && DorsthTweaksPlugin.HideOthersTrails.Value,
-                DorsthTweaksPlugin.BulletTrailColor.Entry, DorsthTweaksPlugin.TrailWidth, DorsthTweaksPlugin.TrailOpacity);
+            _trails = new ConfigEntryBase[] { DorsthTweaksPlugin.BulletTrailColor.Entry, DorsthTweaksPlugin.TrailWidth, DorsthTweaksPlugin.TrailOpacity };
 
             // the list is filtered again when one of the settings that hide others changes
             foreach (var hides in new[] { DorsthTweaksPlugin.HideHitmarkers, DorsthTweaksPlugin.HideMyTrails, DorsthTweaksPlugin.HideOthersTrails })
                 hides.SettingChanged += (sender, args) => Refresh();
-            // and when the animation becomes 0 or stops being 0
-            bool still = Hitmarkers.Still;
-            DorsthTweaksPlugin.HitmarkerPop.SettingChanged += (sender, args) => { if (still != Hitmarkers.Still) { still = !still; Refresh(); } };
 
             HarmonyMethod shown = DorsthTweaksPlugin.Patch(typeof(MenuLinks), nameof(ShownPostfix));
             DorsthTweaksPlugin.Harmony.Patch(AccessTools.Method(_panel, "ShowListFor"), postfix: shown);
             DorsthTweaksPlugin.Harmony.Patch(AccessTools.Method(_panel, "FilterOptionList"), postfix: shown);
         }
 
-        private static void Add(Func<bool> when, params ConfigEntryBase[] hides)
-        {
-            Rules.Add(new Rule { When = when, Hides = hides });
-        }
-
         private static bool Hidden(ConfigEntryBase e)
         {
-            foreach (Rule rule in Rules)
-                if (rule.When() && Array.IndexOf(rule.Hides, e) >= 0) return true;
-            return false;
+            return (DorsthTweaksPlugin.HideHitmarkers.Value && Array.IndexOf(_hitmarkers, e) >= 0)
+                || (DorsthTweaksPlugin.HideMyTrails.Value && DorsthTweaksPlugin.HideOthersTrails.Value && Array.IndexOf(_trails, e) >= 0);
         }
 
         /// <summary>After Mod Menu has shown or filtered DorsthTweaks' list: hides the rows of settings that do nothing now.</summary>
@@ -903,7 +870,7 @@ namespace DorsthTweaks
             private void Update()
             {
                 // pictures a new look replaced, once nothing on screen can still be showing them
-                if (GapKept.AnyDoomed) GapKept.DropOld();
+                GapKept.DropOld();
                 GapKept.TakeDrawn();
                 if (_prepareAt < 0f || Time.unscaledTime < _prepareAt) return;
                 _prepareAt = -1f;
@@ -1035,7 +1002,6 @@ namespace DorsthTweaks
             return line.r + line.g + line.b < 0.9f;
         }
 
-
         /// <summary>A gun's own hitmarker takes the picture, size and scale of the common one. Its color is set after.</summary>
         private static void MatchCommon(Transform marker)
         {
@@ -1069,7 +1035,7 @@ namespace DorsthTweaks
             foreach (var kind in ProjectileMarkers)
             {
                 if (kind.Value == null) continue;
-                foreach (UnityEngine.Object thrown in typeof(MonoBehaviour).IsAssignableFrom(kind.Key) ? (System.Collections.IEnumerable)Found.Of(kind.Key) : Resources.FindObjectsOfTypeAll(kind.Key))
+                foreach (UnityEngine.Object thrown in Found.Of(kind.Key))
                 {
                     GameObject marker = null;
                     try { marker = kind.Value.GetValue(thrown) as GameObject; }
@@ -1147,7 +1113,7 @@ namespace DorsthTweaks
         private static float Pop { get { return Mathf.Clamp01(DorsthTweaksPlugin.HitmarkerPop.Value); } }
 
         /// <summary>Hitmarker Animation at 0: no pop, they stay still and fade out.</summary>
-        internal static bool Still { get { return Pop <= 0f; } }
+        private static bool Still { get { return Pop <= 0f; } }
 
         /// <summary>Each line's length, times the game's own (the Hitmarker Length setting).</summary>
         internal static float Length { get { return Mathf.Clamp(DorsthTweaksPlugin.HitmarkerLength.Value, 0.1f, 3f); } }
@@ -1685,8 +1651,6 @@ namespace DorsthTweaks
         }
 
         private static readonly Dictionary<Sprite, Color[]> Pixels = new Dictionary<Sprite, Color[]>();
-
-        internal static bool AnyDoomed { get { return Doomed.Count > 0; } }
 
         /// <summary>Destroys the replaced pictures whose second is up.</summary>
         internal static void DropOld()
@@ -2772,16 +2736,16 @@ namespace DorsthTweaks
         {
             PruneGone();
             StoppedLoops.RemoveWhere(loop => loop == null);
-            foreach (Selectable s in Scenes.FindAll(typeof(Selectable)))
+            foreach (Selectable s in UnityEngine.Object.FindObjectsOfType<Selectable>(true))
                 if (InMenu(s)) StillSelectable(s);
-            foreach (ParticleSystem ps in Scenes.FindAll(typeof(ParticleSystem)))
+            foreach (ParticleSystem ps in UnityEngine.Object.FindObjectsOfType<ParticleSystem>(true))
                 if (InMainMenuScene(ps)) ParticleState.Stop(ps, Particles, false);
-            foreach (Renderer r in Scenes.FindAll(typeof(Renderer)))
+            foreach (Renderer r in UnityEngine.Object.FindObjectsOfType<Renderer>(true))
             {
                 if (r is ParticleSystemRenderer || !InMainMenuScene(r)) continue;
                 foreach (Material m in r.sharedMaterials) Stills.Freeze(m, Stills.Menu);
             }
-            foreach (Graphic g in Scenes.FindAll(typeof(Graphic)))
+            foreach (Graphic g in UnityEngine.Object.FindObjectsOfType<Graphic>(true))
             {
                 if (g is TMP_Text || g is TMP_SubMeshUI || !InMenu(g)) continue; // their material getter would make copies
                 Stills.Freeze(g.material, Stills.Menu);
@@ -2789,16 +2753,16 @@ namespace DorsthTweaks
             World.StillSky();
 
             // things caught mid-move
-            foreach (ButtonSizeTween b in Scenes.FindAll(typeof(ButtonSizeTween)))
+            foreach (ButtonSizeTween b in UnityEngine.Object.FindObjectsOfType<ButtonSizeTween>(true))
                 if (b.isActiveAndEnabled) Stay(b);
-            foreach (ModelButtonTween b in Scenes.FindAll(typeof(ModelButtonTween)))
+            foreach (ModelButtonTween b in UnityEngine.Object.FindObjectsOfType<ModelButtonTween>(true))
             {
                 Vector3 rest = _modelRest(b);
                 if (rest == Vector3.zero) continue; // not started yet
                 b.transform.DOKill();
                 b.transform.localPosition = rest;
             }
-            foreach (ScaleTweenLoop loop in Scenes.FindAll(typeof(ScaleTweenLoop)))
+            foreach (ScaleTweenLoop loop in UnityEngine.Object.FindObjectsOfType<ScaleTweenLoop>(true))
             {
                 Transform t = loop.transform;
                 if (!DOTween.IsTweening(t)) continue;
@@ -2806,7 +2770,7 @@ namespace DorsthTweaks
                 t.DOKill();
                 if (_loopOnStart(loop)) StoppedLoops.Add(loop);
             }
-            foreach (AlphaYoyo y in Scenes.FindAll(typeof(AlphaYoyo)))
+            foreach (AlphaYoyo y in UnityEngine.Object.FindObjectsOfType<AlphaYoyo>(true))
             {
                 TextMeshProUGUI text = _yoyoText(y);
                 if (text != null) text.color = _yoyoColor(y);
@@ -3127,15 +3091,12 @@ namespace DorsthTweaks
 
         private sealed class One { public AudioClip Clip; public float Mb; public int LastMap; }
         private static readonly Dictionary<int, One> Kept = new Dictionary<int, One>();
-        private static readonly List<int> Gone = new List<int>();
         private static int _map;
 
         internal static void Keep()
         {
             _map++;
-            Gone.Clear();
-            foreach (var kv in Kept) if (kv.Value.Clip == null) Gone.Add(kv.Key);
-            foreach (int id in Gone) Kept.Remove(id);
+            foreach (int id in Kept.Where(kv => kv.Value.Clip == null).Select(kv => kv.Key).ToArray()) Kept.Remove(id);
             // every long decoded sound in memory now: this map's, and the last map's (not freed yet)
             foreach (AudioClip c in Resources.FindObjectsOfTypeAll<AudioClip>())
             {
@@ -3270,25 +3231,13 @@ namespace DorsthTweaks
         // The scripts whose effects are warmed up: guns, players, and everything that is thrown, shot or placed and goes
         // off by itself. Without the last group, their explosion, its scorch mark and their hit effects were first made
         // in the frame of the first explosion of a game.
-        private static readonly string[] WarmOwnerNames = { "Obus", "PhysicsGrenade", "ShrapnelBallistic", "PredictedProjectile", "ProximityMine", "Claymore",
-            "HandGrenade", "HandGrenadeTwo", "Bubble", "BumpBullet", "RebondBalle", "MeleeChildCollision", "ItemBehaviour", "FirstPersonController", "PlayerSetup" };
-        private static Type[] _warmOwners;
-        private static Type[] WarmOwners()
-        {
-            if (_warmOwners != null) return _warmOwners;
-            var list = new List<Type> { typeof(Weapon), typeof(PlayerHealth) };
-            Assembly game = typeof(Weapon).Assembly;
-            foreach (string name in WarmOwnerNames)
-            {
-                Type t = null;
-                try { t = game.GetType(name, false); } catch (Exception ex) { DorsthTweaksPlugin.LogErrorOnce(ex); }
-                if (t != null && typeof(MonoBehaviour).IsAssignableFrom(t)) list.Add(t);
-            }
-            return _warmOwners = list.ToArray();
-        }
+        // By name: one that is not in this game version is skipped.
+        private static readonly Type[] WarmOwners = new[] { "Weapon", "PlayerHealth", "Obus", "PhysicsGrenade", "ShrapnelBallistic", "PredictedProjectile", "ProximityMine", "Claymore",
+            "HandGrenade", "HandGrenadeTwo", "Bubble", "BumpBullet", "RebondBalle", "MeleeChildCollision", "ItemBehaviour", "FirstPersonController", "PlayerSetup" }
+            .Select(name => typeof(Weapon).Assembly.GetType(name, false)).Where(t => typeof(MonoBehaviour).IsAssignableFrom(t)).ToArray();
         private static bool WarmOwner(Type owner)
         {
-            foreach (Type t in WarmOwners()) if (t.IsAssignableFrom(owner)) return true;
+            foreach (Type t in WarmOwners) if (t.IsAssignableFrom(owner)) return true;
             return false;
         }
 
@@ -3301,7 +3250,7 @@ namespace DorsthTweaks
         {
             var result = new List<GameObject>();
             var seen = new HashSet<int>();
-            foreach (Type owner in WarmOwners())
+            foreach (Type owner in WarmOwners)
             {
                 foreach (MonoBehaviour b in Found.Of(owner))
                 {
@@ -3444,9 +3393,8 @@ namespace DorsthTweaks
             var sources = new List<AudioSource>();
             foreach (Type kind in new[] { typeof(Weapon), typeof(FirstPersonController), typeof(PlayerHealth) })
             {
-                foreach (UnityEngine.Object found in Found.Of(kind))
+                foreach (MonoBehaviour script in Found.Of(kind))
                 {
-                    var script = found as MonoBehaviour;
                     if (script == null) continue;
                     FieldInfo[] fields = EffectPrefabs.Fields(SoundFields, script.GetType(), ft => ft == typeof(AudioClip) || ft == typeof(AudioClip[]));
                     foreach (FieldInfo f in fields)
@@ -3641,7 +3589,7 @@ namespace DorsthTweaks
             _gathered = true;
             foreach (EffectPrefabs.Ref r in EffectPrefabs.All())
             {
-                if (EffectPrefabs.Is<Weapon>(r.Owner) || EffectPrefabs.Is<FirstPersonController>(r.Owner)) Candidates.Add(r.Prefab);
+                if (typeof(Weapon).IsAssignableFrom(r.Owner) || typeof(FirstPersonController).IsAssignableFrom(r.Owner)) Candidates.Add(r.Prefab);
                 if (r.Field == "explosiondecal" && OnlyAMark(r.Prefab)) Marks.Add(r.Prefab);
                 else if (r.Field.Contains("hitimpact") || r.Field == "genericimpact" || r.Field.Contains("decal")) Decals.Add(r.Prefab);
             }
@@ -3934,8 +3882,6 @@ namespace DorsthTweaks
                     if (wanted(f.FieldType)) list.Add(f);
             return known[type] = list.ToArray();
         }
-
-        internal static bool Is<T>(Type owner) { return typeof(T).IsAssignableFrom(owner); }
     }
 
     // ==================================================================== reduce effects (all but the reused shots)
@@ -4155,11 +4101,11 @@ namespace DorsthTweaks
             DorsthTweaksPlugin.Safe(NoCigSmoke);
             DorsthTweaksPlugin.Safe(NoGunSmoke);
             DorsthTweaksPlugin.Safe(NoBladeTrail);
-            foreach (UnityEngine.Object o in Scenes.FindAll(typeof(PP.PostProcessVolume))) Volume((PP.PostProcessVolume)o);
-            foreach (UnityEngine.Object o in Scenes.FindAll(typeof(PP.PostProcessLayer))) Layer((PP.PostProcessLayer)o);
+            foreach (PP.PostProcessVolume v in UnityEngine.Object.FindObjectsOfType<PP.PostProcessVolume>(true)) Volume(v);
+            foreach (PP.PostProcessLayer l in UnityEngine.Object.FindObjectsOfType<PP.PostProcessLayer>(true)) Layer(l);
             // light shafts and flares on the map
             foreach (Type t in new[] { typeof(VLB.VolumetricLightBeam), typeof(VLB.VolumetricDustParticles), typeof(LensFlare) })
-                foreach (UnityEngine.Object o in Scenes.FindAll(t))
+                foreach (UnityEngine.Object o in UnityEngine.Object.FindObjectsOfType(t, true))
                 {
                     var b = o as Behaviour;
                     if (b == null || !b.enabled || Scenes.IsMenu(b.gameObject.scene)) continue;
@@ -4637,7 +4583,24 @@ namespace DorsthTweaks
             // copies still waiting to be made were for the map that's going
             _run++;
             Queue.Clear();
-            Release();
+            // every material there is, not only the ones swapped here: a gun or player that came in after the swap made its own
+            // copy of the material, with the smaller texture in it. Those get theirs back too, before the smaller ones are
+            // thrown away (they'd draw broken textures until the gun came back otherwise)
+            if (Originals.Count > 0)
+                foreach (Material m in Resources.FindObjectsOfTypeAll<Material>())
+                {
+                    try
+                    {
+                        if (m == null) continue;
+                        TexProps.Clear();
+                        m.GetTexturePropertyNameIDs(TexProps);
+                        foreach (int prop in TexProps)
+                            if (m.GetTexture(prop) is Texture2D now && now != null && Originals.TryGetValue(now.GetInstanceID(), out Texture2D own) && own != null)
+                                m.SetTexture(prop, own);
+                    }
+                    catch (Exception ex) { DorsthTweaksPlugin.LogErrorOnce(ex); }
+                }
+            Originals.Clear();
         }
 
         /// <summary>
@@ -4703,20 +4666,17 @@ namespace DorsthTweaks
         // whose texture is gone is destroyed, and only textures new with the map get one made, at most PerFrame a frame.
         private static readonly List<int> TexProps = new List<int>();
         // a texture's id to its copy (null: it has no smaller version). Kept from map to map; by id, so the texture
-        // itself isn't held on to
-        private static readonly Dictionary<int, Texture2D> Copies = new Dictionary<int, Texture2D>();
+        // itself isn't held on to. With what the texture looked like when its copy was made: a kept copy is only used again
+        // for a texture that still looks like that
+        private struct Small { public Texture2D Copy; public int W, H, Mips; public UnityEngine.Experimental.Rendering.GraphicsFormat Format; }
+        private static readonly Dictionary<int, Small> Copies = new Dictionary<int, Small>();
         // a copy's id to the texture it was made from. Only while materials hold the copy: this does hold the texture,
-        // so it's emptied before a map is freed (Release)
+        // so it's emptied before a map is freed (BeforeUnload)
         private static readonly Dictionary<int, Texture2D> Originals = new Dictionary<int, Texture2D>();
         // the same as numbers only, kept as long as the copy
         private static readonly Dictionary<int, int> OwnIdOf = new Dictionary<int, int>();
-        // what a texture looked like when its copy was made: a kept copy is only used again for a texture that still
-        // looks like that
-        private struct Shape { public int W, H, Mips; public UnityEngine.Experimental.Rendering.GraphicsFormat Format; }
-        private static readonly Dictionary<int, Shape> ShapeOf = new Dictionary<int, Shape>();
         // the textures met in the last look through the materials: a copy of any other one isn't needed anymore
         private static readonly HashSet<int> Used = new HashSet<int>();
-        private static readonly List<int> Drop = new List<int>();
         private struct Swap { public Material Mat; public int Prop; public Texture2D Own; }
         // places waiting for a copy that has to be made first
         private static readonly List<Swap> Queue = new List<Swap>();
@@ -4727,7 +4687,6 @@ namespace DorsthTweaks
 
         private static void AddTextures(Material m, HashSet<Texture> into)
         {
-            if (m == null) return;
             TexProps.Clear();
             m.GetTexturePropertyNameIDs(TexProps);
             foreach (int id in TexProps)
@@ -4835,10 +4794,7 @@ namespace DorsthTweaks
             }
             // copies of textures no material has anymore (a map that's gone): destroyed and forgotten, so neither the
             // copies nor these lists grow from map to map
-            Drop.Clear();
-            foreach (int id in Copies.Keys) if (!Used.Contains(id)) Drop.Add(id);
-            foreach (int id in Drop) Forget(id, Copies[id]);
-            Drop.Clear();
+            foreach (int id in Copies.Keys.Where(id => !Used.Contains(id)).ToArray()) Forget(id);
             if (Queue.Count > 0) Host.Run(MakeQueued(_run));
         }
 
@@ -4848,16 +4804,15 @@ namespace DorsthTweaks
         private static bool Kept(Texture2D t, int id, out Texture2D copy)
         {
             copy = null;
-            if (!Copies.TryGetValue(id, out Texture2D made)) return false;
-            bool same = ShapeOf.TryGetValue(id, out Shape was) && was.W == t.width && was.H == t.height && was.Mips == t.mipmapCount && was.Format == t.graphicsFormat;
-            if (same && (object)made == null) return true;
-            if (same && made) { copy = made; return true; }
-            Forget(id, made);
+            if (!Copies.TryGetValue(id, out Small was)) return false;
+            if (was.W == t.width && was.H == t.height && was.Mips == t.mipmapCount && was.Format == t.graphicsFormat && ((object)was.Copy == null || was.Copy)) { copy = was.Copy; return true; }
+            Forget(id);
             return false;
         }
 
-        private static void Forget(int id, Texture2D made)
+        private static void Forget(int id)
         {
+            Texture2D made = Copies[id].Copy;
             if ((object)made != null)
             {
                 int cid = made.GetInstanceID();
@@ -4866,7 +4821,6 @@ namespace DorsthTweaks
                 if (made) UnityEngine.Object.Destroy(made);
             }
             Copies.Remove(id);
-            ShapeOf.Remove(id);
         }
 
         // The copies that have to be made, a few each frame. Stops when the materials are looked through again or a
@@ -4903,13 +4857,8 @@ namespace DorsthTweaks
         // none that small or can't be copied
         private static Texture2D CopyOf(Texture2D t, int lower)
         {
-            int id = t.GetInstanceID();
-            if (Copies.TryGetValue(id, out Texture2D made))
-            {
-                // null on purpose: this texture has no smaller version. A copy that's been destroyed is made again
-                if ((object)made == null) return null;
-                if (made) return made;
-            }
+            // null on purpose: this texture has no smaller version. A copy that's been destroyed is made again
+            if (Copies.TryGetValue(t.GetInstanceID(), out Small made) && ((object)made.Copy == null || made.Copy)) return made.Copy;
             Texture2D copy = null;
             try
             {
@@ -4920,14 +4869,12 @@ namespace DorsthTweaks
                 int limit = Mathf.Max(0, QualitySettings.masterTextureLimit);
                 int srcLimit = t.ignoreMipmapLimit ? 0 : limit;
                 int w = t.width >> n, h = t.height >> n;
-                if (n <= 0 || w < 4 || h < 4 || mips - n - limit < 1 || mips - srcLimit < 1) { Copies[id] = null; Note(t, id); return null; }
+                var format = t.graphicsFormat;
                 // a crunch-compressed texture can't be copied on the graphics card (Unity logs an error for every size of it,
                 // every time): it stays as it is
-                TextureFormat packed = t.format;
-                if (packed == TextureFormat.DXT1Crunched || packed == TextureFormat.DXT5Crunched
-                    || packed == TextureFormat.ETC_RGB4Crunched || packed == TextureFormat.ETC2_RGBA8Crunched) { Copies[id] = null; Note(t, id); return null; }
-                var format = t.graphicsFormat;
-                if (!SystemInfo.IsFormatSupported(format, UnityEngine.Experimental.Rendering.FormatUsage.Sample)) { Copies[id] = null; Note(t, id); return null; }
+                if (n <= 0 || w < 4 || h < 4 || mips - n - limit < 1 || mips - srcLimit < 1
+                    || t.format is TextureFormat.DXT1Crunched or TextureFormat.DXT5Crunched or TextureFormat.ETC_RGB4Crunched or TextureFormat.ETC2_RGBA8Crunched
+                    || !SystemInfo.IsFormatSupported(format, UnityEngine.Experimental.Rendering.FormatUsage.Sample)) return Keep(t, null);
                 copy = new Texture2D(w, h, format, mips - n, UnityEngine.Experimental.Rendering.TextureCreationFlags.MipChain)
                 {
                     name = t.name, filterMode = t.filterMode, wrapModeU = t.wrapModeU, wrapModeV = t.wrapModeV, anisoLevel = t.anisoLevel,
@@ -4948,54 +4895,24 @@ namespace DorsthTweaks
                 if (copy != null) UnityEngine.Object.Destroy(copy);
                 copy = null;
             }
-            Copies[id] = copy;
-            Note(t, id);
+            return Keep(t, copy);
+        }
+
+        private static Texture2D Keep(Texture2D t, Texture2D copy)
+        {
+            int id = t.GetInstanceID();
+            Copies[id] = new Small { Copy = copy, W = t.width, H = t.height, Mips = t.mipmapCount, Format = t.graphicsFormat };
             if (copy != null) OwnIdOf[copy.GetInstanceID()] = id;
             return copy;
-        }
-
-        private static void Note(Texture2D t, int id)
-        {
-            try { ShapeOf[id] = new Shape { W = t.width, H = t.height, Mips = t.mipmapCount, Format = t.graphicsFormat }; }
-            catch { ShapeOf.Remove(id); }
-        }
-
-        /// <summary>
-        /// Every material gets its own texture back, and nothing here holds a texture of the game's anymore. The copies
-        /// stay, for AfterLoad to use again.
-        /// </summary>
-        private static void Release()
-        {
-            // every material there is, not only the ones swapped here: a gun or player that came in after the swap made its own
-            // copy of the material, with the smaller texture in it. Those get theirs back too, before the smaller ones are
-            // thrown away (they'd draw broken textures until the gun came back otherwise)
-            if (Originals.Count > 0)
-                foreach (Material m in Resources.FindObjectsOfTypeAll<Material>())
-                {
-                    try
-                    {
-                        if (m == null) continue;
-                        TexProps.Clear();
-                        m.GetTexturePropertyNameIDs(TexProps);
-                        foreach (int prop in TexProps)
-                            if (m.GetTexture(prop) is Texture2D now && now != null && Originals.TryGetValue(now.GetInstanceID(), out Texture2D own) && own != null)
-                                m.SetTexture(prop, own);
-                    }
-                    catch (Exception ex) { DorsthTweaksPlugin.LogErrorOnce(ex); }
-                }
-            Originals.Clear();
         }
 
         /// <summary>Everything back as the game had it, and every copy destroyed (the setting changed).</summary>
         private static void Restore()
         {
-            _run++;
-            Queue.Clear();
-            Release();
-            foreach (Texture2D c in Copies.Values) if (c) UnityEngine.Object.Destroy(c);
+            BeforeUnload();
+            foreach (Small s in Copies.Values) if (s.Copy) UnityEngine.Object.Destroy(s.Copy);
             Copies.Clear();
             OwnIdOf.Clear();
-            ShapeOf.Clear();
         }
     }
 
@@ -5083,19 +5000,19 @@ namespace DorsthTweaks
         {
             Scenes.PruneGone(WaterModes);
             Reflections.RemoveAll(p => p == null);
-            foreach (Renderer r in Scenes.FindAll(typeof(Renderer)))
+            foreach (Renderer r in UnityEngine.Object.FindObjectsOfType<Renderer>(true))
             {
                 if (r is ParticleSystemRenderer || !InMap(r, only)) continue;
                 foreach (Material m in r.sharedMaterials) Stills.Freeze(m, Stills.Maps);
             }
             StillSky();
-            foreach (Water w in Scenes.FindAll(typeof(Water)))
+            foreach (Water w in UnityEngine.Object.FindObjectsOfType<Water>(true))
             {
                 if (!InMap(w, only) || WaterModes.ContainsKey(w) || w.waterMode == Water.WaterMode.Simple) continue;
                 WaterModes[w] = w.waterMode;
                 w.waterMode = Water.WaterMode.Simple;
             }
-            foreach (PlanarReflection p in Scenes.FindAll(typeof(PlanarReflection)))
+            foreach (PlanarReflection p in UnityEngine.Object.FindObjectsOfType<PlanarReflection>(true))
             {
                 if (!InMap(p, only) || !p.enabled) continue;
                 p.enabled = false; // also switches the water shader to its simple look
@@ -5132,9 +5049,9 @@ namespace DorsthTweaks
         {
             Scenes.PruneGone(RainParticles);
             RainSounds.RemoveAll(a => a == null);
-            foreach (ParticleSystem ps in Scenes.FindAll(typeof(ParticleSystem)))
+            foreach (ParticleSystem ps in UnityEngine.Object.FindObjectsOfType<ParticleSystem>(true))
                 if (InMap(ps, only) && RainNamed(ps)) ParticleState.Stop(ps, RainParticles, true);
-            foreach (AudioSource sound in Scenes.FindAll(typeof(AudioSource)))
+            foreach (AudioSource sound in UnityEngine.Object.FindObjectsOfType<AudioSource>(true))
             {
                 if (!InMap(sound, only) || !sound.enabled) continue;
                 // a rain sound by its object's name, or a looping one by its clip's name
