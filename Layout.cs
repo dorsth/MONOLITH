@@ -672,7 +672,7 @@ namespace Monolith
                  .Set("Anisotropic filtering", E(Tweaks, "World", "Anisotropic Filtering"), null, "Textures stay sharp at an angle, like a floor further away. The game leaves it off.")
                  .Head("Engine")
                  .Set("Engine tweaks", E(Tweaks, "World", "Ultimate Tweaks"), null, "More FPS and fewer stutters. Nothing you see or hear changes.")
-                 .Set("Single camera viewmodel", E(View, "Viewmodel", "One Camera"), null, "Draws your weapon with one camera instead of two, for a little more FPS. Not with a melee weapon.")
+                 .Set("Single camera viewmodel", E(View, "Viewmodel", "One Camera"), null, "Draws your weapon with one camera instead of two, for a little more FPS. Hides its muzzle effects, cases and smoke. Not with a melee weapon.")
                  .Set("FPS cap", FrameCap.On, null, "Every frame the same length, steadier than the game's own cap. Not in the main menu.")
                  .Set("Max FPS", FrameCap.Fps, Unless(() => On(FrameCap.On), "FPS cap is off."), "Set it a bit below what your PC holds on busy maps.");
                 if (p.Rows.Count > 3) cats.Add(p);

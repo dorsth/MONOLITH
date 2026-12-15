@@ -203,7 +203,7 @@ namespace Monolith
             { "Engine tweaks", "Твики движка" },
             { "More FPS and fewer stutters. Nothing you see or hear changes.", "Больше FPS и меньше подтормаживаний. То, что вы видите и слышите, не меняется." },
             { "Single camera viewmodel", "Вьюмодель на одной камере" },
-            { "Draws your weapon with one camera instead of two, for a little more FPS. Not with a melee weapon.", "Оружие рисует одна камера вместо двух, это немного больше FPS. Не с оружием ближнего боя." },
+            { "Draws your weapon with one camera instead of two, for a little more FPS. Hides its muzzle effects, cases and smoke. Not with a melee weapon.", "Оружие рисует одна камера вместо двух, это немного больше FPS. Скрывает эффекты у дула, гильзы и дым. Не с оружием ближнего боя." },
             { "FPS cap", "Ограничение FPS" },
             { "Every frame the same length, steadier than the game's own cap. Not in the main menu.", "Все кадры одной длины, ровнее, чем ограничение самой игры. Не в главном меню." },
             { "Max FPS", "Макс. FPS" },

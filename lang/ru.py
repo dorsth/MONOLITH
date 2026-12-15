@@ -131,7 +131,7 @@ T = [
 ('Engine tweaks', 'Твики движка', 'L35'),
 ('More FPS and fewer stutters. Nothing you see or hear changes.', 'Больше FPS и меньше подтормаживаний. То, что вы видите и слышите, не меняется.', 'tip'),
 ('Single camera viewmodel', 'Вьюмодель на одной камере', 'L35'),
-('Draws your weapon with one camera instead of two, for a little more FPS. Not with a melee weapon.', 'Оружие рисует одна камера вместо двух, это немного больше FPS. Не с оружием ближнего боя.', 'tip'),
+('Draws your weapon with one camera instead of two, for a little more FPS. Hides its muzzle effects, cases and smoke. Not with a melee weapon.', 'Оружие рисует одна камера вместо двух, это немного больше FPS. Скрывает эффекты у дула, гильзы и дым. Не с оружием ближнего боя.', 'tip'),
 ('FPS cap', 'Ограничение FPS', 'L35'),
 ("Every frame the same length, steadier than the game's own cap. Not in the main menu.", 'Все кадры одной длины, ровнее, чем ограничение самой игры. Не в главном меню.', 'tip'),
 ('Max FPS', 'Макс. FPS', 'L35'),

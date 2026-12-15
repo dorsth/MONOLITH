@@ -396,18 +396,29 @@ namespace Monolith
             if (_white == null) { _white = new Texture2D(1, 1, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave }; _white.SetPixel(0, 0, Color.white); _white.Apply(); }
             _st = new GUIStyle { font = _font, fontSize = size, richText = true, wordWrap = false, alignment = TextAnchor.MiddleLeft, clipping = TextClipping.Clip };
             _st.normal.textColor = Color.white;
-            // the font leaves more room above a capital than under it: one pixel up (at 1080p) puts a row's text in the middle of its bar
+            // Consolas leaves more room above a capital than under it: one pixel up (at 1080p) puts a row's text in the middle of its bar
             _st.contentOffset = new Vector2(0f, -Mathf.Max(1f, Px(size / 18f)));
             _cw = _st.CalcSize(new GUIContent("MMMMMMMMMMMMMMMMMMMM")).x / 20f;
             _small = new GUIStyle(_st) { fontSize = Mathf.RoundToInt(size * 0.75f) };
             _cwSmall = _small.CalcSize(new GUIContent("MMMMMMMMMMMMMMMMMMMM")).x / 20f;
             _ch = Mathf.Ceil(size * 1.32f);
+            if (!_bold) { Middle(_st); Middle(_small); }
             float thin = _st.CalcSize(new GUIContent("iiiiiiiiiiiiiiiiiiii")).x / 20f;
             if (!_fontSaid)
             {
                 _fontSaid = true;
                 if (Mathf.Abs(thin - _cw) > 0.5f) BundlePlugin.Log.LogWarning("Menu font " + string.Join(", ", _font.fontNames) + " is not fixed-width (no such font was found on this PC): the columns will not line up.");
             }
+        }
+
+        // Capitals in the middle of a row, in a font other than Consolas. Unity puts the baseline at half the row and half of CalcSize's
+        // height, rounded up, which is lower in some fonts than in others. A letter's box is a pixel larger than the letter.
+        private void Middle(GUIStyle st)
+        {
+            CharacterInfo h;
+            _font.RequestCharactersInTexture("H", st.fontSize); _font.GetCharacterInfo('H', out h, st.fontSize);
+            float at = Mathf.Ceil((_ch + st.CalcSize(new GUIContent("H")).y) * 0.5f), want = Mathf.Floor((_ch + h.maxY - 1) * 0.5f);
+            st.contentOffset = new Vector2(0f, want - at);
         }
 
         private void Fill(Rect r, Color c) { Color o = GUI.color; GUI.color = c; GUI.DrawTexture(r, _white); GUI.color = o; }
