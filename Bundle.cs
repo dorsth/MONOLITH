@@ -42,7 +42,6 @@ namespace Monolith
             gameObject.hideFlags = UnityEngine.HideFlags.HideAndDontSave;
             BundleMenu.Key = Config.Bind("Keys", "Menu", UnityEngine.KeyCode.F2, "Opens the menu with the settings of every mod in the bundle.");
             Lang.Bind(Config);
-            BundleMenu.BindFont(Config);
             GameConfig.Bind(Config);
             try
             {

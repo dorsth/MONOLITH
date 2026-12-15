@@ -671,7 +671,6 @@ namespace Monolith
                 p.Head("Menu")
                  .Set("Language / Язык", Lang.Pick, null, "")
                  .Set("Open this menu", BundleMenu.Key, null, "Press E, then the key.")
-                 .Set("Consolas font", BundleMenu.HasConsolas() ? BundleMenu.Consolas : null, null, "The menu in Consolas, the font it had before.")
                  .Set("Fewer UI animations", E(Tweaks, "Menus", "Reduce UI Animations"), null, "No animations in menus and on the HUD.")
                  .Head("Lobby")
                  .Set("Enemy outlines when I host", Players.HostOutlines, null, "Remembered between launches. In other lobbies the host decides.")

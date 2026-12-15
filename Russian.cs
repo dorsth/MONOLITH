@@ -5,7 +5,7 @@ namespace Monolith
 {
     internal static partial class Lang
     {
-        private static readonly Dictionary<string, string> Table = new Dictionary<string, string>(344)
+        private static readonly Dictionary<string, string> Table = new Dictionary<string, string>(342)
         {
             { "Crosshair", "Прицел" },
             { "Viewmodel", "Вьюмодель" },
@@ -133,8 +133,6 @@ namespace Monolith
             { "The time until you can slide again, under the crosshair, as text or a bar.", "Время до следующего подката под прицелом, текстом или полоской." },
             { "Minimal HUD color", "Цвет минималистичного HUD" },
             { "The color of the game's Minimalist HUD, the speedometer and the slide cooldown timer.", "Цвет минималистичного HUD игры, спидометра и таймера подката." },
-            { "Consolas font", "Шрифт Consolas" },
-            { "The menu in Consolas, the font it had before.", "Меню шрифтом Consolas, как раньше." },
             { "Fewer UI animations", "Меньше анимаций интерфейса" },
             { "No animations in menus and on the HUD.", "Без анимаций в меню и на HUD." },
             { "Hide default playlists", "Скрыть стандартные плейлисты" },
