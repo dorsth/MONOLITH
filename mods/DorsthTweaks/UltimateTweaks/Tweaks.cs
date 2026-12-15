@@ -517,14 +517,14 @@ namespace UltimateTweaks
                 uint cpu = GetCurrentProcessorNumber();
                 if (cpu < 64) seen[cpu]++;
                 if (++counted < Count) return;
+                // tried once: what can't be pinned now is not tried again until the setting is switched
+                isPinned = true; before = UIntPtr.Zero;
                 List<KeyValuePair<ulong, int>> cores, caches; Table(out cores, out caches);
                 string why; ulong mask = Choose(cores, caches, seen, out why);
-                if (mask == 0) { TweaksPlugin.L.LogInfo("MainThreadPin: not pinned, " + why); seen = null; isPinned = true; before = UIntPtr.Zero; return; }
+                if (mask == 0) { TweaksPlugin.L.LogInfo("MainThreadPin: not pinned, " + why); return; }
                 before = SetThreadAffinityMask(me, new UIntPtr(mask));
-                if (before == UIntPtr.Zero) { TweaksPlugin.L.LogWarning("MainThreadPin: Windows refused the processor mask " + mask.ToString("X")); seen = null; return; }
-                isPinned = true;
+                if (before == UIntPtr.Zero) { TweaksPlugin.L.LogWarning("MainThreadPin: Windows refused the processor mask " + mask.ToString("X")); return; }
                 TweaksPlugin.L.LogInfo("MainThreadPin: the main thread stays on processors " + mask.ToString("X") + " from now on (" + why + ")");
-                seen = null;
             }
             catch (Exception ex) { DorsthTweaks.DorsthTweaksPlugin.LogErrorOnce(ex); }
         }
@@ -735,7 +735,7 @@ namespace UltimateTweaks
         //                   else, if the last search is more than 2 s ago: lastScan = now; Scan(); look again; remember "not one" for 5 s.
         //        Scan() = Resources.FindObjectsOfTypeAll<Weapon>() and an entry for each (the engine walks every loaded object).
         // Footsteps, jump, vault and ladder sounds come from the player's own AudioSource, so each of those clips sends GunSounds
-        // searching again 5 s after its last answer: one search about every 5 s for as long as anyone moves. In the profile of
+        // searching again 5 s after its last answer: one search about every 5 s for as long as anyone moves. In a profile
         // that search was 1.76 ms on average in the 21 frames of 4 ms or more while the player could move
         // (0.6 us in a normal one), reached through HandleFootsteps, JumpClipObservers, VaultClipObservers, HandleLadderSounds
         // and PlaySoundObservers (other players' steps).

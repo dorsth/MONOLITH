@@ -592,7 +592,6 @@ namespace DorsthTweaks
         private static MonoBehaviour[] _all;
         private static Dictionary<Type, List<MonoBehaviour>> _byType;
         private static int _frame = -1;
-        private static bool _forgetQueued;
 
         internal static MonoBehaviour[] All()
         {
@@ -602,18 +601,17 @@ namespace DorsthTweaks
                 _all = Resources.FindObjectsOfTypeAll<MonoBehaviour>();
                 _byType = null;
                 _frame = frame;
-                if (!_forgetQueued) { _forgetQueued = true; try { Host.Run(ForgetLater()); } catch { _forgetQueued = false; } }
+                Host.Run(ForgetLater(frame));
             }
             return _all;
         }
 
-        private static System.Collections.IEnumerator ForgetLater()
+        private static System.Collections.IEnumerator ForgetLater(int frame)
         {
             // a held list would keep a gone map's scripts in memory
             yield return null;
             yield return null;
-            _forgetQueued = false;
-            if (Time.frameCount != _frame) { _all = null; _byType = null; }
+            if (_frame == frame) { _all = null; _byType = null; }
         }
 
         private static Dictionary<Type, List<MonoBehaviour>> ByType()
@@ -4153,12 +4151,14 @@ namespace DorsthTweaks
             FadeLights.Clear();
             // lights whose flicker was never started: started now that the setting is off
             if (!On())
+            {
                 foreach (WFX_LightFlicker f in NotFlickering)
                     if (f != null && f.isActiveAndEnabled)
                     {
                         try { AccessTools.Method(typeof(WFX_LightFlicker), "Start")?.Invoke(f, null); } catch (Exception ex) { DorsthTweaksPlugin.LogErrorOnce(ex); }
                     }
-            NotFlickering.Clear();
+                NotFlickering.Clear();
+            }
             foreach (Renderer r in Hidden) if (r != null) r.enabled = true;
             Hidden.Clear();
             RestoreBlades();
@@ -5564,14 +5564,16 @@ namespace DorsthTweaks
             Apply();
         }
 
+        private static Painter _painter;
+
         private static void Apply()
         {
             Clock c = Host.Add<Clock>();
-            Painter p = Host.Add<Painter>();
-            p.useGUILayout = false;
+            _painter = Host.Add<Painter>();
+            _painter.useGUILayout = false;
             c.enabled = DorsthTweaksPlugin.SlideTimer.Value != DorsthTweaksPlugin.SlideTimerStyle.Off;
             // the clock turns it on while there's time left
-            p.enabled = false;
+            _painter.enabled = false;
             Painter.Fill = DorsthTweaksPlugin.MinimalHudColor.IsDefault ? Color.green : DorsthTweaksPlugin.MinimalHudColor.Color;
         }
 
@@ -5585,11 +5587,7 @@ namespace DorsthTweaks
 
             private void OnDisable() { Show(false); }
 
-            private void Show(bool on)
-            {
-                Painter p = Host.Add<Painter>();
-                if (p.enabled != on) p.enabled = on;
-            }
+            private static void Show(bool on) { if (_painter != null && _painter.enabled != on) _painter.enabled = on; }
 
             private void Update()
             {
