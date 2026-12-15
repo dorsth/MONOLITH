@@ -15,26 +15,18 @@ namespace UltimateTweaks
     {
         const float FillBrightness = 0.1f;
         public const string FillName = "UT_FullbrightFillLight";
-        static string applied = "Off"; static float appliedB = -1f; static int sceneHandle = -1;
         static GameObject fill;
 
         /// Called on the slow housekeeping pass whenever settings or scenes changed.
         public static void Refresh()
         {
             bool on = TweaksPlugin.Plain && !TweaksPlugin.InMenu;
-            string want = on ? "FillLight" : "Off";
-            float b = FillBrightness; int scene = SceneManager.GetActiveScene().handle;
-            // The fill light lives outside the maps and stays through round and map changes: nothing is rebuilt when only the active scene
-            // switches (the game does that twice at every round start).
-            bool sceneChanged = !on && scene != sceneHandle;
-            // false when the fill light was destroyed by something else: it has to be made again
-            bool stillOurs = applied != "FillLight" || fill != null;
-            if (want == applied && Mathf.Approximately(appliedB, b) && !sceneChanged && stillOurs) { if (on) { SunCheck(); QueueNewScenes(); } return; }
             try
             {
-                Undo();
-                sceneHandle = scene; applied = want; appliedB = b; sunSaid = null;
-                if (on) { Fill(b); sunScenes.Clear(); SunCheck(); QueueNewScenes(); }
+                // The fill light lives outside the maps and stays through round and map changes: nothing is rebuilt when only the active scene
+                // switches (the game does that twice at every round start). Made again only when something else destroyed it.
+                if (!on || fill == null) { Undo(); sunSaid = null; if (on) { Fill(); sunScenes.Clear(); } }
+                if (on) { SunCheck(); QueueNewScenes(); }
             }
             catch (Exception e) { TweaksPlugin.L.LogWarning("Fullbright could not be applied: " + e.Message); }
         }
@@ -205,12 +197,12 @@ namespace UltimateTweaks
             }
         }
 
-        static void Fill(float b)
+        static void Fill()
         {
             fill = new GameObject(FillName) { hideFlags = HideFlags.DontSave };
             UnityEngine.Object.DontDestroyOnLoad(fill);   // one light for the whole session: it is not rebuilt at round or map changes
             fill.transform.rotation = Quaternion.Euler(55f, -35f, 0f);
-            var l = fill.AddComponent<Light>(); l.type = LightType.Directional; l.color = Color.white; l.intensity = b; l.shadows = LightShadows.None; l.renderMode = LightRenderMode.ForcePixel; l.cullingMask = ~0;
+            var l = fill.AddComponent<Light>(); l.type = LightType.Directional; l.color = Color.white; l.intensity = FillBrightness; l.shadows = LightShadows.None; l.renderMode = LightRenderMode.ForcePixel; l.cullingMask = ~0;
         }
     }
 }

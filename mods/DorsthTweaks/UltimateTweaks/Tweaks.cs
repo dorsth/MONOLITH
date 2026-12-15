@@ -60,11 +60,10 @@ namespace UltimateTweaks
             return null;
         }
 
-        Harmony lateHarmony;
         // Plugins that load after this one are not there yet in Awake; Start runs when all of them are.
         void Start()
         {
-            try { if (lateHarmony != null) Patches.ApplyLate(lateHarmony); } catch (Exception e) { L.LogWarning("Late patching failed: " + e.Message); }
+            try { Patches.ApplyLate(new Harmony(Guid + ".late")); } catch (Exception e) { L.LogWarning("Late patching failed: " + e.Message); }
             Patches.PreInitOnMainThread();
             Refresh();
         }
@@ -88,7 +87,6 @@ namespace UltimateTweaks
             SceneManager.sceneLoaded += (sc, m) => { Keeper.SceneLoaded(sc); Keeper.Dirty = true; }; SceneManager.sceneUnloaded += sc => { Keeper.SceneUnloaded(sc); };
 
             try { Patches.Apply(new Harmony(Guid)); } catch (Exception e) { L.LogError("Patching failed: " + e); }
-            lateHarmony = new Harmony(Guid + ".late");
             var go = new GameObject("UltimateTweaks") { hideFlags = HideFlags.HideAndDontSave }; DontDestroyOnLoad(go); go.AddComponent<Keeper>();
             SceneManager.activeSceneChanged += (a, b) => { InMenu = b.name == "MainMenu"; Keeper.Dirty = true; UltimateTweaks.GcTakes.Stop("a scene change"); };
             InMenu = SceneManager.GetActiveScene().name == "MainMenu";
@@ -123,7 +121,6 @@ namespace UltimateTweaks
             // off unless its own setting is on as well: it is not measured yet
             GcTakes = Active("GcBetweenTakes") && DorsthTweaks.DorsthTweaksPlugin.GcBetweenTakes.Value; if (!GcTakes) UltimateTweaks.GcTakes.Stop("the tweak is off");
             PinOn = Active("MainThreadPin");
-            MainThread.Refresh();
             GcSteps = Active("GcSmallSteps"); VoiceOffThread = Active("VoiceKeyOffThread"); PreCompileOn = Active("PreCompile"); Patches.PreCompile();
             Keeper.Dirty = true;
         }
@@ -343,7 +340,7 @@ namespace UltimateTweaks
                 if (setFirst != null && setFirst.GetParameters().Length == 0) setFirst.Invoke(c, null);
             }
         }
-        static FieldInfo pendingField; static readonly List<int> goneIds = new List<int>();
+        static readonly List<int> goneIds = new List<int>();
         static readonly Dictionary<Type, FieldInfo[]> eventsOf = new Dictionary<Type, FieldInfo[]>();
         // every list, set and id table of networked objects an object manager of the library keeps (spawned, spawned locally, pending ...):
         // destroyed objects are taken out. Tables keyed by scene id are left alone.
@@ -398,14 +395,9 @@ namespace UltimateTweaks
                 deadNetRemoved = 0;
                 if (nm.ClientManager != null) { PruneOwned(nm.ClientManager.Connection); foreach (var kv in nm.ClientManager.Clients) PruneOwned(kv.Value); }
                 if (nm.ServerManager != null) foreach (var kv in nm.ServerManager.Clients) PruneOwned(kv.Value);
+                if (nm.ClientManager != null) PruneLists(nm.ClientManager.Objects);
                 // As host: the library parks despawned objects in a "pending destroy" table until the host's own client side has handled the
                 // despawn. Objects that went with the scene never get that far and stay in the table, destroyed, with everything they point at.
-                if (nm.ServerManager != null && nm.ServerManager.Objects != null)
-                {
-                    if (pendingField == null) pendingField = AccessTools.Field(nm.ServerManager.Objects.GetType(), "_pendingDestroy");
-                    PruneTable(pendingField != null ? pendingField.GetValue(nm.ServerManager.Objects) as Dictionary<int, FishNet.Object.NetworkObject> : null);
-                }
-                if (nm.ClientManager != null) PruneLists(nm.ClientManager.Objects);
                 if (nm.ServerManager != null) PruneLists(nm.ServerManager.Objects);
                 PruneEvents(nm.SceneManager); PruneEvents(nm.TimeManager); PruneEvents(nm.ClientManager); PruneEvents(nm.ServerManager);
                 var gm = GameManager.Instance;
@@ -507,30 +499,24 @@ namespace UltimateTweaks
 
         const int Count = 2000;
         static int[] seen; static int counted; static UIntPtr before; static bool isPinned;
-        static bool pending;
-
-        /// The settings changed: what is off is undone at once, what is on starts at the next frame (on the main thread).
-        internal static void Refresh() { pending = true; }
 
         internal static void Tick()
         {
-            if (!pending && (!TweaksPlugin.PinOn || isPinned)) return;
-            pending = false;
+            if (TweaksPlugin.PinOn == isPinned) { seen = null; return; }
             try
             {
                 IntPtr me = GetCurrentThread();
 
                 if (!TweaksPlugin.PinOn)
                 {
-                    if (isPinned) { if (before != UIntPtr.Zero) SetThreadAffinityMask(me, before); isPinned = false; TweaksPlugin.L.LogInfo("MainThreadPin: the main thread may run on any processor again"); }
-                    seen = null; counted = 0;
+                    if (before != UIntPtr.Zero) SetThreadAffinityMask(me, before);
+                    isPinned = false; TweaksPlugin.L.LogInfo("MainThreadPin: the main thread may run on any processor again");
                     return;
                 }
-                if (isPinned) return;
                 if (seen == null) { seen = new int[64]; counted = 0; }
                 uint cpu = GetCurrentProcessorNumber();
                 if (cpu < 64) seen[cpu]++;
-                if (++counted < Count) { pending = true; return; }
+                if (++counted < Count) return;
                 List<KeyValuePair<ulong, int>> cores, caches; Table(out cores, out caches);
                 string why; ulong mask = Choose(cores, caches, seen, out why);
                 if (mask == 0) { TweaksPlugin.L.LogInfo("MainThreadPin: not pinned, " + why); seen = null; isPinned = true; before = UIntPtr.Zero; return; }
@@ -859,23 +845,13 @@ namespace UltimateTweaks
         static IEnumerable<CodeInstruction> ArcPathTr(IEnumerable<CodeInstruction> ins)
         {
             var get = AccessTools.Method(typeof(Patches), "ArcPathList"); var ctor = typeof(List<(Vector3, Vector3, float)>).GetConstructor(Type.EmptyTypes);
-            foreach (var ci in ins)
-            {
-                if (ci.opcode == OpCodes.Newobj && ci.operand is ConstructorInfo && (ConstructorInfo)ci.operand == ctor)
-                { arcHits++; yield return CallFrom(get, ci); }
-                else yield return ci;
-            }
+            return Swap(ins, ci => ci.opcode == OpCodes.Newobj && ci.operand is ConstructorInfo && (ConstructorInfo)ci.operand == ctor ? get : null, ref arcHits);
         }
 
         static IEnumerable<CodeInstruction> DecalCapTr(IEnumerable<CodeInstruction> ins)
         {
             var cap = AccessTools.Method(typeof(Patches), "DecalCap");
-            foreach (var ci in ins)
-            {
-                if (ci.opcode == OpCodes.Ldc_I4 && ci.operand is int && (int)ci.operand == 4048)
-                { decalHits++; yield return CallFrom(cap, ci); }
-                else yield return ci;
-            }
+            return Swap(ins, ci => ci.opcode == OpCodes.Ldc_I4 && ci.operand is int && (int)ci.operand == 4048 ? cap : null, ref decalHits);
         }
 
         // ---- ItemNameNoGarbage. ItemBehaviour.Update starts with: if (gameObject.name == "Pig Held Item") return;
@@ -896,11 +872,7 @@ namespace UltimateTweaks
         static IEnumerable<CodeInstruction> ItemNameTr(IEnumerable<CodeInstruction> ins)
         {
             var get = AccessTools.PropertyGetter(typeof(UnityEngine.Object), "name"); var rep = AccessTools.Method(typeof(Patches), "ItemNameOf");
-            foreach (var ci in ins)
-            {
-                if (ci.Calls(get)) { nameHits++; yield return CallFrom(rep, ci); }
-                else yield return ci;
-            }
+            return Swap(ins, ci => ci.Calls(get) ? rep : null, ref nameHits);
         }
 
         // ---- SceneNameNoGarbage. SceneManager.GetActiveScene().name builds a new string in the engine on every call.
@@ -915,11 +887,7 @@ namespace UltimateTweaks
         static IEnumerable<CodeInstruction> SceneNameTr(IEnumerable<CodeInstruction> ins)
         {
             var get = AccessTools.PropertyGetter(typeof(Scene), "name"); var rep = AccessTools.Method(typeof(Patches), "SceneNameOf");
-            foreach (var ci in ins)
-            {
-                if (ci.Calls(get)) { sceneHits++; yield return CallFrom(rep, ci); }
-                else yield return ci;
-            }
+            return Swap(ins, ci => ci.Calls(get) ? rep : null, ref sceneHits);
         }
 
         // ---- HudNumbersNoGarbage. "health : " + number, ping + " ms", fps + " fps", xp + "/" + max, the ammo counter: built every
@@ -940,33 +908,22 @@ namespace UltimateTweaks
                 return k.C == null ? hc : hc * 31 + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(k.C);
             }
         }
-        static readonly string[] wholeI = new string[4097], wholeF = new string[4097];
+        static readonly string[] whole = new string[4097];
         static readonly HashSet<string> kept = new HashSet<string>(new RefCmp());
         static readonly Dictionary<K3, string> joined = new Dictionary<K3, string>(new K3Cmp());
         public static string FloatText(ref float v)
         {
             float f = v;
-            if (TweaksPlugin.HudText && f >= 0f && f <= 4096f)
-            {
-                int i = (int)f;
-                if (i == f && (i != 0 || 1f / f > 0f))
-                { var t = wholeF[i]; if (t == null) { t = f.ToString(); wholeF[i] = t; kept.Add(t); } return t; }
-            }
-            return v.ToString();
+            // (not minus zero: the game writes that as "-0")
+            return TweaksPlugin.HudText && f >= 0f && f <= 4096f && (int)f == f && (f != 0f || 1f / f > 0f) ? Whole((int)f) : v.ToString();
         }
-        public static string IntText(ref int v)
+        public static string IntText(ref int v) { return TweaksPlugin.HudText ? Whole(v) : v.ToString(); }
+        public static string LongText(ref long v) { return TweaksPlugin.HudText ? Whole(v) : v.ToString(); }
+        static string Whole(long i)
         {
-            int i = v;
-            if (!TweaksPlugin.HudText) return v.ToString();
-            return (uint)i <= 4096u ? Whole(i) : BigText(i);
+            if (i < 0 || i > 4096) return BigText(i);
+            var t = whole[i]; if (t == null) { t = i.ToString(); whole[i] = t; kept.Add(t); } return t;
         }
-        public static string LongText(ref long v)
-        {
-            long l = v;
-            if (!TweaksPlugin.HudText) return v.ToString();
-            return l >= 0 && l <= 4096 ? Whole((int)l) : BigText(l);
-        }
-        static string Whole(int i) { var t = wholeI[i]; if (t == null) { t = i.ToString(); wholeI[i] = t; kept.Add(t); } return t; }
         // numbers outside 0..4096 (the XP text shows values in the thousands, the same ones frame after frame): the last
         // 64 different ones are remembered. An int and a long of the same value give the same text.
         static readonly long[] bigKey = new long[64]; static readonly string[] bigText = new string[64];
@@ -990,8 +947,7 @@ namespace UltimateTweaks
         static void ForgetJoined()
         {
             joined.Clear(); kept.Clear();
-            foreach (var t in wholeI) if (t != null) kept.Add(t);
-            foreach (var t in wholeF) if (t != null) kept.Add(t);
+            foreach (var t in whole) if (t != null) kept.Add(t);
         }
         public static string Join2(string a, string b)
         {
@@ -1022,14 +978,9 @@ namespace UltimateTweaks
                 { AccessTools.Method(typeof(string), "Concat", new[] { typeof(string), typeof(string) }), AccessTools.Method(self, "Join2") },
                 { AccessTools.Method(typeof(string), "Concat", new[] { typeof(string), typeof(string), typeof(string) }), AccessTools.Method(self, "Join3") },
             };
-            foreach (var ci in ins)
-            {
-                MethodInfo to;
-                // only a plain call: a ToString reached through 'constrained.' or callvirt has a different shape and is left alone
-                if (ci.opcode == OpCodes.Call && ci.operand is MethodInfo && map.TryGetValue((MethodInfo)ci.operand, out to))
-                { textHits++; yield return CallFrom(to, ci); }
-                else yield return ci;
-            }
+            // only a plain call: a ToString reached through 'constrained.' or callvirt has a different shape and is left alone
+            MethodInfo to;
+            return Swap(ins, ci => ci.opcode == OpCodes.Call && ci.operand is MethodInfo && map.TryGetValue((MethodInfo)ci.operand, out to) ? to : null, ref textHits);
         }
 
         // ---- LobbyRowsNotInPlay. LobbyController.UpdatePlayerList runs from Update (and from join events) and calls
@@ -1434,13 +1385,10 @@ namespace UltimateTweaks
         {
             var find = AccessTools.Method(typeof(GameObject), "FindGameObjectsWithTag", new[] { typeof(string) });
             var mine = typeof(Patches).GetMethod("KillCamTags", BindingFlags.Static | BindingFlags.NonPublic);
-            bool done = false;
-            foreach (var i in ins)
-            {
-                if (!done && i.opcode == OpCodes.Call && Equals(i.operand, find)) { i.operand = mine; done = true; }
-                yield return i;
-            }
+            bool done = false; int n = 0;
+            var list = Swap(ins, i => !done && i.opcode == OpCodes.Call && Equals(i.operand, find) && (done = true) ? mine : null, ref n);
             if (!done) TweaksPlugin.L.LogWarning("KillCamLean: the search was not found in KillCam.Update (game update?); nothing changed");
+            return list;
         }
 
         // ---- KillCamNoGarbage. KillCam.Update, every frame while dead and watching:
@@ -1595,7 +1543,7 @@ namespace UltimateTweaks
         // constructor it runs belongs to the base library (mscorlib, System, System.Core, netstandard), and every static field it
         // touches is its own. The one other case: the holder class the compiler makes for lambdas ("<>c"), whose start-up code only
         // creates the holder itself. Anything else, anything unreadable, any try block: not harmless, the class is left alone.
-        static OpCode[] op1, op2; static bool[] has1, has2;
+        static Dictionary<int, OpCode> opCodes;   // by value; the two-byte ones start with 0xFE
         // Two more ways a class with start-up code can be compiled ahead:
         //  - its start-up code only uses Unity's plain number types (Vector3.one, new Color(...)): those are ordinary
         // managed code;
@@ -1636,16 +1584,12 @@ namespace UltimateTweaks
         {
             try
             {
-                if (op1 == null)
+                if (opCodes == null)
                 {
-                    var a1 = new OpCode[256]; var a2 = new OpCode[256]; has1 = new bool[256]; has2 = new bool[256];
+                    var all = new Dictionary<int, OpCode>();
                     foreach (var f in typeof(OpCodes).GetFields(BindingFlags.Public | BindingFlags.Static))
-                    {
-                        if (f.FieldType != typeof(OpCode)) continue;
-                        var oc = (OpCode)f.GetValue(null); int v = (ushort)oc.Value;
-                        if (oc.Size == 1) { a1[v & 0xff] = oc; has1[v & 0xff] = true; } else { a2[v & 0xff] = oc; has2[v & 0xff] = true; }
-                    }
-                    op2 = a2; op1 = a1;
+                        if (f.FieldType == typeof(OpCode)) { var oc = (OpCode)f.GetValue(null); all[(ushort)oc.Value] = oc; }
+                    opCodes = all;
                 }
                 var init = t.TypeInitializer; if (init == null) return true;
                 var body = init.GetMethodBody(); if (body == null || body.ExceptionHandlingClauses.Count > 0) return false;
@@ -1656,8 +1600,8 @@ namespace UltimateTweaks
                 while (i < il.Length)
                 {
                     OpCode oc; int b = il[i++];
-                    if (b == 0xFE) { if (i >= il.Length) return false; b = il[i++]; if (!has2[b]) return false; oc = op2[b]; }
-                    else { if (!has1[b]) return false; oc = op1[b]; }
+                    if (b == 0xFE) { if (i >= il.Length) return false; b = 0xFE00 | il[i++]; }
+                    if (!opCodes.TryGetValue(b, out oc)) return false;
                     switch (oc.OperandType)
                     {
                         case OperandType.InlineNone: break;
@@ -1751,20 +1695,20 @@ namespace UltimateTweaks
         // one of this class's methods, by name, as a Harmony patch
         static HarmonyMethod M(string name) { return new HarmonyMethod(typeof(Patches).GetMethod(name, BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public)); }
         // a call to m in place of the instruction ci: jumps to ci and the blocks it is in go to the call
-        static CodeInstruction CallFrom(MethodInfo m, CodeInstruction ci)
+        static CodeInstruction CallFrom(MethodInfo m, CodeInstruction ci) { return new CodeInstruction(OpCodes.Call, m).WithLabels(ci.labels).WithBlocks(ci.blocks); }
+        // a call in place of each instruction that to gives a method for; hits counts them
+        static IEnumerable<CodeInstruction> Swap(IEnumerable<CodeInstruction> ins, Func<CodeInstruction, MethodInfo> to, ref int hits)
         {
-            var n = new CodeInstruction(OpCodes.Call, m); n.labels.AddRange(ci.labels); n.blocks.AddRange(ci.blocks); return n;
+            var list = ins.ToList();
+            for (int i = 0; i < list.Count; i++) { var m = to(list[i]); if (m != null) { list[i] = CallFrom(m, list[i]); hits++; } }
+            return list;
         }
 
         // ---- CrosshairFix: the two writes to the crosshair image's 'enabled' are collected and the last one is applied once per frame.
         static IEnumerable<CodeInstruction> EnabledTr(IEnumerable<CodeInstruction> ins)
         {
             var set = AccessTools.PropertySetter(typeof(Behaviour), "enabled"); var rep = typeof(Patches).GetMethod("SetEnabled", BindingFlags.Static | BindingFlags.Public);
-            foreach (var ci in ins)
-            {
-                if (ci.Calls(set)) yield return CallFrom(rep, ci);
-                else yield return ci;
-            }
+            int n = 0; return Swap(ins, ci => ci.Calls(set) ? rep : null, ref n);
         }
         public static void SetEnabled(Behaviour b, bool v)
         {
