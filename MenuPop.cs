@@ -294,20 +294,10 @@ namespace Monolith
         {
             Pop p = _pop;
             if (!p.R.Contains(m)) return -1;
-            int line = Mathf.FloorToInt((m.y - p.R.y - _ch) / _ch);
-            if (p.Palette)
-            {
-                int col = Mathf.FloorToInt((m.x - PopLeft(p)) / SwatchW);
-                line = Mathf.FloorToInt((m.y - PopTop(p)) / _ch);
-                return col < 0 || col >= PaletteCols || line < 0 || line >= PaletteRows ? -1 : line * PaletteCols + col;
-            }
-            if (p.Grid)
-            {
-                float cell = IconRows * _ch;
-                int col = Mathf.FloorToInt((m.x - PopLeft(p)) / cell), row = Mathf.FloorToInt((m.y - PopTop(p)) / cell), i = (p.Top + row) * p.Across + col;
-                return col < 0 || col >= p.Across || row < 0 || row >= p.Shown || i >= p.Values.Length ? -1 : i;
-            }
-            return line < 0 || line >= p.Shown || p.Top + line >= p.Values.Length ? -1 : p.Top + line;
+            // a list is one column, wherever the mouse is across it
+            int across = p.Palette ? PaletteCols : p.Across, rows = p.Palette ? PaletteRows : p.Shown;
+            int col = p.Out ? Mathf.FloorToInt((m.x - PopLeft(p)) / (p.Palette ? SwatchW : IconRows * _ch)) : 0, row = Mathf.FloorToInt((m.y - PopTop(p)) / PopRowH(p)), i = (p.Top + row) * across + col;
+            return col < 0 || col >= across || row < 0 || row >= rows || i >= p.Values.Length ? -1 : i;
         }
 
         // the scroll bar of a long list: one cell wide on its right frame, over its rows

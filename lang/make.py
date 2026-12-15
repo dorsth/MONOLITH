@@ -35,7 +35,7 @@ for bar in ru.BARS:
 missing = []
 for f in ['Layout.cs', 'Profiles.cs']:
     src = open(os.path.join(here, '..', f), encoding='utf-8').read()
-    for m in re.finditer(r'(?:Set|Part|Pick|Key|All|Head|MenuPage)\(\s*(?:\w+,\s*)?"((?:[^"\\]|\\.)*)"(?:\s*,\s*"((?:[^"\\]|\\.)*)")?', src):
+    for m in re.finditer(r'(?:Set|Pick|Key|All|Head|MenuPage)\(\s*(?:\w+,\s*)?"((?:[^"\\]|\\.)*)"(?:\s*,\s*"((?:[^"\\]|\\.)*)")?', src):
         for g in m.groups():
             if g and g.strip() and g.strip() not in table and g not in table and not re.fullmatch(r'[A-Za-z]+ \d+|search|\.\.|Taunt|Weapon', g.strip()): missing.append(f + ': ' + g)
     for m in re.finditer(r'Unless\((?:.*?\)|[^",]*), "((?:[^"\\]|\\.)+)"\)', src):           # what is in the way of a grey row

@@ -75,22 +75,16 @@ namespace Monolith
         // a setting's row, left out when the mod does not have the setting
         private MenuPage Add(MenuRow row) { if (row.Entry != null) Rows.Add(row); return this; }
 
-        /// <summary>One setting. Left out when the mod does not have it.</summary>
-        public MenuPage Set(string label, ConfigEntryBase e, Func<string> needs = null, string tip = null, Action<UnityEngine.Rect, object> icon = null, Func<bool> iconReady = null, string unit = null)
+        /// <summary>One setting. Left out when the mod does not have it. Covered: a switch that is a part of a bigger one, so while the bigger one is on it is grey and reads as on.</summary>
+        public MenuPage Set(string label, ConfigEntryBase e, Func<string> needs = null, string tip = null, Action<UnityEngine.Rect, object> icon = null, Func<bool> iconReady = null, string unit = null, bool covered = false)
         {
-            return Add(new MenuRow { Kind = RowKind.Entry, Label = label, Entry = e, Needs = needs, Tip = tip, Icon = icon, IconReady = iconReady, Unit = unit });
+            return Add(new MenuRow { Kind = RowKind.Entry, Label = label, Entry = e, Needs = needs, Tip = tip, Icon = icon, IconReady = iconReady, Unit = unit, Covered = covered });
         }
 
         /// <summary>A share where 1 is the game's, shown as a percent: 1 reads 100%. What is saved stays 1.</summary>
         public MenuPage Pct(string label, ConfigEntryBase e, Func<string> needs = null, string tip = null)
         {
             return Add(new MenuRow { Kind = RowKind.Entry, Label = label, Entry = e, Needs = needs, Tip = tip, Unit = "%", Percent = true });
-        }
-
-        /// <summary>A switch that is a part of a bigger one: while the bigger one is on it is grey and reads as on.</summary>
-        public MenuPage Part(string label, ConfigEntryBase e, Func<string> needs, string tip)
-        {
-            return Add(new MenuRow { Kind = RowKind.Entry, Label = label, Entry = e, Needs = needs, Tip = tip, Covered = true });
         }
 
         /// <summary>One switch for several: on sets every part on, off every part off.</summary>
@@ -137,16 +131,12 @@ namespace Monolith
         /// <summary>Takes weapon slot `at` out of Per weapon: the slots after it move up one, so the list has no gap.</summary>
         private static void RemoveWeapon(int count, int at)
         {
-            ConfigFile f = File(View);
-            if (f == null) return;
             for (int i = at; i < count; i++)
                 foreach (string key in SlotKeys)
                 {
-                    var here = new ConfigDefinition("Weapon " + (i + 1), key);
-                    var next = new ConfigDefinition("Weapon " + (i + 2), key);
-                    if (!f.ContainsKey(here)) continue;
-                    ConfigEntryBase e = f[here];
-                    if (i + 1 < count && f.ContainsKey(next)) e.SetSerializedValue(f[next].GetSerializedValue());
+                    ConfigEntryBase e = Find(View, "Weapon " + (i + 1), key), next = i + 1 < count ? Find(View, "Weapon " + (i + 2), key) : null;
+                    if (e == null) continue;
+                    if (next != null) e.SetSerializedValue(next.GetSerializedValue());
                     else e.BoxedValue = e.DefaultValue;
                 }
         }
@@ -432,7 +422,6 @@ namespace Monolith
 
         internal static List<MenuPage> Build()
         {
-            Missing.Clear();
             var cats = new List<MenuPage>();
 
             // ---------------------------------------------------------------- crosshair
@@ -490,13 +479,8 @@ namespace Monolith
                 // empty row to add the next
                 var per = new MenuPage(p, "Per weapon", "A weapon listed here uses its own FOV and position.");
                 var picks = new List<ConfigEntryBase>();
-                ConfigFile vf = File(View);
-                for (int i = 1; i <= 32 && vf != null; i++)
-                {
-                    var d = new ConfigDefinition("Weapon " + i, "Weapon");
-                    if (!vf.ContainsKey(d)) break;
-                    picks.Add(vf[d]);
-                }
+                ConfigEntryBase one;
+                for (int i = 1; (one = Find(View, "Weapon " + i, "Weapon")) != null; i++) picks.Add(one);
                 for (int i = 0; i < picks.Count; i++)
                 {
                     int me = i; string s = "Weapon " + (i + 1); ConfigEntryBase pick = picks[i];
@@ -529,7 +513,7 @@ namespace Monolith
                  .Pct("Weapon bob", E(View, "Viewmodel", "Viewmodel Bob Scale"), seen, "How far the weapon bobs when you walk and stand. 0 is none.")
                  .Set("No viewmodel climb", E(Tweaks, "Viewmodel", "No Viewmodel Climb"), seen, "Your gun stays in place while you spray.")
                  .Head("Hide")
-                 .Part("Hide arms", E(View, "Viewmodel", "Invisible Arms"), seen, "")
+                 .Set("Hide arms", E(View, "Viewmodel", "Invisible Arms"), seen, "", covered: true)
                  .Set("Hide viewmodel", gone, null, "No weapon or arms on screen.");
                 if (p.Rows.Count > 3) cats.Add(p);
             }
@@ -566,7 +550,7 @@ namespace Monolith
                  .Set("Minimal HUD color", E(Tweaks, "HUD", "Minimal HUD Color"), null, "The color of the game's Minimalist HUD, the speedometer and the slide cooldown timer.")
                  .Head("Prompts")
                  .All("Hide prompts", "On weapons, doors and buttons.", null, noPick, noUse)
-                 .Part("Hide the key in a prompt", E(Tweaks, "Interaction", "Hide Key Prompt"), some, "Hides the [F] after a prompt.")
+                 .Set("Hide the key in a prompt", E(Tweaks, "Interaction", "Hide Key Prompt"), some, "Hides the [F] after a prompt.", covered: true)
                  .Set("Color", E(Tweaks, "Interaction", "Prompt Color"), some, "")
                  .Pct("Size", E(Tweaks, "Interaction", "Prompt Scale"), some, "")
                  .Set("Left / right", E(Tweaks, "Interaction", "Prompt X Offset"), some, "")

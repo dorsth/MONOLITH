@@ -16,6 +16,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using System.Text.RegularExpressions;
 using BepInEx;
 using BepInEx.Configuration;
 using UnityEngine;
@@ -28,7 +29,6 @@ namespace Monolith
 
         internal static readonly List<Profile> All = new List<Profile>();
         private const string Tag = "MONOLITH:", Sens = "dorsth.straftat.truesens", Before = "previous config";
-        private static bool _read;
         private static string FilePath { get { return Path.Combine(Paths.ConfigPath, "dorsth.straftat.monolith.profiles.txt"); } }
 
         // Game: a setting a profile sets only when it holds a value for it (the two outline colors the game also has, and
@@ -90,12 +90,10 @@ namespace Monolith
         }
 
         // FNV-1a over mod, section and name: a setting keeps its number as long as it keeps its name
-        internal static uint IdOf(string mod, string section, string key) { return Id(mod, new ConfigDefinition(section, key)); }
-
-        private static uint Id(string mod, ConfigDefinition d)
+        internal static uint IdOf(string mod, string section, string key)
         {
             uint h = 2166136261;
-            foreach (string part in new[] { mod, d.Section, d.Key })
+            foreach (string part in new[] { mod, section, key })
             {
                 foreach (char c in part) { h ^= c; h *= 16777619; }
                 h ^= '|'; h *= 16777619;
@@ -106,23 +104,18 @@ namespace Monolith
         private static List<Item> Items()
         {
             var list = new List<Item>(); var seen = new HashSet<uint>();
-            var files = new List<KeyValuePair<string, ConfigFile>>();
-            foreach (string mod in MenuLayout.Mods) files.Add(new KeyValuePair<string, ConfigFile>(mod, MenuLayout.File(mod)));
-            files.Add(new KeyValuePair<string, ConfigFile>(BundlePlugin.Guid, MenuLayout.File(BundlePlugin.Guid)));
-            foreach (var kv in files)
+            foreach (string mod in new List<string>(MenuLayout.Mods) { BundlePlugin.Guid })
             {
-                ConfigFile f = kv.Value; if (f == null) continue;
+                ConfigFile f = MenuLayout.File(mod); if (f == null) continue;
                 foreach (ConfigDefinition d in f.Keys)
                 {
                     ConfigEntryBase e = f[d];
-                    if (e == null || d.Section == "Internal" || d.Section == "Configs" || (kv.Key == BundlePlugin.Guid && d.Section == "Menu") || BundleMenu.Hidden.Contains(e) || e == BundleMenu.Key) continue;
+                    if (e == null || d.Section == "Internal" || d.Section == "Configs" || (mod == BundlePlugin.Guid && d.Section == "Menu") || BundleMenu.Hidden.Contains(e) || e == BundleMenu.Key) continue;
                     if (d.Key == "Join Message") continue;
-                    string desc = e.Description != null ? e.Description.Description : null;
-                    if (desc != null && desc.IndexOf("Not used since", StringComparison.Ordinal) >= 0) continue;
-                    uint id = Id(kv.Key, d);
+                    uint id = IdOf(mod, d.Section, d.Key);
                     if (!seen.Add(id)) continue;
                     bool key = d.Section == "Keys" || e.SettingType == typeof(KeyCode) || e.SettingType == typeof(KeyboardShortcut);
-                    list.Add(new Item { Id = id, Entry = e, Key = key, Control = kv.Key == Sens, Game = kv.Key == Sens || ReferenceEquals(e, Players.EnemyOutline) || ReferenceEquals(e, Players.TeamOutline), Named = Array.IndexOf(AlwaysNamed, id) >= 0 });
+                    list.Add(new Item { Id = id, Entry = e, Key = key, Control = mod == Sens, Game = mod == Sens || ReferenceEquals(e, Players.EnemyOutline) || ReferenceEquals(e, Players.TeamOutline), Named = Array.IndexOf(AlwaysNamed, id) >= 0 });
                 }
             }
             return list;
@@ -148,8 +141,7 @@ namespace Monolith
 
         internal static Profile Find(string name)
         {
-            foreach (Profile p in All) if (string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase)) return p;
-            return null;
+            return All.Find(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase));
         }
 
         /// <summary>The setup as it is now.</summary>
@@ -223,17 +215,10 @@ namespace Monolith
             int colon = text.IndexOf(':');   // a name has no colon in it
             if (colon < 0) return null;
             // the code ends where the letters and digits of it end (whatever was pasted after it is not part of it)
-            var code = new StringBuilder();
-            for (int i = colon + 1; i < text.Length; i++)
-            {
-                char c = text[i];
-                if (char.IsLetterOrDigit(c) || c == '+' || c == '/' || c == '=') code.Append(c);
-                else if (c == ' ' || c == '\r' || c == '\n' || c == '\t') continue;
-                else break;
-            }
+            string code = Regex.Match(text.Substring(colon + 1), @"^[\p{L}\p{Nd}+/= \r\n\t]*").Value;
             try
             {
-                using (var r = new BinaryReader(new MemoryStream(Convert.FromBase64String(code.ToString())), Encoding.UTF8))
+                using (var r = new BinaryReader(new MemoryStream(Convert.FromBase64String(code)), Encoding.UTF8))
                 {
                     if (r.ReadByte() != 1) return null;
                     var p = new Profile { Name = Clean(r.ReadString()) };
@@ -251,8 +236,6 @@ namespace Monolith
 
         internal static void Read()
         {
-            if (_read) return;
-            _read = true;
             try
             {
                 if (!File.Exists(FilePath)) return;
@@ -269,9 +252,7 @@ namespace Monolith
         {
             try
             {
-                var lines = new List<string>();
-                foreach (Profile p in All) lines.Add(Encode(p));
-                File.WriteAllLines(FilePath, lines.ToArray());
+                File.WriteAllLines(FilePath, All.ConvertAll(Encode).ToArray());
             }
             catch (Exception e) { BundlePlugin.Log.LogWarning("Configs could not be saved: " + e.Message); }
         }
@@ -298,7 +279,7 @@ namespace Monolith
             // what you had is kept under one name, so the last load can always be taken back
             Put(Capture(Before)); Write(); _undone = false;
             int n = Apply(p);
-            return Loaded(p.Name, n) + Lang.T(WhatYouHad);
+            return Lang.T("Loaded ") + p.Name + (Lang.Ru ? ". " : ": ") + Lang.Count(n, " setting changed", " settings changed", "Settings changed: ") + "." + Lang.T(" Undo load brings back what you had.");
         }
 
         // back to what you had before the last load, keybinds included; doing it again takes it back once more
@@ -308,9 +289,7 @@ namespace Monolith
             Profile was = Find(Before);
             if (was == null) return Lang.T("Nothing to undo.");
             Put(Capture(Before)); Write();
-            Profile now = Find(Before);
-            All[All.IndexOf(now)] = was; Apply(was, true);
-            All[All.IndexOf(was)] = now; Write();
+            Apply(was, true);
             _undone = !_undone;
             return Lang.T(_undone ? "Back to what you had before the last load." : "The load is back.");
         }
@@ -448,26 +427,15 @@ namespace Monolith
             Profile p = Decode(text);
             if (p == null) return Lang.T("No config on the clipboard. Copy the whole line, from MONOLITH: to the end.");
             if (string.Equals(p.Name, Before, StringComparison.OrdinalIgnoreCase)) p.Name = "imported";
-            // what you had is kept, so one Load brings it back
-            Put(Capture(Before)); _undone = false;
             string name = p.Name;
             for (int i = 2; Find(p.Name) != null && i < 100; i++) p.Name = Clean(name.Length > 21 ? name.Substring(0, 21) : name) + " " + i;
             Put(p);
-            int n = Apply(p);
-            Write();
-            return Loaded(p.Name, n) + Lang.T(WhatYouHad);
+            return Load(p);
         }
 
         // ---- the page
 
         private static MenuPage _page;
-
-        // the lines the menu shows after a load
-        private const string WhatYouHad = " Undo load brings back what you had.";
-        private static string Loaded(string name, int n)
-        {
-            return Lang.T("Loaded ") + name + (Lang.Ru ? ". " : ": ") + Lang.Count(n, " setting changed", " settings changed", "Settings changed: ") + ".";
-        }
 
         /// <summary>The page built again (the language changed: a few of its lines hold a number).</summary>
         internal static void Refill() { if (_page != null) Fill(); }

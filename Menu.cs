@@ -1339,8 +1339,6 @@ namespace Monolith
                 {
                     ConfigEntryBase e = f[def];
                     if (e == null || def.Section == "Internal" || Hidden.Contains(e) || _hasRow.Contains(e)) continue;
-                    string d = e.Description != null ? e.Description.Description : null;
-                    if (d != null && d.IndexOf("Not used since", StringComparison.Ordinal) >= 0) continue;
                     if (!Has(def.Section + " " + def.Key, q)) continue;
                     if (!loose) { p.Head("Not in the menu"); loose = true; }
                     p.Rows.Add(new MenuRow { Kind = RowKind.Entry, Label = def.Key, Info = def.Section, Entry = e });
@@ -1648,7 +1646,7 @@ namespace Monolith
                 case RowKind.Group:
                 {
                     bool all = true; foreach (ConfigEntryBase p in row.Parts) if (!(bool)p.BoxedValue) all = false;
-                    Change(row, all ? -1 : 1, false);
+                    try { foreach (ConfigEntryBase p in row.Parts) p.BoxedValue = !all; } catch { }
                     return;
                 }
                 case RowKind.Entry: break;
@@ -1687,11 +1685,7 @@ namespace Monolith
         }
 
         // white, red, yellow, green, cyan, blue, magenta (the row ezCrosshair's own window had)
-        private static readonly Color32[] MainColors =
-        {
-            new Color32(255, 255, 255, 255), new Color32(255, 0, 0, 255), new Color32(255, 255, 0, 255), new Color32(0, 255, 0, 255),
-            new Color32(0, 255, 255, 255), new Color32(0, 0, 255, 255), new Color32(255, 0, 255, 255)
-        };
+        private static readonly Color[] MainColors = { Color.white, Color.red, new Color(1f, 1f, 0f), Color.green, Color.cyan, Color.blue, Color.magenta };
 
         private static object[] Choices(MenuRow row)
         {
@@ -1710,7 +1704,7 @@ namespace Monolith
             if (t == typeof(Color))
             {
                 var colors = new List<object>();
-                foreach (Color32 c in MainColors) colors.Add((Color)c);
+                foreach (Color c in MainColors) colors.Add(c);
                 if (!colors.Contains(e.BoxedValue)) colors.Insert(0, e.BoxedValue);
                 return colors.ToArray();
             }
@@ -1734,17 +1728,11 @@ namespace Monolith
             return (m < 1.5f ? 1f : m < 3.5f ? 2f : m < 7.5f ? 5f : 10f) * pow;
         }
 
-        /// <summary>Left or right on a row: off or on, the next choice, or a step of a number.</summary>
+        /// <summary>Left or right on a setting: the next choice, or a step of a number.</summary>
         private static void Change(MenuRow row, int dir, bool big)
         {
             try
             {
-                if (row.Kind == RowKind.Group)
-                {
-                    foreach (ConfigEntryBase p in row.Parts) p.BoxedValue = dir > 0;
-                    return;
-                }
-                if (row.Kind != RowKind.Entry) return;
                 ConfigEntryBase e = row.Entry; Type t = e.SettingType;
                 object[] c = Choices(row);
                 if (c != null && c.Length > 0)
