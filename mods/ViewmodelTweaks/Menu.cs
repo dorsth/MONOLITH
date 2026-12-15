@@ -90,6 +90,9 @@ namespace ViewmodelTweaks
                     ViewmodelTweaksPlugin.Changed();
                     Menu.Refresh();
                 });
+                // Mod Menu lists the enum's own names, in the enum's order
+                for (int i = 0; i < pick.dropdown.options.Count; i++) pick.dropdown.options[i].text = Weapons.Label((Weapon)i);
+                pick.dropdown.RefreshShownValue();
                 rows.Add(pick.gameObject); refresh.Add(pick.UpdateAppearance);
                 refresh.Add(Slider(c, rows, "Viewmodel FOV", slot.Fov, 30f, 120f).UpdateAppearance);
                 refresh.Add(Slider(c, rows, "Viewmodel X Offset", slot.X, -5f, 5f).UpdateAppearance);

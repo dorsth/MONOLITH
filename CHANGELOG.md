@@ -16,6 +16,7 @@
 - Ultimate Tweaks: the test setting GC Between Takes is gone. It was off by default, and it made a longer stutter at the countdown and when you die.
 - The hidden test setting Detailed Log and the code for testing are gone.
 - Single camera viewmodel: the swing trail of your own katana, Flamberge and other blades shows again.
+- Viewmodel, Per weapon: Gun is now called Pistol, as in the game, and names like HK_Caws have no underscore. The weapons you set up stay as they are.
 - Cleanup. Nothing changes in game.
 - Menu: dragging a slider or a popup is smoother. Settings are saved when you let go of a slider.
 - Menu: shorter descriptions.

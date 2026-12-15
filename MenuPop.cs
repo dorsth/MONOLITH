@@ -60,6 +60,7 @@ namespace Monolith
             if (v is string) { string s = (string)v; return s.Length == 0 ? Lang.T(row != null && row.Empty != null ? row.Empty : "(empty)") : Lang.T(s); }
             if (v is float) return ((float)v).ToString("0.###", CultureInfo.InvariantCulture);
             if (v is DorsthTweaks.DorsthTweaksPlugin.LineEnds && v.ToString().StartsWith("Solid", StringComparison.Ordinal)) return Lang.T("Solid " + v.ToString().Substring(5).ToLowerInvariant());
+            if (v is ViewmodelTweaks.Weapon) return Lang.T(ViewmodelTweaks.Weapons.Label((ViewmodelTweaks.Weapon)v));
             return v != null ? Lang.T(v.ToString()) : "";
         }
 

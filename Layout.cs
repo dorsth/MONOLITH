@@ -501,16 +501,17 @@ namespace Monolith
                 {
                     int me = i; string s = "Weapon " + (i + 1); ConfigEntryBase pick = picks[i];
                     Func<bool> used = () => !Is(pick, "None");
+                    Func<string> name = () => ViewmodelTweaks.Weapons.Label((ViewmodelTweaks.Weapon)pick.BoxedValue);
                     Func<string> picked = Unless(used, "No weapon is picked.");
                     var slot = new MenuPage(per, s, "Pick a weapon, then its own FOV and position.");
-                    slot.Name = () => used() ? pick.GetSerializedValue() : null;
+                    slot.Name = () => used() ? name() : null;
                     slot.Set("Weapon", pick, null, "None leaves this slot empty.")
                         .Set("FOV", E(View, s, "Viewmodel FOV"), picked, "")
                         .Set("Left / right", E(View, s, "Viewmodel X Offset"), picked, "")
                         .Set("Down / up", E(View, s, "Viewmodel Y Offset"), picked, "")
                         .Set("Back / forward", E(View, s, "Viewmodel Z Offset"), picked, "")
                         .Set("Hide arms", E(View, s, "Invisible Arms"), picked, "");
-                    per.Go(slot, () => Is(pick, "None") ? "add a weapon" : pick.GetSerializedValue());
+                    per.Go(slot, () => Is(pick, "None") ? "add a weapon" : name());
                     MenuRow link = per.Rows[per.Rows.Count - 1];
                     link.Remove = () => RemoveWeapon(picks.Count, me);
                     link.CanRemove = used;

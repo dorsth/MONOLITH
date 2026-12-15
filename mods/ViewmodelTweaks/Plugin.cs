@@ -20,15 +20,15 @@ using UnityEngine.LowLevel;
 namespace ViewmodelTweaks
 {
     /// <summary>
-    /// The weapons you can give their own viewmodel: melee first, then the guns A to Z. The name is the weapon's object
-    /// name in the game (what's matched); the label is how the game calls it.
+    /// The weapons you can give their own viewmodel: melee first, then the guns A to Z by label. The name is the
+    /// weapon's object name in the game (what's matched and saved); the label (Weapons.Label) is how the game calls it.
     /// </summary>
     public enum Weapon
     {
         None, Katana, Flamberge,
         AAA12, AK_K, AR15, Bayshore, BeamLoad, Bender, BlankState, Bukanee, Crisis, DF_Torrent, DualLauncher, Elephant,
-        FG42, Gamma, GammaGen2, GlaiveGun, Glock, Gun, Gust, HandCanon, Havoc, Hill_H15, HK_Caws, HK_G11, Impetus, Kanye,
-        Keso, Kusma, M2000, Mac10, Minigun, Mortini, Oklahoma, Phoenix, Prophet, QCW05, Revolver, RocketLauncher, SawedOff,
+        FG42, Gamma, GammaGen2, GlaiveGun, Glock, Gust, HandCanon, Havoc, Hill_H15, HK_Caws, HK_G11, Impetus, Kanye,
+        Keso, Kusma, M2000, Mac10, Minigun, Mortini, Oklahoma, Phoenix, Gun, Prophet, QCW05, Revolver, RocketLauncher, SawedOff,
         Serac, Shotgun, Silenzzio, SmithCarbine, SMG, Tromblonj, Warden, Webley, Yangtse,
     }
 
@@ -945,7 +945,7 @@ namespace ViewmodelTweaks
             return d;
         }
 
-        internal static string Label(Weapon w) => w == Weapon.AK_K ? "AK-K" : w == Weapon.Gun ? "pistol" : w.ToString().Replace('_', ' ');
+        internal static string Label(Weapon w) => w == Weapon.AK_K ? "AK-K" : w == Weapon.Gun ? "Pistol" : w.ToString().Replace('_', ' ');
 
         internal static string Bare(string name) { return name.Replace("(Clone)", "").Trim(); }
 
