@@ -184,7 +184,8 @@ namespace Monolith
             MethodInfo lobby = AccessTools.Method(typeof(SteamLobby), "Start");
             if (lobby != null) h.Patch(lobby, postfix: Own(nameof(LobbyMade)));
             else BundlePlugin.Log.LogInfo("Players: the lobby window's start was not found; the outline switch is not remembered.");
-            MethodInfo dress = Find(typeof(PlayerSetup), "RpcLogic___ChangeDress_"), body = Find(typeof(PlayerHealth), "RpcLogic___ExplodeForAll_");
+            MethodInfo dress = AccessTools.GetDeclaredMethods(typeof(PlayerSetup)).Find(m => m.Name.StartsWith("RpcLogic___ChangeDress_", StringComparison.Ordinal)),
+                body = AccessTools.GetDeclaredMethods(typeof(PlayerHealth)).Find(m => m.Name.StartsWith("RpcLogic___ExplodeForAll_", StringComparison.Ordinal));
             if (dress == null) { BundlePlugin.Log.LogWarning("Players: the game's dress routine was not found (game update?). Forced outfits and hats are off."); return; }
             h.Patch(dress, transpiler: Own(nameof(MatTr)), postfix: Own(nameof(Dressed)));
             int inDress = _hits;
@@ -193,12 +194,6 @@ namespace Monolith
         }
 
         private static HarmonyMethod Own(string name) { return new HarmonyMethod(typeof(Players).GetMethod(name, BindingFlags.Static | BindingFlags.NonPublic)); }
-
-        private static MethodInfo Find(Type t, string start)
-        {
-            foreach (MethodInfo m in AccessTools.GetDeclaredMethods(t)) if (m.Name.StartsWith(start, StringComparison.Ordinal)) return m;
-            return null;
-        }
 
         private static IEnumerable<CodeInstruction> MatTr(IEnumerable<CodeInstruction> ins)
         {

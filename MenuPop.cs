@@ -59,14 +59,7 @@ namespace Monolith
             if (v is Lang.Language) return (Lang.Language)v == Lang.Language.Russian ? "Русский" : "English";
             if (v is string) { string s = (string)v; return s.Length == 0 ? Lang.T(row != null && row.Empty != null ? row.Empty : "(empty)") : Lang.T(s); }
             if (v is float) return ((float)v).ToString("0.###", CultureInfo.InvariantCulture);
-            if (v is DorsthTweaks.DorsthTweaksPlugin.LineEnds)
-                switch ((DorsthTweaks.DorsthTweaksPlugin.LineEnds)v)
-                {
-                    case DorsthTweaks.DorsthTweaksPlugin.LineEnds.SolidDefault: return Lang.T("Solid default");
-                    case DorsthTweaks.DorsthTweaksPlugin.LineEnds.SolidSquared: return Lang.T("Solid squared");
-                    case DorsthTweaks.DorsthTweaksPlugin.LineEnds.SolidSpiked: return Lang.T("Solid spiked");
-                    case DorsthTweaks.DorsthTweaksPlugin.LineEnds.SolidNail: return Lang.T("Solid nail");
-                }
+            if (v is DorsthTweaks.DorsthTweaksPlugin.LineEnds && v.ToString().StartsWith("Solid", StringComparison.Ordinal)) return Lang.T("Solid " + v.ToString().Substring(5).ToLowerInvariant());
             return v != null ? Lang.T(v.ToString()) : "";
         }
 

@@ -5,7 +5,7 @@ namespace Monolith
 {
     internal static partial class Lang
     {
-        private static readonly Dictionary<string, string> Table = new Dictionary<string, string>(341)
+        private static readonly Dictionary<string, string> Table = new Dictionary<string, string>(339)
         {
             { "Crosshair", "Прицел" },
             { "Viewmodel", "Вьюмодель" },
@@ -179,7 +179,6 @@ namespace Monolith
             { "Headshot hitsound volume", "Громкость хитсаунда в голову" },
             { "Killsound volume", "Громкость киллсаунда" },
             { "Melee killsound volume", "Громкость киллсаунда ближнего боя" },
-            { "100 is normal.", "100: обычная громкость." },
             { "Gun sound volume", "Громкость оружия" },
             { "Shots, reloads, clicks and casings.", "Выстрелы, перезарядка, щелчки и гильзы." },
             { "Default", "Стандарт" },
@@ -306,7 +305,6 @@ namespace Monolith
             { "move", "выбор" },
             { "set", "изменить" },
             { "open", "открыть" },
-            { "default", "сброс" },
             { "back", "назад" },
             { "close", "закрыть" },
             { "select", "выбрать" },

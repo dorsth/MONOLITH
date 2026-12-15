@@ -63,8 +63,7 @@ namespace Monolith
 
         private void Start()
         {
-            // settings that one switch of the menu stands for: not in the search, not in a profile
-            foreach (var e in MenuLayout.Inert()) if (e != null) BundleMenu.Hidden.Add(e);
+            if (MenuLayout.Inert != null) BundleMenu.Hidden.Add(MenuLayout.Inert);
             if (BundleMenu.I != null) StartCoroutine(BundleMenu.I.Warm());
             try { Updates.Start(this); } catch (Exception e) { Logger.LogInfo("Updates: " + e.Message); }
             try { Replays.Start(); } catch (Exception e) { Logger.LogWarning("MONOLITH-STREPLAY could not be switched off: " + e.Message); }

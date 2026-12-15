@@ -1176,10 +1176,6 @@ namespace Monolith
             object v = e.BoxedValue; Type t = e.SettingType;
             if (t == typeof(bool)) return (bool)v ? "[x]" : "[ ]";
             if (t == typeof(float)) return ((float)v).ToString("0.###", CultureInfo.InvariantCulture);
-            // keys bare: [x] in brackets is a switch
-            if (t == typeof(KeyCode)) return v.ToString();
-            if (t == typeof(KeyboardShortcut)) return e.GetSerializedValue();
-            if (t == typeof(Color)) return Hex(e.GetSerializedValue());
             string s = e.GetSerializedValue();
             return t == typeof(string) && s.Length == 0 ? Lang.T("(empty)") : s;
         }
@@ -1242,11 +1238,8 @@ namespace Monolith
         {
             object d = e.DefaultValue;
             if (d is bool) return Lang.T((bool)d ? "on" : "off");
-            if (d is float) return ((float)d).ToString("0.###", CultureInfo.InvariantCulture);
             if (d is Color) return Hex(ColorUtility.ToHtmlStringRGBA((Color)d));
-            if (d is Lang.Language) return LabelOf(null, d);
-            string s = d != null ? d.ToString() : "";
-            return s.Length == 0 ? Lang.T("empty") : Lang.T(s);
+            return d == null || d as string == "" ? Lang.T("empty") : LabelOf(null, d);
         }
 
         // lines of width cells

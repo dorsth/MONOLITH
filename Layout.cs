@@ -177,11 +177,8 @@ namespace Monolith
             return e;
         }
 
-        /// <summary>Settings one switch of the menu stands for: kept out of the search and of profiles.</summary>
-        internal static IEnumerable<ConfigEntryBase> Inert()
-        {
-            yield return Find(Cross, "Crosshair", "Enabled");   // Default in the Style list stands for it
-        }
+        /// <summary>A setting one choice of the menu stands for (Default in the Style list): kept out of the search and of profiles.</summary>
+        internal static ConfigEntryBase Inert { get { return Find(Cross, "Crosshair", "Enabled"); } }
 
         private static bool On(ConfigEntryBase e) { return e != null && e.BoxedValue is bool && (bool)e.BoxedValue; }
         // for a row's Needs: nothing in the way while ok, else why
@@ -261,26 +258,22 @@ namespace Monolith
         // A class of Mod Menu (kestrel's, or MONOLITH's stand-in for it), looked up in Mod Menu's own dll. By name alone
         // (AccessTools.TypeByName) every class of every loaded dll is gone through: 30 ms each time, in the frame the
         // menu first opens.
-        private static Type ModMenuType(string name)
+        private static Type ModMenuType(string name) { return ModMenuPlugin()?.Assembly.GetType(name); }
+
+        private static Type ModMenuPlugin()
         {
             PluginInfo pi;
-            return Chainloader.PluginInfos.TryGetValue("kestrel.straftat.modmenu", out pi) && pi.Instance != null ? pi.Instance.GetType().Assembly.GetType(name) : null;
+            return Chainloader.PluginInfos.TryGetValue(BundlePlugin.ModMenuGuid, out pi) && pi.Instance != null ? pi.Instance.GetType() : null;
         }
 
         // kestrel's Mod Menu is loaded, not MONOLITH's stand-in for it (which has a field Monolith)
-        internal static bool RealModMenu()
-        {
-            PluginInfo pi;
-            return Chainloader.PluginInfos.TryGetValue("kestrel.straftat.modmenu", out pi) && pi.Instance != null && pi.Instance.GetType().GetField("Monolith") == null;
-        }
+        internal static bool RealModMenu() { Type plugin = ModMenuPlugin(); return plugin != null && plugin.GetField("Monolith") == null; }
 
         // ---- a mod's own rows, made with Mod Menu's API (RegisterContentBuilder)
 
-        private static MethodInfo _run;
         private static ConfigFile _mirror;
         private static readonly Dictionary<ConfigEntryBase, Action<object>> Write = new Dictionary<ConfigEntryBase, Action<object>>();
         private static bool _syncing;
-        private static MethodInfo _bind;
 
         /// <summary>Runs the mod's content builder through MONOLITH's stand-in for Mod Menu and puts its rows among the
         /// mod's setting rows, in the order Mod Menu would show them. Headers, text, buttons and values (a value is
@@ -290,13 +283,9 @@ namespace Monolith
         {
             try
             {
-                if (_run == null)
-                {
-                    Type pages = ModMenuType("ModMenu.Pages");
-                    if (pages == null) return;
-                    _run = AccessTools.Method(pages, "Run");
-                }
-                var rows = _run.Invoke(null, new object[] { guid, mod.Rows.Count }) as List<Dictionary<string, object>>;
+                Type pages = ModMenuType("ModMenu.Pages");
+                if (pages == null) return;
+                var rows = AccessTools.Method(pages, "Run").Invoke(null, new object[] { guid, mod.Rows.Count }) as List<Dictionary<string, object>>;
                 if (rows == null || rows.Count == 0) return;
                 var cfg = new List<MenuRow>(mod.Rows);
                 mod.Rows.Clear();
@@ -334,6 +323,8 @@ namespace Monolith
             return null;
         }
 
+        private static ConfigEntryBase BindTo<T>(ConfigDefinition at, object def, ConfigDescription about) { return _mirror.Bind(at, (T)def, about); }
+
         // A value is shown as a setting: a ConfigEntry of its own, in a config file that is never saved, kept equal to
         // the mod's getter while the row is on screen and written to the mod's setter when it is changed.
         private static MenuRow Value(string guid, int n, string label, Dictionary<string, object> r)
@@ -360,13 +351,7 @@ namespace Monolith
             AcceptableValueBase range = null;
             if (slider && (shown == typeof(int) || shown == typeof(float)))
                 range = (AcceptableValueBase)Activator.CreateInstance(typeof(AcceptableValueRange<>).MakeGenericType(shown), To(min, shown), To(max, shown));
-            if (_bind == null)
-                foreach (MethodInfo m in typeof(ConfigFile).GetMethods())
-                {
-                    ParameterInfo[] ps = m.GetParameters();
-                    if (m.Name == "Bind" && m.IsGenericMethodDefinition && ps.Length == 3 && ps[0].ParameterType == typeof(ConfigDefinition) && ps[2].ParameterType == typeof(ConfigDescription)) { _bind = m; break; }
-                }
-            var entry = (ConfigEntryBase)_bind.MakeGenericMethod(shown).Invoke(_mirror, new object[] { new ConfigDefinition(guid, "row " + n), def, new ConfigDescription("", range) });
+            var entry = (ConfigEntryBase)AccessTools.Method(typeof(MenuLayout), nameof(BindTo), null, new[] { shown }).Invoke(null, new object[] { new ConfigDefinition(guid, "row " + n), def, new ConfigDescription("", range) });
             _syncing = true; try { entry.BoxedValue = now; } finally { _syncing = false; }
             Write[entry] = v => set(To(v, t));
 
@@ -527,19 +512,16 @@ namespace Monolith
                         .Set("Back / forward", E(View, s, "Viewmodel Z Offset"), picked, "")
                         .Set("Hide arms", E(View, s, "Invisible Arms"), picked, "");
                     per.Go(slot, () => Is(pick, "None") ? "add a weapon" : pick.GetSerializedValue());
-                    if (per.Rows.Count > 0 && per.Rows[per.Rows.Count - 1].To == slot)
+                    MenuRow link = per.Rows[per.Rows.Count - 1];
+                    link.Remove = () => RemoveWeapon(picks.Count, me);
+                    link.CanRemove = used;
+                    // of the empty slots only the first is there
+                    link.If = () =>
                     {
-                        MenuRow link = per.Rows[per.Rows.Count - 1];
-                        link.Remove = () => RemoveWeapon(picks.Count, me);
-                        link.CanRemove = used;
-                        // of the empty slots only the first is there
-                        link.If = () =>
-                        {
-                            if (!Is(pick, "None")) return true;
-                            for (int k = 0; k < me; k++) if (Is(picks[k], "None")) return false;
-                            return true;
-                        };
-                    }
+                        if (!Is(pick, "None")) return true;
+                        for (int k = 0; k < me; k++) if (Is(picks[k], "None")) return false;
+                        return true;
+                    };
                 }
                 p.Go(per, () => { int n = 0; foreach (ConfigEntryBase e in picks) if (!Is(e, "None")) n++; return n == 0 ? "none" : Lang.Count(n, " weapon", " weapons", "weapons: "); }, seen);
                 p.Head("Motion")
