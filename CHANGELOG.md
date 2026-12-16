@@ -2,6 +2,7 @@
 
 ## Unreleased
 - Menu: descriptions are much shorter, and every page has its options in the same order.
+- Menu: a message too long for its row shows in full in the box below, also while you type it.
 - New page: Lobby. It has the lobby options and chat messages that were in General.
 - New: the lobby browser shows the rank and score of each host, puts the highest score first, refreshes itself while it is empty, and has filters. Made by balu (MatchFilter).
 - New: Minimum score, in Lobby. Players with a lower score are banned when they join a lobby you host, except your Steam friends. 0 by default: nobody is banned. Made by balu (AutoScoreBan).

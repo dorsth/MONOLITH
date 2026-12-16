@@ -771,14 +771,28 @@ namespace Monolith
 
         // the help is 75 cells wide, as lang/make.py checks every text against
         private const int InfoCols = 75;
-        private string _infoOf; private bool _infoSaid; private string[] _infoLines = new string[0];
-        private string[] InfoLines(string text, bool said)
+        private string _infoOf, _infoWhole; private bool _infoSaid; private string[] _infoLines = new string[0];
+        // the help, and under it the whole of a text its row has no room for (that one goes first when both do not fit)
+        private string[] InfoLines(string text, bool said, string whole)
         {
-            if (text == _infoOf && said == _infoSaid) return _infoLines;
-            _infoOf = text; _infoSaid = said;
-            string[] lines = Wrap(text, InfoCols, InfoRows);
-            for (int i = 0; i < lines.Length; i++) lines[i] = "<color=" + (said ? Mint : Txt) + ">" + Esc(lines[i]) + "</color>";
-            return _infoLines = lines;
+            if (text == _infoOf && said == _infoSaid && whole == _infoWhole) return _infoLines;
+            _infoOf = text; _infoSaid = said; _infoWhole = whole;
+            string[] own = Wrap(whole, InfoCols, InfoRows), lines = own.Length < InfoRows ? Wrap(text, InfoCols, InfoRows - own.Length) : new string[0];
+            _infoLines = new string[lines.Length + own.Length];
+            for (int i = 0; i < _infoLines.Length; i++)
+                _infoLines[i] = i < lines.Length ? Rich(said ? Mint : Txt, Esc(lines[i])) : Rich(Val, Esc(own[i - lines.Length]));
+            return _infoLines;
+        }
+
+        // a text someone can type has the same room on every row
+        private const int TextCells = 36;
+        private static int TextRoom(MenuRow row, int cols) { return Mathf.Clamp(cols - Lang.T(row.Label).Length - 2, ControlCells, TextCells); }
+        // the text of a row that has no room for all of it, also while it is typed; null for any other row
+        private string Whole(MenuRow row)
+        {
+            if (row.Kind != RowKind.Entry || row.Bind || row.Entry.SettingType != typeof(string) || IsPick(row) || (row == _editRow && _capture)) return null;
+            string v = row == _editRow ? _edit + " " : Show(row.Entry);   // (the cell of the cursor)
+            return v.Length > TextRoom(row, ColsFor()) ? v : null;
         }
 
         // "Default: 1" for the row the help is about: a row's default stays what it is
@@ -791,7 +805,7 @@ namespace Monolith
             return _defText = Fit(Lang.T("Default: ") + (row.Bind && e.SettingType == typeof(string) ? Lang.T(Monolith.Keys.Name((string)e.DefaultValue, row.Empty)) : (row.Percent ? Mathf.RoundToInt(Convert.ToSingle(e.DefaultValue) * 100f).ToString(CultureInfo.InvariantCulture) : ShowDefault(e)) + row.Unit), 60);
         }
 
-        private MenuRow _descFor; private int _descStamp = -1; private string _desc;
+        private MenuRow _descFor; private int _descStamp = -1; private string _desc, _whole;
 
         // What the row in hand does, and as its last sentence what its default is (R goes back to it). The key bar.
         // The text starts on the column the lists start on.
@@ -803,18 +817,18 @@ namespace Monolith
             // a grey row: what is in the way comes first, and it has no default to go back to while it is
             string needs = told != null ? Needs(told) : null;
             // a row's help is read again only when something may have changed it; a mod that writes its own (Says) every time
-            string text;
+            string text, whole = null;
             if (said) text = _say;
             else if (told == null) { Unhover(); text = InfoText(overCat, pageOn); }
-            else if (told.Says == null && told == _descFor && _descStamp == _stamp) text = _desc;
+            else if (told.Says == null && told == _descFor && _descStamp == _stamp) { text = _desc; whole = _whole; }
             else
             {
                 text = Describe(told);
                 if (needs != null) text = Lang.T(needs) + (string.IsNullOrEmpty(text) ? "" : " " + text);
                 else if (told.Kind == RowKind.Entry && told.Entry != null) text = (string.IsNullOrEmpty(text) ? "" : text + " ") + DefaultText(told).TrimEnd('.') + ".";
-                _descFor = told; _descStamp = _stamp; _desc = text;
+                _descFor = told; _descStamp = _stamp; _desc = text; _whole = whole = Whole(told);
             }
-            string[] lines = InfoLines(text ?? "", said);
+            string[] lines = InfoLines(text ?? "", said, whole);
             for (int i = 0; i < lines.Length; i++) Line(info.x, info.y + i * _ch, lines[i]);
 
             Rect kb = new Rect(_win.x, _win.yMax - _ch, _win.width, _ch);
@@ -957,12 +971,12 @@ namespace Monolith
             ConfigEntryBase e = row.Entry; Type t = e.SettingType;
             string v;
             used = ControlCells;
-            int room = Mathf.Max(ControlCells, cols - Lang.T(row.Label).Length - 2);   // a long text takes what the name leaves
+            int room = Mathf.Max(ControlCells, cols - Lang.T(row.Label).Length - 2);   // a long name takes what the label leaves
             if (row == _bindRow || (row == _editRow && _capture)) return "<color=" + Hot + ">" + Esc(Right(Lang.T("press a key…"), ControlCells)) + "</color>";
             if (row == _editRow)
             {
                 // text being typed has its cursor in the last cell
-                v = Tail(_edit, room - 1);
+                v = Tail(_edit, TextRoom(row, cols) - 1);
                 used = Mathf.Max(ControlCells, v.Length + 1);
                 return new string(' ', used - v.Length - 1) + Typing(v, _editFresh);
             }
@@ -990,7 +1004,7 @@ namespace Monolith
                 v = (row.Percent ? Mathf.RoundToInt(Number(e) * 100f).ToString(CultureInfo.InvariantCulture) : Show(e)) + row.Unit; if (v.Length > NumberCells) v = v.Substring(0, NumberCells);
                 return BarGap + "<color=" + Val + ">" + v.PadLeft(NumberCells) + "</color>";
             }
-            v = Fit(row.Empty != null && e.GetSerializedValue().Length == 0 ? Lang.T(row.Empty) : Show(e), room);
+            v = Fit(row.Empty != null && e.GetSerializedValue().Length == 0 ? Lang.T(row.Empty) : Show(e), TextRoom(row, cols));
             used = Mathf.Max(ControlCells, v.Length);
             return "<color=" + Val + ">" + Esc(v.PadLeft(used)) + "</color>";
         }
@@ -1251,9 +1265,9 @@ namespace Monolith
         {
             var lines = new List<string>(); if (string.IsNullOrEmpty(s)) return lines.ToArray();
             var sb = new StringBuilder();
-            foreach (string part in s.Split(' '))
+            // (a path with no space in it breaks where the line is full)
+            foreach (string word in System.Text.RegularExpressions.Regex.Replace(s, "(\\S{" + width + "})(?=\\S)", "$1 ").Split(' '))
             {
-                string word = part.Length > width ? Fit(part, width) : part;   // a path with no space in it
                 if (sb.Length > 0 && sb.Length + word.Length + 1 > width)
                 {
                     lines.Add(sb.ToString()); sb.Length = 0;
