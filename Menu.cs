@@ -99,8 +99,6 @@ namespace Monolith
         // the value a field opened with, not typed over yet: grey, and the first character typed replaces it, as in Far
         private bool _editFresh;
         private bool _capture;
-        // a text being typed, in its window (TextDraw); a number is typed in its row
-        private bool Writing { get { return _editRow != null && !_capture && _editRow.Take == null && _editRow.Entry.SettingType == typeof(string); } }
         // a key being set by pressing it (read from the input system: it knows mouse buttons and the wheel too)
         private MenuRow _bindRow;
         private int _bindEnd = -10;
@@ -168,7 +166,7 @@ namespace Monolith
         internal void Close()
         {
             if (!Opened) return;
-            if (_pop != null) PopClose(_pop.Palette);   // a color picked stays when the menu shuts
+            if (_pop != null) PopClose(_pop.Keeps);   // a color picked or a text typed stays when the menu shuts
             LetGo();
             Opened = false; enabled = false; Updates.Covers(false);
             _editRow = null; _capture = false; _searching = false; _searchPage = null; _bindRow = null;
@@ -624,7 +622,7 @@ namespace Monolith
                 }
                 if (!Opened) return;
             }
-            else if (ev.type == EventType.ScrollWheel) { if (!binding && !Writing) Wheel(page, ci, ev.delta.y > 0 ? 3 : -3, ev.mousePosition); ev.Use(); }
+            else if (ev.type == EventType.ScrollWheel) { if (!binding) Wheel(page, ci, ev.delta.y > 0 ? 3 : -3, ev.mousePosition); ev.Use(); }
             else if (ev.type == EventType.MouseDown && ev.button == 0 && !binding && PageBar().Contains(ev.mousePosition)) { _barHeld = true; BarTo(page, ci, ev.mousePosition.y); ev.Use(); }
             else if (ev.type == EventType.MouseDown) { if (!binding) Click(ev.mousePosition, page, ev.button); ev.Use(); if (!Opened) return; }
             else if (ev.type == EventType.MouseDrag) { if (_barHeld) BarTo(page, ci, ev.mousePosition.y); else if (_dragRow != null) { _dragX = ev.mousePosition.x; _dragMoved = true; } ev.Use(); }
@@ -692,7 +690,6 @@ namespace Monolith
             if (hand != null && hand.Show != null && Needs(hand) == null) hand.Show();
             // a list or the colors, open: over everything else
             if (_pop != null) PopDraw(mouse, mouseMoved);
-            else if (Writing) TextDraw();
         }
 
         // ---- text that is put together only when something may have changed it
@@ -831,14 +828,14 @@ namespace Monolith
         // or the colors are open, a key is being set or something is being typed.
         private string KeyBarText(bool remove)
         {
-            int state = (_pop != null ? (_pop.Palette ? 1 : _pop.Finding ? 10 : _pop.Grid ? 9 : 2) : _bindRow != null ? 3 : _capture ? 4 : _editRow != null ? 5 : _searching ? 6 : remove ? 7 : 8) + (Lang.Ru ? 16 : 0);
+            int state = (_pop != null ? (_pop.Palette ? 1 : _pop.Text ? 5 : _pop.Finding ? 10 : _pop.Grid ? 9 : 2) : _bindRow != null ? 3 : _capture ? 4 : _editRow != null ? 5 : _searching ? 6 : remove ? 7 : 8) + (Lang.Ru ? 16 : 0);
             if (state == _barFor) return _bar;
             _barFor = state;
             return _bar = _pop != null && _pop.Finding ? K("type", "to search") + K("Enter", "select") + K("Esc", "leave search")
-                : _pop != null ? (_pop.Palette || _pop.Grid ? K("WASD", "move") : K("WS", "move")) + K("E", "select") + K("Q", "cancel") + (_pop.Palette ? K("R", "reset") + K("0-9", "hex value") : K("/", "search"))
+                : _pop != null && !_pop.Text ? (_pop.Palette || _pop.Grid ? K("WASD", "move") : K("WS", "move")) + K("E", "select") + K("Q", "cancel") + (_pop.Palette ? K("R", "reset") + K("0-9", "hex value") : K("/", "search"))
                 : _bindRow != null ? K("Key", "press one") + K("Enter", "none") + K("Esc", "cancel")
                 : _capture ? K("Key", "press one") + K("Esc", "cancel")
-                : _editRow != null ? K("Enter", "ok") + K("Backspace", "delete") + K("Esc", "cancel")
+                : _editRow != null || _pop != null ? K("Enter", "ok") + K("Backspace", "delete") + K("Esc", "cancel")
                 : _searching ? K("type", "to search") + K("Enter", "open") + K("Esc", "leave search")
                 : K("WS", "move") + K("AD", "set") + K("E", "open") + K("Q", "back") + K("R", remove ? "remove" : "reset") + K("/", "search") + K("Esc", "close");
         }
@@ -962,7 +959,7 @@ namespace Monolith
             used = ControlCells;
             int room = Mathf.Max(ControlCells, cols - Lang.T(row.Label).Length - 2);   // a long name takes what the label leaves
             if (row == _bindRow || (row == _editRow && _capture)) return "<color=" + Hot + ">" + Esc(Right(Lang.T("press a key…"), ControlCells)) + "</color>";
-            if (row == _editRow && !Writing)
+            if (row == _editRow)
             {
                 // a number being typed has its cursor in the last cell
                 v = Tail(_edit, room - 1);
@@ -1587,12 +1584,9 @@ namespace Monolith
             // a click away from a value being typed keeps it, if it is one the setting takes; an action's text is dropped
             if (_editRow != null)
             {
-                bool text = Writing;
-                if (text && _textR.Contains(m)) return;
-                if (text || (!_capture && _editRow.Take == null && _edit.Length > 0))
+                if (!_capture && _editRow.Take == null && _edit.Length > 0)
                     SetTyped(_editRow, _edit);
                 _editRow = null; _capture = false;
-                if (text) return;   // it closes its window, as with a list
             }
             if (_navR.Contains(m))
             {
@@ -1660,17 +1654,17 @@ namespace Monolith
             if (row.Bind && t == typeof(string)) { _bindRow = row; _bindEnterUp = false; _modeFrame = Time.frameCount; return; }
             if (t == typeof(bool)) { e.BoxedValue = !(bool)e.BoxedValue; return; }
             if (t == typeof(KeyCode) || t == typeof(KeyboardShortcut) || TextKey(e)) { _editRow = row; _capture = true; _modeFrame = Time.frameCount; return; }
-            // one of several, or a color: a list or the colors open
-            if (t == typeof(Color) || IsPick(row))
+            // one of several, a color or a text: a list, the colors or the text opens
+            if (t == typeof(Color) || t == typeof(string) || IsPick(row))
             {
-                if (t == typeof(Color)) OpenPalette(row); else OpenList(row);
+                if (IsPick(row)) OpenList(row); else if (t == typeof(Color)) OpenPalette(row); else OpenText(row);
                 _modeFrame = Time.frameCount;
                 return;
             }
             _editRow = row; _capture = false; _modeFrame = Time.frameCount;
             _edit = row.Percent ? Mathf.RoundToInt(Number(e) * 100f).ToString(CultureInfo.InvariantCulture)
                 : t == typeof(float) ? ((float)e.BoxedValue).ToString("0.###", CultureInfo.InvariantCulture) : e.GetSerializedValue();
-            _editFresh = !Writing;   // a text goes on at its end
+            _editFresh = true;
         }
 
         // a row's own action: its answer is shown, and a page that it took away is left

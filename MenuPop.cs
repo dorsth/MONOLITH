@@ -25,9 +25,11 @@ namespace Monolith
             public object[] Values; public string[] Labels;
             public bool Palette; public int Cur, Top;
             public bool Grid; public int Across = 1;   // pictures, Across of them in a row: Top and Shown then count rows of pictures
-            public bool Out { get { return Grid || Palette; } }   // a window of its own: the pictures, the colors
+            public bool Text;   // a text being typed, in Typed
+            public bool Out { get { return Grid || Palette || Text; } }   // a window of its own: the pictures, the colors, a text
+            public bool Keeps { get { return Palette || Text; } }   // a click beside it keeps what it has
             public bool Placed, Moving; public Vector2 At, Grab;   // that window: where it is, once opened; held by the frame, and where on it
-            public string Typed = ""; public bool Editing;   // the hex value as typed so far; Editing: it was clicked
+            public string Typed = ""; public bool Editing;   // the hex value, or the text, as typed so far; Editing: it was clicked
             public bool Free, Dragging;        // the view was scrolled away from the cursor (wheel, scroll bar); the scroll bar is held
             public Rect R; public int Shown;
             // A long list is searched as the menu is: / starts it, and the list then holds only the names with what is
@@ -115,6 +117,11 @@ namespace Monolith
             Open(p);
         }
 
+        private void OpenText(MenuRow row)
+        {
+            Open(new Pop { Row = row, Was = row.Entry.BoxedValue, Values = new object[0], Text = true, Cur = -1, Typed = row.Entry.GetSerializedValue() });
+        }
+
         private static bool Same(Color a, Color b) { return Mathf.Abs(a.r - b.r) + Mathf.Abs(a.g - b.g) + Mathf.Abs(a.b - b.b) < 0.004f; }
 
         // (with the cursor on "Open folder" the setting stays on what the cursor was on before)
@@ -134,6 +141,7 @@ namespace Monolith
         {
             Pop p = _pop; _pop = null;
             if (p == null) return;
+            if (keep && p.Text) SetTyped(p.Row, p.Typed);
             if (!keep) { try { if (!Equals(p.Row.Entry.BoxedValue, p.Was)) p.Row.Entry.BoxedValue = p.Was; } catch (Exception e) { Warn("closing a list", e); } }
             _modeFrame = Time.frameCount;
         }
@@ -152,6 +160,14 @@ namespace Monolith
         {
             Pop p = _pop; KeyCode k = ev.keyCode; char ch = ev.character;
             if (k == KeyCode.None && Time.frameCount == _modeFrame) { ev.Use(); return; }
+            if (p.Text)
+            {
+                if (k == KeyCode.Escape) PopClose(false);
+                else if (k == KeyCode.Return || k == KeyCode.KeypadEnter) { PopClose(true); Click(); }
+                else if (k == KeyCode.Backspace) { if (p.Typed.Length > 0) p.Typed = p.Typed.Substring(0, p.Typed.Length - 1); }
+                else if (ch >= ' ' && ch != 127 && p.Typed.Length < EditMax) p.Typed += ch;
+                ev.Use(); return;
+            }
             // the menu's own keys work here too: WASD move, E selects, Q cancels, R resets a color. In the hex value,
             // once clicked or started with a digit, A, D and E are hex digits instead
             bool hex = p.Palette && p.Editing;
@@ -234,6 +250,7 @@ namespace Monolith
             {
                 // the hex row half a row under the colors
                 if (p.Palette) { p.Shown = PaletteRows + 1; w = PaletteCols * SwatchW + 2f * GridPad + _cw; h = (p.Shown + 1) * _ch + 2f * GridPad + Px(0.5f * _ch); }
+                else if (p.Text) { p.Shown = TextRows; w = TextCols * _cw + 2f * GridPad + _cw; h = (TextRows + 1) * _ch + 2f * GridPad; }
                 else
                 {
                     // a few more than one row holds: two even rows (the hitmarkers: the solid ones under the others)
@@ -322,12 +339,12 @@ namespace Monolith
             // a click anywhere else leaves the hex value, and a half-typed one with it
             if (p.Palette) { p.Editing = false; p.Typed = ""; }
             int i = PopAt(m);
-            // a click beside a list puts back what was there, since the mouse over it moved the cursor; beside the colors it
-            // keeps the color picked, which only a key chose. A click on a list between its items does
-            // nothing. The pictures and the colors are held by it: they go where the mouse goes until it is let go
+            // a click beside a list puts back what was there, since the mouse over it moved the cursor; beside the colors or a text
+            // it keeps what a key chose or typed. A click on a list between its items does
+            // nothing. A window of its own is held by it: they go where the mouse goes until it is let go
             if (ev.button != 0 || i < 0)
             {
-                if (ev.button != 0 || !p.R.Contains(m)) PopClose(p.Palette);
+                if (ev.button != 0 || !p.R.Contains(m)) PopClose(p.Keeps);
                 else if (p.Out) { p.Moving = true; p.Grab = m - p.R.position; }
                 return;
             }
@@ -470,6 +487,7 @@ namespace Monolith
             Fill(p.R, Drop);
             Box(PopFrame(p), null, false, p.Out ? 2 : 1);
             if (p.Palette) { PaletteDraw(p, mouse); return; }
+            if (p.Text) { TextDraw(p); return; }
             // the cursor is kept in view, unless the list was scrolled away from it
             int cur = p.Cur / p.Across;
             if (!p.Free && cur < p.Top) p.Top = cur;
@@ -504,23 +522,16 @@ namespace Monolith
             if (p.Finding) FindFooter(p);
         }
 
-        // A text being typed: all of it, in a window under its row. It is always as high as the longest text (EditMax)
-        // needs, so nothing moves while one types; of a longer one, from a file, the end shows.
-        private const int TextRows = 4;
-        private Rect _textR; private string _textOf; private string[] _textLines;
-        private void TextDraw()
+        // A text being typed, all of it, the cursor at its end. The window is as high as the longest one (EditMax) needs, so
+        // nothing moves while one types; of a longer one, from a file, the end shows.
+        private const int TextRows = 4, TextCols = 54;
+        private string _textOf; private string[] _textLines;
+        private void TextDraw(Pop p)
         {
-            int at = _vis.IndexOf(_editRow) - Current().Top;
-            float w = _pageR.width - 2f * _cw;
-            int cols = (int)(w / _cw) - 5;   // (and a cell for the cursor)
-            if (_edit != _textOf) { _textOf = _edit; _textLines = _edit.Length > 0 ? Wrap(_edit, cols, EditMax) : new[] { "" }; }
-            float edge = Px(_cw * 0.5f);   // around the frame, the same on every side
-            _textR = new Rect(Px(_pageR.x + _cw), _rowY0 + (at + 1) * _ch, Px(w), (TextRows + 1) * _ch + 2f * edge);
-            Fill(_textR, Drop);
-            Box(new Rect(_textR.x + edge, _textR.y + edge, _textR.width - 2f * edge, _textR.height - 2f * edge), null, false, 1);
+            if (p.Typed != _textOf) { _textOf = p.Typed; _textLines = p.Typed.Length > 0 ? Wrap(p.Typed, TextCols - 1, EditMax) : new[] { "" }; }   // (a cell for the cursor)
             int last = _textLines.Length - 1, top = Mathf.Max(0, last + 1 - TextRows);
             for (int i = top; i <= last; i++)
-                Line(_textR.x + _cw * 2f, _textR.y + edge + (i - top + 0.5f) * _ch, i == last ? Typing(_textLines[i], false) : Rich(Val, Esc(_textLines[i])));
+                HexText(new Rect(PopLeft(p), PopTop(p) + (i - top) * _ch, TextCols * _cw, _ch), 0, i == last ? Typing(_textLines[i], false) : Rich(Val, Esc(_textLines[i])));
         }
 
         // what is typed in a list, in the bottom line of its frame, as the search of the menu shows it in the title
