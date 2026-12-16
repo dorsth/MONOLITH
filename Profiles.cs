@@ -439,7 +439,7 @@ namespace Monolith
         internal static MenuPage Page()
         {
             Read();
-            if (_page == null) _page = new MenuPage(null, "Configs", "Save, load and share configs: every setting, the game's and your sensitivity included.");
+            if (_page == null) _page = new MenuPage(null, "Configs", "Save, load and share your settings.");
             Fill();
             return _page;
         }
@@ -454,11 +454,11 @@ namespace Monolith
             pg.Head("Current");
             if (Find(Before) != null) pg.Rows.Add(_undone
                 ? new MenuRow { Kind = RowKind.Action, Label = "Redo load", Info = "Back to the config you loaded last.", Take = ThenFill(s => Undo()) }
-                : new MenuRow { Kind = RowKind.Action, Label = "Undo load", Info = "Back to what you had before the last load or import, sensitivity and keybinds included.", Take = ThenFill(s => Undo()) });
-            pg.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Save as new", Ask = "name", Info = "Saves your current config under a name. A config with the same name is replaced.", Take = ThenFill(SaveAs) });
-            pg.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Export to clipboard", Info = "Your config as one line of text. Paste it to a friend.", Take = s => ExportNow() });
-            pg.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Import from clipboard", Info = "Copy a line from a friend (it starts with MONOLITH:), then press E here. It is saved under its name.", Take = ThenFill(s => Import()) });
-            pg.Rows.Add(new MenuRow { Kind = RowKind.Entry, Label = "Include controls", Entry = GameConfig.TakeKeys, Tip = "Loading a config also sets its sensitivity and keybinds." });
+                : new MenuRow { Kind = RowKind.Action, Label = "Undo load", Info = "Back to what you had before the last load.", Take = ThenFill(s => Undo()) });
+            pg.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Save as new", Ask = "name", Info = "Saves your current config.", Take = ThenFill(SaveAs) });
+            pg.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Export to clipboard", Info = "Copies your config as text, to share.", Take = s => ExportNow() });
+            pg.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Import from clipboard", Info = "Copy a friend's config text first.", Take = ThenFill(s => Import()) });
+            pg.Rows.Add(new MenuRow { Kind = RowKind.Entry, Label = "Include controls", Entry = GameConfig.TakeKeys, Tip = "Configs also load sensitivity and keybinds." });
             bool saved = false;
             foreach (Profile each in All)
             {
@@ -466,16 +466,16 @@ namespace Monolith
                 if (string.Equals(p.Name, Before, StringComparison.OrdinalIgnoreCase)) continue;   // the Undo row stands for it
                 if (!saved) { pg.Head("Saved"); saved = true; }
                 var sub = new MenuPage(pg, p.Name, Lang.Count(Differs(p), " setting differs from the defaults.", " settings differ from the defaults.", "Differences from the defaults: ") + (Lang.Ru ? "." : ""));
-                sub.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Load", Info = "Loads everything. Sensitivity and keybinds only when Include controls is on.", Take = ThenFill(s => Load(p)) });
-                sub.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Export to clipboard", Info = "This config as one line of text. Paste it to a friend.", Take = s => Export(p) });
-                sub.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Overwrite", Confirm = true, Info = "Saves your current config under this name.", Take = ThenFill(s => SaveAs(p.Name)) });
+                sub.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Load", Info = "", Take = ThenFill(s => Load(p)) });
+                sub.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Export to clipboard", Info = "Copies this config as text, to share.", Take = s => Export(p) });
+                sub.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Overwrite", Confirm = true, Info = "Replaces it with your current config.", Take = ThenFill(s => SaveAs(p.Name)) });
                 sub.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Delete", Confirm = true, Info = "", Take = ThenFill(s => Delete(p)) });
                 pg.Go(sub);
             }
             pg.Head("Presets");
             foreach (string n in PresetNames)
-                pg.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = n, Confirm = true, Info = string.Format("The config {0} plays with, except sensitivity and keybinds.", n), Take = ThenFill(s => Load(Made(n))) });
-            pg.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Defaults", Confirm = true, Info = "Every mod setting back to its default, except keybinds and outline colors. The game's own settings stay as they are.", Take = ThenFill(s => Load(Made("Defaults"))) });
+                pg.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = n, Confirm = true, Info = string.Format("The config {0} plays with.", n), Take = ThenFill(s => Load(Made(n))) });
+            pg.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Defaults", Confirm = true, Info = "All mod settings back to default, except keybinds and outline colors.", Take = ThenFill(s => Load(Made("Defaults"))) });
         }
     }
 }

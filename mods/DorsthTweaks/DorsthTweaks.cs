@@ -224,6 +224,13 @@ namespace DorsthTweaks
             if (wasRounded) HitmarkerEnds.Value = LineEnds.SolidDefault;
             if (shapeWas == "Needle") HitmarkerEnds.Value = LineEnds.Default;
             if (!Enum.IsDefined(typeof(LineEnds), HitmarkerEnds.Value)) HitmarkerEnds.Value = LineEnds.Default;
+            // (the opacity before the colors, as with the trails)
+            HitmarkerOpacity = Config.Bind(Hud, "Hitmarker Opacity", 1f,
+                new ConfigDescription("How solid. 1 is the game's, lower is fainter.", new AcceptableValueRange<float>(0.1f, 1f)));
+            BodyshotColor = new ColorSetting(Config, Hud, "Hitmarker Bodyshot Color", new Color32(255, 255, 255, 255), "Bodyshot hitmarkers, on every gun.");
+            HeadshotColor = new ColorSetting(Config, Hud, "Hitmarker Headshot Color", new Color32(255, 0, 0, 255), "Headshot hitmarkers, on every gun.");
+            BodyshotColor.OpacityIn(HitmarkerOpacity, true);
+            HeadshotColor.OpacityIn(HitmarkerOpacity, true);
             // an old length of 0 hid hitmarkers: that is Hide Hitmarkers, and the length starts at 0.1
             string oldLength = Old(Hud, "Hitmarker Length");
             HitmarkerLength = Config.Bind(Hud, "Hitmarker Length", 1f,
@@ -255,12 +262,6 @@ namespace DorsthTweaks
             else if (oldPop != null && float.TryParse(oldPop, NumberStyles.Float, CultureInfo.InvariantCulture, out float pop) && !float.IsNaN(pop))
                 HitmarkerPop.Value = pop < 0.05f ? 0f : Mathf.Clamp(pop, 0.1f, 1f);
             if (Old(Hud, "Hitmarker Animation Style")?.Trim() == "Static") HitmarkerPop.Value = 0f;
-            HitmarkerOpacity = Config.Bind(Hud, "Hitmarker Opacity", 1f,
-                new ConfigDescription("How solid. 1 is the game's, lower is fainter.", new AcceptableValueRange<float>(0.1f, 1f)));
-            BodyshotColor = new ColorSetting(Config, Hud, "Hitmarker Bodyshot Color", new Color32(255, 255, 255, 255), "Bodyshot hitmarkers, on every gun.");
-            HeadshotColor = new ColorSetting(Config, Hud, "Hitmarker Headshot Color", new Color32(255, 0, 0, 255), "Headshot hitmarkers, on every gun.");
-            BodyshotColor.OpacityIn(HitmarkerOpacity, true);
-            HeadshotColor.OpacityIn(HitmarkerOpacity, true);
             MinimalHudColor = new ColorSetting(Config, Hud, "Minimal HUD Color", new Color32(255, 255, 255, 255), "Minimal HUD, speedometer and slide cooldown timer.");
             HideFps = Config.Bind(Hud, "Hide FPS", false, "Hides the FPS counter.");
             HidePing = Config.Bind(Hud, "Hide Ping", false, "Hides the ping counter.");
@@ -289,7 +290,7 @@ namespace DorsthTweaks
             GgMessage = Config.Bind(Menus, "GG Message", "gg", "What Auto GG says.");
 
             NoViewmodelClimb = Config.Bind(View, "No Viewmodel Climb", false, "Your gun stays in place while spraying.");
-            NoBulletCasings = Config.Bind(View, "No Bullet Casings", false, "No casings or their sound.");
+            NoBulletCasings = Config.Bind(View, "No Bullet Casings", false, "No bullet casings or their sound.");
 
             FewerEffects = Config.Bind(Map, "Reduce VFX+", false,
                 "More FPS. No shadows, rain, light rays, anti-aliasing, screen effects (color grading stays) or kill grey-out. Fewer lights and particles, still water, simpler far models, no stutter on your first hit.");

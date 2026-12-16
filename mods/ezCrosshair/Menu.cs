@@ -193,8 +193,8 @@ namespace EzCrosshair
             Colors(w);
 
             float y = RowsY;
-            Row(w, ref y, "size", ScaleControl);
             Row(w, ref y, "opacity", OpacityControl);
+            Row(w, ref y, "size", ScaleControl);
             Row(w, ref y, "show while scoped", r => Switch(r, EzCrosshairPlugin.ShowScoped.Value, v => EzCrosshairPlugin.ShowScoped.Value = v));
             Row(w, ref y, "use this crosshair", r => Switch(r, EzCrosshairPlugin.On.Value, v => EzCrosshairPlugin.On.Value = v));
             Row(w, ref y, "hit color", HitControl);

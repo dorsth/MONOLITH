@@ -88,7 +88,7 @@ namespace CombatSounds
 
             // its own section, so it's listed after the sounds
             GunVolume = Config.Bind("Guns", "Gun Sound Volume", 100, new ConfigDescription(
-                "Shots, reloads, empty clicks and casings, yours and others'. 100 is normal.",
+                "Shots, reloads, empty clicks and bullet casings, yours and others'. 100 is normal.",
                 new AcceptableValueRange<int>(0, 200)));
 
             var harmony = new Harmony(Guid);

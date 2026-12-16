@@ -46,9 +46,9 @@ namespace AutoScoreBan
                 if (!on.Equals("true", StringComparison.OrdinalIgnoreCase)) MinScore.Value = 0;
                 Config.Save();
             }
-            IgnoreFriends = Config.Bind(S, "IgnoreFriends", true, "Your Steam friends can stay with any score.");
-            BanUnranked = Config.Bind(S, "BanUnranked", true, "Players who are not on the leaderboard count as a score of 0.");
-            Notify = Config.Bind(S, "NotifyInChat", true, "Everyone in the lobby sees who was banned and why.");
+            IgnoreFriends = Config.Bind(S, "IgnoreFriends", true, "Steam friends are never banned.");
+            BanUnranked = Config.Bind(S, "BanUnranked", true, "Not on the leaderboard counts as 0.");
+            Notify = Config.Bind(S, "NotifyInChat", true, "Bans show in the lobby chat.");
             try { new Harmony(Info.Metadata.GUID).Patch(AccessTools.Method(typeof(ClientInstance), "RpcLogic___AddNewPlayer_2166193949"), postfix: new HarmonyMethod(typeof(Plugin), nameof(Joined))); }
             catch (Exception e) { Log.LogWarning("Score bans are off: " + e.Message); }
         }

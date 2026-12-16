@@ -101,8 +101,6 @@ namespace EzCrosshair
             };
             solid();
             Tint.SettingChanged += (sender, args) => solid();
-            HitOn = Config.Bind("Crosshair", "Hit Color", false, "The crosshair turns the hit color for a moment when you hit someone.");
-            HitTint = Config.Bind("Crosshair", "Hit Color Value", new Color(1f, 0.25f, 0.25f, 1f), "The color the crosshair turns when you hit someone.");
             Size = Config.Bind("Crosshair", "Size", 100, new ConfigDescription(
                 "Size of the crosshair in percent: 100 is one picture pixel to one screen pixel, at any resolution.",
                 new AcceptableValueRange<int>(MinSize, MaxSize)));
@@ -121,6 +119,8 @@ namespace EzCrosshair
             }
             catch (Exception e) { Log.LogWarning("The old crosshair scale was not carried over: " + e.Message); }
             ShowScoped = Config.Bind("Crosshair", "Show While Scoped", false, "Keeps the crosshair on while you look through a scope.");
+            HitOn = Config.Bind("Crosshair", "Hit Color", false, "The crosshair turns the hit color for a moment when you hit someone.");
+            HitTint = Config.Bind("Crosshair", "Hit Color Value", new Color(1f, 0.25f, 0.25f, 1f), "The color the crosshair turns when you hit someone.");
 #if !DORSTH_BUNDLE   // of this mod's own window, which MONOLITH does not have
             MenuKey = Config.Bind("Keys", "Menu", KeyCode.F2, "Opens the crosshair menu.");
             MenuSpot = Config.Bind("Keys", "Menu Window", "0,0", "Where the menu window is, from the middle of the screen. Drag its top bar to move it, double-click the bar to center it.");

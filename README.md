@@ -13,7 +13,7 @@ Press F2 in game to open the menu.
 - **Viewmodel:** the FOV, position, sway and bob of your weapon, for each weapon if you want.
 - **Camera:** turn off tilt, shake and recoil recovery, and set your own sprint and slide FOV.
 - **HUD:** match stats between rounds, weapon icons in the killfeed, and hide FPS, ping or prompts.
-- **Effects:** hide or recolor bullet trails, and hide bodies, blood and casings.
+- **Effects:** hide or recolor bullet trails, and hide bodies, blood and bullet casings.
 - **Players:** change the outfit, hat and outline color of enemies and teammates, and mute voice chat, text chat or taunts.
 - **Audio:** your own hit, headshot and kill sounds, and the gun volume.
 - **Controls:** sensitivity in cm/360, and a second and third jump key.
