@@ -970,7 +970,8 @@ namespace Monolith
             if (t == typeof(Color))
             {
                 Color c = (Color)e.BoxedValue; v = Hex(c);
-                string faint = c.a < 1f ? Percent(c) + " " : "";
+                // see-through (an older settings file, the game's own outline settings): how much, before it. A color picked here is solid
+                string faint = c.a < 1f ? Mathf.RoundToInt(c.a * 100f).ToString(CultureInfo.InvariantCulture) + "% " : "";
                 return "<color=" + Dim + ">" + faint.PadLeft(ControlCells - 2 - v.Length) + "</color><color=#" + v + ">■</color> <color=" + Val + ">" + v + "</color>";
             }
             if (t == typeof(bool)) return "<color=" + Val + ">" + Right(row.Covered && Needs(row) != null ? "[x]" : Show(e), ControlCells) + "</color>";
@@ -1121,7 +1122,7 @@ namespace Monolith
         {
             _dragMoved = false;
             _dragNext = Time.unscaledTime + 1f / 60f;
-            if (_pop != null) FadeAt(_pop, _dragX); else Slide(_dragRow, _dragX);
+            Slide(_dragRow, _dragX);
         }
 
         // the mouse on a slider: the knob goes where the mouse is, in whole steps, and onto the default when it is close to it
@@ -1183,9 +1184,8 @@ namespace Monolith
             return t == typeof(string) && s.Length == 0 ? Lang.T("(empty)") : s;
         }
 
-        // a color as text: RRGGBB. How see-through it is, is a percent of its own
+        // a color as text: RRGGBB
         private static string Hex(Color c) { return ColorUtility.ToHtmlStringRGB(c); }
-        private static string Percent(Color c) { return Mathf.RoundToInt(c.a * 100f).ToString(CultureInfo.InvariantCulture) + "%"; }
 
         private static MenuRow _hovered;
 
@@ -1322,7 +1322,7 @@ namespace Monolith
                 if (!Has(label, q) && !Has(Lang.T(label), q) && !Has(where, q) && !Has(Lang.T(where), q) && !Has(Own(on), q) && !Has(head, q) && !Has(Lang.T(head), q)) continue;
                 if (!Reached(on)) continue;
                 if (on != under) { p.Head(PathText(on)); under = on; }
-                p.Rows.Add(new MenuRow { Kind = RowKind.Entry, Label = label, Entry = r.Entry, If = r.If, Needs = r.Needs, Covered = r.Covered, Show = r.Show, Tip = r.Tip, Options = r.Options, Empty = r.Empty, Bind = r.Bind, Fixed = r.Fixed, Unit = r.Unit, Percent = r.Percent, Icon = r.Icon, IconReady = r.IconReady, OpenFolder = r.OpenFolder, NoFade = r.NoFade });
+                p.Rows.Add(new MenuRow { Kind = RowKind.Entry, Label = label, Entry = r.Entry, If = r.If, Needs = r.Needs, Covered = r.Covered, Show = r.Show, Tip = r.Tip, Options = r.Options, Empty = r.Empty, Bind = r.Bind, Fixed = r.Fixed, Unit = r.Unit, Percent = r.Percent, Icon = r.Icon, IconReady = r.IconReady, OpenFolder = r.OpenFolder });
                 if (p.Rows.Count >= 200) return _searchPage = p;
             }
             // and the ones no page has, by their own name

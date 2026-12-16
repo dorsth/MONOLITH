@@ -23,7 +23,7 @@ namespace EzCrosshair
         public static Menu I;
         public static bool IsOpen { get { return I != null && I._open; } }
 
-        private const float W = 748f, H = 636f, Pad = 28f;
+        private const float W = 748f, H = 692f, Pad = 28f;
         // the top section: captions on one line, then the preview, the crosshairs and the colors under them, the preview
         // as tall as the crosshairs and colors together
         private const float CapY = 84f, TopY = 108f, ColorCapY = 248f, ColorY = 272f, RowsY = 336f;
@@ -194,6 +194,7 @@ namespace EzCrosshair
 
             float y = RowsY;
             Row(w, ref y, "size", ScaleControl);
+            Row(w, ref y, "opacity", OpacityControl);
             Row(w, ref y, "show while scoped", r => Switch(r, EzCrosshairPlugin.ShowScoped.Value, v => EzCrosshairPlugin.ShowScoped.Value = v));
             Row(w, ref y, "use this crosshair", r => Switch(r, EzCrosshairPlugin.On.Value, v => EzCrosshairPlugin.On.Value = v));
             Row(w, ref y, "hit color", HitControl);
@@ -231,7 +232,7 @@ namespace EzCrosshair
             Ui.At(box.rectTransform, Pad, TopY, GridX - Pad - 24f, ColorY + 40f - TopY);
             Texture2D tex = global::EzCrosshair.Pictures.Get(EzCrosshairPlugin.Pick.Value);
             if (tex == null) return;
-            _preview = Picture("preview", box.transform, tex, EzCrosshairPlugin.Tint.Value);
+            _preview = Picture("preview", box.transform, tex, EzCrosshairPlugin.Shade(false));
             _preview.rectTransform.anchoredPosition = Vector2.zero;
             SizePreview();
         }
@@ -283,6 +284,21 @@ namespace EzCrosshair
                 });
             _scaleBox = box;
             Ui.At(Ui.Label(r, "%", 18f, Ui.Txt).rectTransform, right - 26f, 4f, 26f, 40f);
+        }
+
+        // opacity: a slider from 10 to 100 percent
+        private void OpacityControl(RectTransform r)
+        {
+            float right = W - Pad * 2f;
+            var number = Ui.Label(r, EzCrosshairPlugin.Opacity.Value + "%", 18f, Ui.Txt);
+            Ui.At(number.rectTransform, right - 90f, 4f, 90f, 40f);
+            var slider = Ui.MakeSlider(r, EzCrosshairPlugin.MinOpacity, 100, EzCrosshairPlugin.Opacity.Value, f =>
+            {
+                EzCrosshairPlugin.Opacity.Value = Mathf.RoundToInt(f);
+                number.text = EzCrosshairPlugin.Opacity.Value + "%";
+                if (_preview != null) _preview.color = EzCrosshairPlugin.Shade(false);
+            });
+            Ui.At((RectTransform)slider.transform, right - 360f, 12f, 240f, 24f);
         }
 
         // Every crosshair as a picture: click one to use it, hover it for its name.

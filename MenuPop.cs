@@ -6,7 +6,7 @@
 // nothing else. Up and down, page up and down.
 // A list whose choices have pictures (crosshairs, hitmarker line ends, outfits, hats) shows the pictures, up to seven in a row,
 // with the name of the one the cursor is on in its frame. The colors: 24 in three rows, the keys to pick, a hex value
-// typed for any other color, a slider for its opacity, R for the default.
+// typed for any other color, R for the default.
 // The pictures and the colors are a window of their own. Clicked open, it is at the bottom right of the mouse, as the
 // picker of KovaaK's is; opened with a key, beside the menu, level with its row. It can be dragged by its frame. It
 // may be over the game, so it has the shadow of a dialog in Far.
@@ -27,7 +27,6 @@ namespace Monolith
             public bool Grid; public int Across = 1;   // pictures, Across of them in a row: Top and Shown then count rows of pictures
             public bool Out { get { return Grid || Palette; } }   // a window of its own: the pictures, the colors
             public bool Placed, Moving; public Vector2 At, Grab;   // that window: where it is, once opened; held by the frame, and where on it
-            public bool OnFade;                // the cursor is on the opacity, under the colors
             public string Typed = ""; public bool Editing;   // the hex value as typed so far; Editing: it was clicked
             public bool Free, Dragging;        // the view was scrolled away from the cursor (wheel, scroll bar); the scroll bar is held
             public Rect R; public int Shown;
@@ -119,26 +118,7 @@ namespace Monolith
         private static bool Same(Color a, Color b) { return Mathf.Abs(a.r - b.r) + Mathf.Abs(a.g - b.g) + Mathf.Abs(a.b - b.b) < 0.004f; }
 
         // (with the cursor on "Open folder" the setting stays on what the cursor was on before)
-        private void PopApply()
-        {
-            Pop p = _pop;
-            if (p.Cur < 0 || p.Values[p.Cur] == FolderItem) return;
-            try
-            {
-                object v = p.Values[p.Cur];
-                if (p.Palette && p.Cur != DefaultSlot) { Color c = (Color)v; c.a = ((Color)p.Row.Entry.BoxedValue).a; v = c; }   // another color, as see-through as it was
-                p.Row.Entry.BoxedValue = v;
-            }
-            catch (Exception e) { Warn("picking from a list", e); }
-        }
-
-        private static void Fade(Pop p, float to)
-        {
-            try { Color c = (Color)p.Row.Entry.BoxedValue; c.a = Mathf.Clamp01(Px(to * 20f) / 20f); p.Row.Entry.BoxedValue = c; } catch (Exception e) { Warn("the opacity of a color", e); }
-        }
-
-        // the mouse on the opacity: the knob goes where the mouse is
-        private void FadeAt(Pop p, float mouseX) { Fade(p, (mouseX - HexField(p).x - (FadeCell + 0.5f) * _cw) / ((FadeCells - 1) * _cw)); }
+        private void PopApply() { if (_pop.Cur >= 0 && _pop.Values[_pop.Cur] != FolderItem) try { _pop.Row.Entry.BoxedValue = _pop.Values[_pop.Cur]; } catch (Exception e) { Warn("picking from a list", e); } }
 
         // "Open folder", taken: the folder opens, the list closes and the setting is what it was. False for any other choice.
         private bool PopFolder()
@@ -152,7 +132,6 @@ namespace Monolith
 
         private void PopClose(bool keep)
         {
-            LetGo();
             Pop p = _pop; _pop = null;
             if (p == null) return;
             if (!keep) { try { if (!Equals(p.Row.Entry.BoxedValue, p.Was)) p.Row.Entry.BoxedValue = p.Was; } catch (Exception e) { Warn("closing a list", e); } }
@@ -202,14 +181,10 @@ namespace Monolith
                 Click(); ev.Use(); return;
             }
             // reset: the default, and the colors stay open
-            if (p.Palette && k == KeyCode.Delete) { p.Typed = ""; p.Cur = -1; PopMove(DefaultSlot); ev.Use(); return; }
+            if (p.Palette && k == KeyCode.Delete) { p.Typed = ""; PopMove(DefaultSlot); ev.Use(); return; }
             int c = p.Cur;
             // a search that left the cursor on nothing: any move starts on the first name
             if (!p.Palette && c < 0 && p.Values.Length > 0 && (k == KeyCode.UpArrow || k == KeyCode.DownArrow || k == KeyCode.LeftArrow || k == KeyCode.RightArrow || k == KeyCode.PageUp || k == KeyCode.PageDown || k == KeyCode.Home || k == KeyCode.End)) { PopMove(0); ev.Use(); return; }
-            // under the colors, and under a color of your own, is its opacity
-            if (p.Palette && p.OnFade && (k == KeyCode.LeftArrow || k == KeyCode.RightArrow)) { Fade(p, ((Color)p.Row.Entry.BoxedValue).a + (k == KeyCode.LeftArrow ? -0.05f : 0.05f)); ev.Use(); return; }
-            if (p.Palette && p.OnFade && (k == KeyCode.UpArrow || k == KeyCode.DownArrow)) { p.OnFade = k == KeyCode.DownArrow; ev.Use(); return; }
-            if (p.Palette && !p.Row.NoFade && k == KeyCode.DownArrow && (c < 0 || c >= DefaultSlot - PaletteCols)) { p.Typed = ""; p.Editing = false; p.OnFade = true; ev.Use(); return; }
             // the colors move in their rows of eight; a typed hex value goes on below
             if (p.Palette && (k == KeyCode.UpArrow || k == KeyCode.DownArrow || k == KeyCode.LeftArrow || k == KeyCode.RightArrow))
             {
@@ -232,7 +207,7 @@ namespace Monolith
             else if (k == KeyCode.End && !p.Palette) PopMove(p.Values.Length - 1);
             else if (k == KeyCode.Backspace) { if (p.Typed.Length > 0) p.Typed = p.Typed.Substring(0, p.Typed.Length - 1); }
             // a hex value, typed: taken as soon as it is whole
-            else if (p.Palette && (hex ? Uri.IsHexDigit(ch) : char.IsDigit(ch)) && p.Typed.Length < 6) { p.Editing = true; p.OnFade = false; p.Typed += char.ToUpperInvariant(ch); if (p.Typed.Length == 6) TryHex(p); }
+            else if (p.Palette && (hex ? Uri.IsHexDigit(ch) : char.IsDigit(ch)) && p.Typed.Length < 6) { p.Editing = true; p.Typed += char.ToUpperInvariant(ch); if (p.Typed.Length == 6) TryHex(p); }
             ev.Use();
         }
 
@@ -240,7 +215,6 @@ namespace Monolith
         {
             Color c;
             if (!ColorUtility.TryParseHtmlString("#" + p.Typed, out c)) return false;
-            c.a = ((Color)p.Row.Entry.BoxedValue).a;
             try { p.Row.Entry.BoxedValue = c; } catch { return false; }
             // the cursor goes to the color typed, if it is one of them
             p.Cur = -1;
@@ -258,8 +232,8 @@ namespace Monolith
             float w, h, y = _rowY0 + at * _ch;
             if (p.Out)
             {
-                // the hex row half a row under the colors, the opacity under it
-                if (p.Palette) { p.Shown = PaletteRows + (p.Row.NoFade ? 1 : 2); w = PaletteCols * SwatchW + 2f * GridPad + _cw; h = (p.Shown + 1) * _ch + 2f * GridPad + Px(0.5f * _ch); }
+                // the hex row half a row under the colors
+                if (p.Palette) { p.Shown = PaletteRows + 1; w = PaletteCols * SwatchW + 2f * GridPad + _cw; h = (p.Shown + 1) * _ch + 2f * GridPad + Px(0.5f * _ch); }
                 else
                 {
                     // a few more than one row holds: two even rows (the hitmarkers: the solid ones under the others)
@@ -337,17 +311,16 @@ namespace Monolith
             bool scrolls = !p.Palette && PopRows(p) > p.Shown;
             // the wheel scrolls the list, as in Far; it does not change the setting
             if (ev.type == EventType.ScrollWheel) { if (scrolls) { int by = p.Grid ? 1 : 3; p.Top = Mathf.Clamp(p.Top + (ev.delta.y > 0 ? by : -by), 0, PopRows(p) - p.Shown); p.Free = true; } return; }
-            if (ev.type == EventType.MouseUp) { p.Dragging = p.Moving = false; LetGo(); return; }
-            if (ev.type == EventType.MouseDrag) { if (p.Dragging) PopScrollTo(p, ev.mousePosition.y); else if (p.Moving) p.At = ev.mousePosition - p.Grab; else if (_dragRow != null) { _dragX = ev.mousePosition.x; _dragMoved = true; } return; }
+            if (ev.type == EventType.MouseUp) { p.Dragging = p.Moving = false; return; }
+            if (ev.type == EventType.MouseDrag) { if (p.Dragging) PopScrollTo(p, ev.mousePosition.y); else if (p.Moving) p.At = ev.mousePosition - p.Grab; return; }
             if (ev.type != EventType.MouseDown) return;
             // a press starts afresh, should the release of the last one have been lost
             p.Dragging = p.Moving = false;
             if (scrolls && ev.button == 0 && PopBar(p).Contains(ev.mousePosition)) { p.Dragging = true; PopScrollTo(p, ev.mousePosition.y); return; }
             Vector2 m = ev.mousePosition;
-            if (p.Palette && ev.button == 0 && HexField(p).Contains(m)) { p.Editing = true; p.OnFade = false; p.Typed = ""; return; }
+            if (p.Palette && ev.button == 0 && HexField(p).Contains(m)) { p.Editing = true; p.Typed = ""; return; }
             // a click anywhere else leaves the hex value, and a half-typed one with it
             if (p.Palette) { p.Editing = false; p.Typed = ""; }
-            if (p.Palette && !p.Row.NoFade && ev.button == 0 && FadeField(p).Contains(m)) { p.OnFade = true; TakeHold(p.Row); _dragX = m.x; DragStep(); return; }
             int i = PopAt(m);
             // a click beside a list puts back what was there, since the mouse over it moved the cursor; beside the colors it
             // keeps the color picked, which only a key chose. A click on a list between its items does
@@ -366,11 +339,6 @@ namespace Monolith
         // the hex value: the row half a row under the colors, as wide as they are
         private Rect HexField(Pop p) { return new Rect(PopLeft(p), PopTop(p) + PaletteRows * _ch + Px(0.5f * _ch), PaletteCols * SwatchW, _ch); }
 
-        // the opacity: the row under it. Its bar starts after the longest name, Видимость, and ends before 100%
-        private const int FadeCell = 11, FadeCells = 7;
-        private Rect FadeField(Pop p) { Rect f = HexField(p); f.y += _ch; return f; }
-
-        private string _fadeName, _fadeText; private int _fadeLen;
         private string _hexName, _hexNow, _hexText; private int _hexStamp = -1;
 
         // The colors, touching, as in Far's Color dialog; under them the hex value of the color the row has, which a
@@ -384,7 +352,7 @@ namespace Monolith
                 Rect s = new Rect(f.x + (i % PaletteCols) * sw, y0 + (i / PaletteCols) * _ch, sw, _ch);
                 Color c = (Color)p.Values[i];
                 Fill(s, new Color(c.r, c.g, c.b, 1f));
-                if (i == p.Cur) Outline(s, p.OnFade ? Frame : KnobCur);
+                if (i == p.Cur) Outline(s, KnobCur);
             }
             bool typing = p.Editing || p.Typed.Length > 0;
             if (typing) Fill(f, Bar); else if (f.Contains(mouse)) Fill(f, Hover);
@@ -392,9 +360,7 @@ namespace Monolith
             {
                 _hexStamp = _stamp;
                 _hexName = "<color=" + Txt + ">" + Esc(Lang.T("Hex")) + "</color>";
-                Color now = (Color)p.Row.Entry.BoxedValue; string faint = Percent(now);
-                _hexNow = Hex(now); _fadeLen = faint.Length;
-                _fadeName = "<color=" + Txt + ">" + Esc(Lang.T("Opacity")) + "</color>"; _fadeText = "<color=" + Val + ">" + faint + "</color>";
+                _hexNow = Hex((Color)p.Row.Entry.BoxedValue);
                 _hexText = "<color=" + Val + ">" + _hexNow + "</color>";
             }
             HexText(f, 1, _hexName);
@@ -404,14 +370,6 @@ namespace Monolith
             if (!typing) HexText(f, -_hexNow.Length - 1, _hexText);
             else if (p.Typed.Length == 0) HexText(f, -_hexNow.Length - 2, Typing(_hexNow, true));
             else HexText(f, -p.Typed.Length - 2, Typing(p.Typed, false));
-            if (p.Row.NoFade) return;
-            f = FadeField(p);
-            if (p.OnFade) Fill(f, Bar); else if (f.Contains(mouse)) Fill(f, Hover);
-            HexText(f, 1, _fadeName); HexText(f, -_fadeLen - 1, _fadeText);
-            // the same line and knob as a slider in the menu (Knob)
-            float x = f.x + FadeCell * _cw, t = Mathf.Max(2f, Px(_ch / 12f)), mid = Px(f.y + _ch * 0.5f), kx = Px(x + ((Color)p.Row.Entry.BoxedValue).a * (FadeCells - 1) * _cw);
-            Fill(new Rect(x, mid - t * 0.5f, FadeCells * _cw, t), FrameDim); Fill(new Rect(x, mid - t * 0.5f, kx - x + _cw * 0.5f, t), Color.white);
-            Fill(new Rect(kx, Px(f.y + _ch * 0.17f), _cw, Px(_ch * 0.66f)), p.OnFade ? KnobCur : KnobRest);
         }
 
         // Text in the hex row, so many cells from its left end, or from its right end when below 0. Not with Line,

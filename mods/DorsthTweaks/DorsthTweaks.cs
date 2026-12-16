@@ -59,7 +59,7 @@ namespace DorsthTweaks
         internal static ConfigEntry<bool> NoViewmodelClimb;
         internal static ConfigEntry<bool> NoBulletCasings;
         internal static ConfigEntry<bool> HideMyTrails, HideOthersTrails;
-        internal static ConfigEntry<float> TrailWidth, TrailOpacity;
+        internal static ConfigEntry<float> TrailWidth, TrailOpacity, HitmarkerOpacity;
         internal static ConfigEntry<bool> HideFps, HidePing, HideNearMissVignette;
         internal static ColorSetting MinimalHudColor;
         internal static ColorSetting WeaponHighlightColor, PromptColor;
@@ -195,15 +195,6 @@ namespace DorsthTweaks
         // rim ended, SolidDefault is only the light part of the line, half as thick. Past 1.5 it stays thinner: 3 is the most.
         internal static float RoundedWidth(float width) { return Mathf.Min(width * 2f, 3f); }
 
-        // Trail Opacity is the only opacity of a trail: one in the last two digits of Trail Color goes over to it
-        private static void TrailOpacityOnce()
-        {
-            Color c = BulletTrailColor.Color;
-            if (c.a >= 1f) return;
-            TrailOpacity.Value = Mathf.Round(TrailOpacity.Value * c.a * 100f) / 100f;
-            c.a = 1f; BulletTrailColor.Entry.BoxedValue = c;
-        }
-
         // Sections in the order Mod Menu shows them (A to Z), settings in the order they're bound. A setting that was
         // renamed or moved takes its value from the old line in the settings file (Old, Carry).
         private void BindSettings()
@@ -212,7 +203,7 @@ namespace DorsthTweaks
 
             HideMyTrails = Config.Bind(Trails, "Hide My Trails", false, "Hides the trails of your own shots.");
             HideOthersTrails = Config.Bind(Trails, "Hide Other Players Trails", false, "Hides the trails of other players' shots.");
-            // (before the color: a loaded config sets them in this order, and an old color brings its own opacity)
+            // (bound before the color: a loaded config sets them in this order, and an old color brings its own opacity)
             TrailOpacity = Config.Bind(Trails, "Trail Opacity", 1f,
                 new ConfigDescription("How solid. 1 is the game's, lower is fainter.", new AcceptableValueRange<float>(0.1f, 1f)));
             BulletTrailColor = new ColorSetting(Config, Trails, "Trail Color", new Color32(255, 255, 255, 255), "White keeps each gun's own.");
@@ -264,8 +255,12 @@ namespace DorsthTweaks
             else if (oldPop != null && float.TryParse(oldPop, NumberStyles.Float, CultureInfo.InvariantCulture, out float pop) && !float.IsNaN(pop))
                 HitmarkerPop.Value = pop < 0.05f ? 0f : Mathf.Clamp(pop, 0.1f, 1f);
             if (Old(Hud, "Hitmarker Animation Style")?.Trim() == "Static") HitmarkerPop.Value = 0f;
+            HitmarkerOpacity = Config.Bind(Hud, "Hitmarker Opacity", 1f,
+                new ConfigDescription("How solid. 1 is the game's, lower is fainter.", new AcceptableValueRange<float>(0.1f, 1f)));
             BodyshotColor = new ColorSetting(Config, Hud, "Hitmarker Bodyshot Color", new Color32(255, 255, 255, 255), "Bodyshot hitmarkers, on every gun.");
             HeadshotColor = new ColorSetting(Config, Hud, "Hitmarker Headshot Color", new Color32(255, 0, 0, 255), "Headshot hitmarkers, on every gun.");
+            BodyshotColor.OpacityIn(HitmarkerOpacity, true);
+            HeadshotColor.OpacityIn(HitmarkerOpacity, true);
             MinimalHudColor = new ColorSetting(Config, Hud, "Minimal HUD Color", new Color32(255, 255, 255, 255), "Minimal HUD, speedometer and slide cooldown timer.");
             HideFps = Config.Bind(Hud, "Hide FPS", false, "Hides the FPS counter.");
             HidePing = Config.Bind(Hud, "Hide Ping", false, "Hides the ping counter.");
@@ -326,8 +321,7 @@ namespace DorsthTweaks
             Carry(HideOthersTrails, View, "Hide Other Players Bullet Trails");
             Carry(TrailWidth, View, "Bullet Trail Width");
             Carry(TrailOpacity, View, "Bullet Trail Opacity");
-            BulletTrailColor.Changed += TrailOpacityOnce;
-            TrailOpacityOnce();
+            BulletTrailColor.OpacityIn(TrailOpacity, false);
         }
 
         private static bool IsTrue(string v)
@@ -416,6 +410,7 @@ namespace DorsthTweaks
     {
         private readonly ConfigEntry<Color> _entry;
         private readonly Color32 _default;
+        private ConfigEntry<float> _opacity;
 
         internal ColorSetting(ConfigFile config, string section, string key, Color32 defaultValue, string description)
         {
@@ -435,10 +430,31 @@ namespace DorsthTweaks
 
         internal bool IsDefault { get; private set; }
 
+        /// <summary>Its opacity is a setting of its own: one in the last two digits of the color, as before, goes over to it.
+        /// drawn: Color has that opacity (a trail gets it where it is drawn).</summary>
+        internal void OpacityIn(ConfigEntry<float> opacity, bool drawn)
+        {
+            Action solid = () =>
+            {
+                Color c = _entry.Value;
+                if (c.a >= 1f) return;
+                opacity.Value = Mathf.Min(opacity.Value, Mathf.Round(c.a * 100f) / 100f);
+                c.a = 1f; _entry.Value = c;
+            };
+            Changed += solid;
+            solid();
+            if (!drawn) return;
+            _opacity = opacity;
+            opacity.SettingChanged += (sender, args) => Read();
+            Read();
+        }
+
         private void Read()
         {
-            Color = _entry.Value;
-            Color32 c = Color;
+            Color now = _entry.Value;
+            if (_opacity != null) now.a = _opacity.Value;
+            Color = now;
+            Color32 c = now;
             IsDefault = c.r == _default.r && c.g == _default.g && c.b == _default.b && c.a == _default.a;
         }
 
@@ -766,7 +782,7 @@ namespace DorsthTweaks
             _hitmarkers = new ConfigEntryBase[]
             {
                 DorsthTweaksPlugin.HitmarkerEnds, DorsthTweaksPlugin.HitmarkerLength, DorsthTweaksPlugin.HitmarkerWidth,
-                DorsthTweaksPlugin.HitmarkerGap, DorsthTweaksPlugin.HitmarkerPop,
+                DorsthTweaksPlugin.HitmarkerGap, DorsthTweaksPlugin.HitmarkerPop, DorsthTweaksPlugin.HitmarkerOpacity,
                 DorsthTweaksPlugin.BodyshotColor.Entry, DorsthTweaksPlugin.HeadshotColor.Entry,
             };
             _trails = new ConfigEntryBase[] { DorsthTweaksPlugin.BulletTrailColor.Entry, DorsthTweaksPlugin.TrailWidth, DorsthTweaksPlugin.TrailOpacity };

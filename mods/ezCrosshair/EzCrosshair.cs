@@ -54,9 +54,11 @@ namespace EzCrosshair
         internal static ConfigEntry<bool> HitOn;
         internal static ConfigEntry<Color> HitTint;
         // in percent, as qlfix_crosshairscale in Quake Live
-        internal static ConfigEntry<int> Size;
-        internal const int MinSize = 10, MaxSize = 1000;
+        internal static ConfigEntry<int> Size, Opacity;
+        internal const int MinSize = 10, MaxSize = 1000, MinOpacity = 10;
         /// Screen pixels per picture pixel.
+        /// <summary>The color it is drawn in, as solid as Opacity says.</summary>
+        internal static Color Shade(bool hit) { Color c = hit ? HitTint.Value : Tint.Value; c.a = Opacity.Value / 100f; return c; }
         internal static float Factor { get { return Mathf.Clamp(Size.Value, MinSize, MaxSize) / 100f; } }
         internal static ConfigEntry<bool> ShowScoped;
 #if !DORSTH_BUNDLE
@@ -86,7 +88,19 @@ namespace EzCrosshair
 #else
             Pick = Config.Bind("Crosshair", "Crosshair", Names[0], new ConfigDescription("Which crosshair.", new AcceptableValueList<string>(Names)));
 #endif
+            // (bound before the color: a loaded config sets them in this order, and an old color brings its own opacity)
+            Opacity = Config.Bind("Crosshair", "Opacity", 100, new ConfigDescription("How solid the crosshair is, in percent. Lower is fainter.", new AcceptableValueRange<int>(MinOpacity, 100)));
             Tint = Config.Bind("Crosshair", "Color", Color.white, "Color of the crosshair. White keeps its own colors; the dark outline stays dark.");
+            // before Opacity the last two digits of the color were it
+            Action solid = () =>
+            {
+                Color c = Tint.Value;
+                if (c.a >= 1f) return;
+                Opacity.Value = Mathf.Min(Opacity.Value, Mathf.RoundToInt(c.a * 100f));
+                c.a = 1f; Tint.Value = c;
+            };
+            solid();
+            Tint.SettingChanged += (sender, args) => solid();
             HitOn = Config.Bind("Crosshair", "Hit Color", false, "The crosshair turns the hit color for a moment when you hit someone.");
             HitTint = Config.Bind("Crosshair", "Hit Color Value", new Color(1f, 0.25f, 0.25f, 1f), "The color the crosshair turns when you hit someone.");
             Size = Config.Bind("Crosshair", "Size", 100, new ConfigDescription(
@@ -455,7 +469,7 @@ namespace EzCrosshair
             Texture2D tex = Pictures.Get(EzCrosshairPlugin.Pick.Value);
             if (tex == null) { _image.enabled = false; _showing = false; return; }
             if (_image.texture != tex) _image.texture = tex;
-            Color tint = flash ? EzCrosshairPlugin.HitTint.Value : EzCrosshairPlugin.Tint.Value;
+            Color tint = EzCrosshairPlugin.Shade(flash);
             if (_image.color != tint) _image.color = tint;
 
             // the bottom left corner on a whole pixel, drawn without smoothing: the pixel art stays sharp

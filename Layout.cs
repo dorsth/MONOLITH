@@ -47,7 +47,6 @@ namespace Monolith
         public bool Fixed;                  // Entry (text): Options are all the choices (no empty one first)
         public Action<UnityEngine.Rect, object> Icon;   // Entry (a list): draws the picture of a choice; the list then shows pictures
         public Func<bool> IconReady;        // Entry (a list): false while the pictures cannot be drawn; the list shows names then
-        public bool NoFade;                 // Entry (a color): its opacity has a row of its own, so the colors have no slider for it
         public Action OpenFolder;           // Entry (a list of the files in a folder): opens the folder; the list ends with a choice that does it
         public Action Hover, Unhover;       // a row a mod made with Mod Menu's API: told when the cursor is on it
         public Func<string> Says;           // what that mod puts in the line under the page while it is
@@ -446,6 +445,7 @@ namespace Monolith
                  .Set("Style", pick, null, "Default is the game's crosshair. The rest are the PNGs in the crosshairs folder.", (c, v) => BundleMenu.I.CrosshairIcon(c, v))
                  .Set("Color", E(Cross, "Crosshair", "Color"), own, "White keeps the picture's own colors.")
                  .Set("Size", E(Cross, "Crosshair", "Size"), own, "100% is the picture's own size at any resolution.", unit: "%")
+                 .Set("Opacity", E(Cross, "Crosshair", "Opacity"), own, "Lower is fainter.", unit: "%")
                  .Set("Show when scoped", E(Cross, "Crosshair", "Show While Scoped"), own, "")
                  .Set("Change color on hit", hit, own, "The crosshair flashes a color on a hit.")
                  .Set("Hit color", E(Cross, "Crosshair", "Hit Color Value"), () => own() ?? hitOn(), "");
@@ -463,7 +463,8 @@ namespace Monolith
                  .Pct("Gap", E(Tweaks, "HUD", "Hitmarker Gap"), shown, "")
                  .Pct("Hitmarker animation", E(Tweaks, "HUD", "Hitmarker Animation"), shown, "How far they move. At 0 they stay still and fade.")
                  .Set("Bodyshot color", E(Tweaks, "HUD", "Hitmarker Bodyshot Color"), shown, "")
-                 .Set("Headshot color", E(Tweaks, "HUD", "Hitmarker Headshot Color"), shown, "");
+                 .Set("Headshot color", E(Tweaks, "HUD", "Hitmarker Headshot Color"), shown, "")
+                 .Pct("Opacity", E(Tweaks, "HUD", "Hitmarker Opacity"), shown, "Lower is fainter.");
                 // its sliders and colors have no picture: the hitmarker shows on the screen while one of them is in hand
                 ConfigEntryBase headColor = E(Tweaks, "HUD", "Hitmarker Headshot Color");
                 for (int i = marks; i < p.Rows.Count; i++)
@@ -581,9 +582,8 @@ namespace Monolith
                 p.Head("Bullet trails")
                  .Set("Hide my bullet trails", mine, null, "")
                  .Set("Hide other players bullet trails", others, null, "")
-                 .Set("Color", E(Tweaks, "Bullet Trails", "Trail Color"), trails, "White keeps each gun's own color.");
-                p.Rows[p.Rows.Count - 1].NoFade = true;
-                p.Pct("Width", E(Tweaks, "Bullet Trails", "Trail Width"), trails, "")
+                 .Set("Color", E(Tweaks, "Bullet Trails", "Trail Color"), trails, "White keeps each gun's own color.")
+                 .Pct("Width", E(Tweaks, "Bullet Trails", "Trail Width"), trails, "")
                  .Pct("Opacity", E(Tweaks, "Bullet Trails", "Trail Opacity"), trails, "Lower is fainter.")
                  .Head("Bodies and blood")
                  .Set("Hide ragdolls", E(Gore, "Bodies", "Hide Ragdolls"), null, "Dead bodies and the pieces of an explosive death.")
