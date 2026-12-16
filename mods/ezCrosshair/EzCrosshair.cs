@@ -56,9 +56,9 @@ namespace EzCrosshair
         // in percent, as qlfix_crosshairscale in Quake Live
         internal static ConfigEntry<int> Size, Opacity;
         internal const int MinSize = 10, MaxSize = 1000, MinOpacity = 10;
-        /// Screen pixels per picture pixel.
         /// <summary>The color it is drawn in, as solid as Opacity says.</summary>
         internal static Color Shade(bool hit) { Color c = hit ? HitTint.Value : Tint.Value; c.a = Opacity.Value / 100f; return c; }
+        /// <summary>Screen pixels per picture pixel.</summary>
         internal static float Factor { get { return Mathf.Clamp(Size.Value, MinSize, MaxSize) / 100f; } }
         internal static ConfigEntry<bool> ShowScoped;
 #if !DORSTH_BUNDLE
@@ -219,7 +219,7 @@ namespace EzCrosshair
         internal static bool Ours
         {
 #if DORSTH_BUNDLE
-            get { return On.Value && Pick.Value != Custom.Game; }
+            get { return Pick.Value != Custom.Game; }
 #else
             get { return On.Value; }
 #endif
@@ -246,7 +246,7 @@ namespace EzCrosshair
 #if DORSTH_BUNDLE
     /// <summary>In MONOLITH the crosshairs are PNG files in a folder, each one a choice named after its file: the ones that
     /// come with it (written there once, from the pictures in the dll) and any you add. One picture pixel is one screen
-    /// pixel at size 1, and the color setting tints it (white keeps the picture's own colors).</summary>
+    /// pixel at size 100, and the color setting tints it (white keeps the picture's own colors).</summary>
     internal static class Custom
     {
         internal const int Largest = 256;
@@ -358,9 +358,8 @@ namespace EzCrosshair
                 string file;
                 if (Custom.Files.TryGetValue(name, out file))
                 {
-                    // exactly as the pictures in the dll are loaded: no smaller copies, sharp pixels. (0.8.0 to 0.9.12 gave a
-                    // file's picture smaller copies and smoothing; the game's texture quality setting then drew it from
-                    // a half-size copy, which is what broke the brackets.)
+                    // exactly as the pictures in the dll are loaded: sharp, and without smaller copies (the game's texture quality
+                    // setting would draw it from a half-size one)
                     tex = Load(name, System.IO.File.ReadAllBytes(file));
                     if (tex == null) EzCrosshairPlugin.Log.LogWarning("Crosshair " + name + " not used: not a picture this can read.");
                     else if (tex.width > Custom.Largest || tex.height > Custom.Largest)

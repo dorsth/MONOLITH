@@ -38,7 +38,7 @@ namespace CombatSounds
         private static readonly HashSet<string> Logged = new HashSet<string>();
         internal static void LogOnce(string what, Exception e) { if (Logged.Add(what)) Log.LogError(what + " (further errors are not logged): " + e); }
         internal static SoundSlot Hit, HeadHit, Kill, MeleeKill;
-        /// <summary>The folder the four sound folders are in.</summary>
+        /// <summary>The folder the two sound folders are in.</summary>
         internal static string Folder;
         internal static ConfigEntry<int> GunVolume;
 
@@ -61,7 +61,7 @@ namespace CombatSounds
             // an older folder that has them (CombatSounds on its own, or the bundle under another name).
             string own = Path.Combine(Paths.PluginPath, Name), with = loose ? Path.Combine(root, Path.GetFileNameWithoutExtension(Info.Location)) : root;
             root = with;
-            foreach (string c in new[] { with, own, Path.Combine(Paths.PluginPath, "MONOLITH"), Path.Combine(Paths.PluginPath, "DorsthBundle") })
+            foreach (string c in new[] { with, own, Path.Combine(Paths.PluginPath, "MONOLITH") })
                 if (Directory.Exists(Path.Combine(c, "HitSounds")) && Directory.GetFiles(Path.Combine(c, "HitSounds")).Length > 0) { root = c; break; }
             Log.LogInfo("Sounds from " + root);
 #else

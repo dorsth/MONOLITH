@@ -37,12 +37,11 @@ for f in ['Layout.cs', 'Profiles.cs']:
     src = open(os.path.join(here, '..', f), encoding='utf-8').read()
     for m in re.finditer(r'(?:Set|Pick|Key|All|Head|MenuPage)\(\s*(?:\w+,\s*)?"((?:[^"\\]|\\.)*)"(?:\s*,\s*"((?:[^"\\]|\\.)*)")?', src):
         for g in m.groups():
-            if g and g.strip() and g.strip() not in table and g not in table and not re.fullmatch(r'[A-Za-z]+ \d+|search|\.\.|Taunt|Weapon', g.strip()): missing.append(f + ': ' + g)
+            if g and g.strip() and g.strip() not in table and g not in table and g.strip() != 'Taunt': missing.append(f + ': ' + g)
     for m in re.finditer(r'Unless\((?:.*?\)|[^",]*), "((?:[^"\\]|\\.)+)"\)', src):           # what is in the way of a grey row
         if m.group(1) not in table: missing.append(f + ': ' + m.group(1))
-    for m in re.finditer(r'(?:Label|Info|SideTitle) = "((?:[^"\\]|\\.)+)"', src):
+    for m in re.finditer(r'(?:Label|Info) = "((?:[^"\\]|\\.)+)"', src):
         g = m.group(1)
-        if g.endswith('\\"'): continue          # a line put together with a name
         if g not in table and g.strip() not in table: missing.append(f + ': ' + g)
 if bad or missing:
     for b in bad: print('DOES NOT FIT   ' + b)

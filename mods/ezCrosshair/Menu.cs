@@ -722,21 +722,19 @@ namespace EzCrosshair
         }
 
         // Places a rect from the parent's top-left corner.
-        public static RectTransform At(RectTransform rt, float x, float y, float w, float h)
+        public static void At(RectTransform rt, float x, float y, float w, float h)
         {
             rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
             rt.pivot = new Vector2(0f, 1f);
             rt.anchoredPosition = new Vector2(x, -y);
             rt.sizeDelta = new Vector2(w, h);
-            return rt;
         }
 
-        public static RectTransform Fill(RectTransform rt)
+        public static void Fill(RectTransform rt)
         {
             rt.anchorMin = Vector2.zero;
             rt.anchorMax = Vector2.one;
             rt.offsetMin = rt.offsetMax = Vector2.zero;
-            return rt;
         }
 
         public static Image Panel(Transform parent, Color c, Sprite s = null)

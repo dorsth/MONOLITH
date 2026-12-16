@@ -216,13 +216,9 @@ namespace DorsthTweaks
             HideHitmarkers = Config.Bind(Hud, "Hide Hitmarkers", false, "No hitmarkers.");
             string oldEnds = Old(Hud, "Hitmarker Shape");
             HitmarkerEnds = Config.Bind(Hud, "Hitmarker Shape", LineEnds.Default, "The shape of the lines. Default is the game's own. The Solid ones have no dark rim.");
-            // SpikedInward (a test build) is Spiked; Needle (a test build) is Default. Rounded (until DorsthTweaks 1.6.0;
-            // Solid in a test build) is SolidDefault, twice as thick (RoundedWidth)
-            string shapeWas = oldEnds?.Trim();
-            if (shapeWas == "SpikedInward") HitmarkerEnds.Value = LineEnds.Spiked;
-            bool wasRounded = shapeWas == "Rounded" || shapeWas == "Solid";
+            // Rounded (until DorsthTweaks 1.6.0) is SolidDefault, twice as thick (RoundedWidth)
+            bool wasRounded = oldEnds?.Trim() == "Rounded";
             if (wasRounded) HitmarkerEnds.Value = LineEnds.SolidDefault;
-            if (shapeWas == "Needle") HitmarkerEnds.Value = LineEnds.Default;
             if (!Enum.IsDefined(typeof(LineEnds), HitmarkerEnds.Value)) HitmarkerEnds.Value = LineEnds.Default;
             // (the opacity before the colors, as with the trails)
             HitmarkerOpacity = Config.Bind(Hud, "Hitmarker Opacity", 1f,
@@ -254,14 +250,13 @@ namespace DorsthTweaks
             }
             if (wasRounded) HitmarkerWidth.Value = RoundedWidth(HitmarkerWidth.Value);
             // 0 is no animation: hitmarkers stay still and fade out. Before 1.5.5 that was the Static Hitmarkers switch,
-            // and before that a Hitmarker Pop of (nearly) 0. Test builds had Static as a Hitmarker Animation Style.
+            // and before that a Hitmarker Pop of (nearly) 0.
             string oldPop = Old(Hud, "Hitmarker Pop");
             HitmarkerPop = Config.Bind(Hud, "Hitmarker Animation", 1f,
                 new ConfigDescription("How far hitmarkers move. 1 is the game's. At 0 they stay still and fade out.", new AcceptableValueRange<float>(0f, 1f)));
             if (string.Equals(Old(Hud, "Static Hitmarkers"), "true", StringComparison.OrdinalIgnoreCase)) HitmarkerPop.Value = 0f;
             else if (oldPop != null && float.TryParse(oldPop, NumberStyles.Float, CultureInfo.InvariantCulture, out float pop) && !float.IsNaN(pop))
                 HitmarkerPop.Value = pop < 0.05f ? 0f : Mathf.Clamp(pop, 0.1f, 1f);
-            if (Old(Hud, "Hitmarker Animation Style")?.Trim() == "Static") HitmarkerPop.Value = 0f;
             MinimalHudColor = new ColorSetting(Config, Hud, "Minimal HUD Color", new Color32(255, 255, 255, 255), "Minimal HUD, speedometer and slide cooldown timer.");
             HideFps = Config.Bind(Hud, "Hide FPS", false, "Hides the FPS counter.");
             HidePing = Config.Bind(Hud, "Hide Ping", false, "Hides the ping counter.");
@@ -317,11 +312,6 @@ namespace DorsthTweaks
                 "Smaller textures on maps, guns and players. 0 is off, 3 is the smallest.", new AcceptableValueRange<int>(0, 3)));
             Anisotropic = Config.Bind(Map, "Anisotropic Filtering", true, "Keeps textures sharp when seen at an angle, such as a floor further away. The game leaves it off.");
 
-            // names these settings had in test builds
-            Carry(HideMyTrails, View, "Hide My Bullet Trails");
-            Carry(HideOthersTrails, View, "Hide Other Players Bullet Trails");
-            Carry(TrailWidth, View, "Bullet Trail Width");
-            Carry(TrailOpacity, View, "Bullet Trail Opacity");
             BulletTrailColor.OpacityIn(TrailOpacity, false);
         }
 
@@ -753,7 +743,7 @@ namespace DorsthTweaks
 #if !DORSTH_BUNDLE   // MONOLITH has its own menu and only a silent stand-in for Mod Menu: no list of it to hide rows in
     /// <summary>
     /// In Mod Menu, hides the settings that do nothing while another one is on (the hitmarker settings while hitmarkers
-    /// are hidden, the trail color while both kinds of trails are). Mod Menu has no way to ask for this, so its option
+    /// are hidden, the trail color, width and opacity while both kinds of trails are). Mod Menu has no way to ask for this, so its option
     /// list is read by reflection: every part is looked up by name, and if one is missing nothing is hidden.
     /// </summary>
     internal static class MenuLinks
@@ -1379,13 +1369,6 @@ namespace DorsthTweaks
             public float Half, Off;       // half its thickness, and how far its middle sits off the middle across
         }
 
-        /// <summary>
-        /// The game's picture measured, then drawn again fresh: each of the four lines' direction (the way its pixels
-        /// line up, so it stays perfectly straight), where it starts and ends and how thick it is. The new picture is the
-        /// game's own pixels moved: the same lines, moved out by the gap, as long and as thick as the settings say, with
-        /// the game's round ends (Default), flat ends (Squared), narrowed to a point outward (Spiked) or inward (Nail).
-        /// The solid ones are made the same way from the picture without its dark rim.
-        /// </summary>
         // a game hitmarker picture measured: done once per picture, reading it back from the graphics card is
         // what takes the time; drawing it new for other settings only uses these numbers
         private sealed class Measured
@@ -1524,6 +1507,8 @@ namespace DorsthTweaks
         /// The game's own picture, each of its four lines moved out by the gap and stretched along and across by the
         /// length and width: every new pixel is read from where it was in the game's picture, so it keeps its exact
         /// look (fill, edge and all). Pixels much smaller on screen than the game's are averaged, so it stays smooth.
+        /// The ends: the game's round ones (Default), flat (Squared), narrowed to a point outward (Spiked) or inward (Nail).
+        /// The solid ones are made the same way from the picture without its dark rim.
         /// </summary>
         private static void Warp(Drawing d)
         {
@@ -1701,8 +1686,8 @@ namespace DorsthTweaks
         // the picture is drawn into a copy and the copy is read back from the graphics card. Asking for that and waiting
         // (ReadPixels) holds the game up until the graphics card has done everything it had queued, which right after a
         // map loaded was most of a 185 ms frame (measured). So it is asked for without waiting: the answer comes a few
-        // frames later, and until then Read gives null (the hitmarker is the game's own for that moment). Nothing here
-        // ever waits for the graphics card, also not on a hit.
+        // frames later, and until then Read gives null (the hitmarker is the game's own for that moment). Only a
+        // graphics card that can't answer later is waited for (ReadNow).
         private static readonly HashSet<Sprite> Asked = new HashSet<Sprite>();
         private struct Got { public Sprite Sprite; public Color32[] Data; public int W, H; }
         // answers that came in before it was known which way up the graphics card hands rows back
@@ -2043,7 +2028,7 @@ namespace DorsthTweaks
             return _mvrHides();
         }
 
-        // Straight Bullet Trails. A bullet goes on through players, glass and other things it can pass (the game's own
+        // A bullet goes on through players, glass and other things it can pass (the game's own
         // list of layers) until something solid stops it, and the game draws a trail from the gun to every one of those
         // hits, all in the same moment. The bullet flies from your eye but the trails start at the gun, well below and
         // beside it, so they fan out from the gun in a V and look bent or doubled. Here all of one shot's hits (the
@@ -2584,7 +2569,6 @@ namespace DorsthTweaks
         // the message with the name in it ({name}, or {USER} like StraftTweaks), on one line and not too long
         private static string Build(string template, string me)
         {
-            if (string.IsNullOrWhiteSpace(template)) return null;
             string t = template.Replace("\r", " ").Replace("\n", " ").Trim();
             // everyone in the lobby sees it: tags that change its size or place are taken out (color, bold, italic,
             // underline and strikethrough stay), again until nothing changes, so a tag can't be hidden inside another
@@ -3933,10 +3917,11 @@ namespace DorsthTweaks
         // looks, and auto exposure (the eye adjusting to light and dark)
         internal static readonly Type[] Filters = { typeof(PP.Bloom), typeof(PP.Vignette), typeof(PP.AmbientOcclusion), typeof(PP.ScreenSpaceReflections), typeof(PP.LensDistortion), typeof(PP.AutoExposure),
             typeof(PP.MotionBlur), typeof(PP.DepthOfField), typeof(PP.ChromaticAberration), typeof(PP.Grain) };
-        private static readonly string[] EffectWords = { "fx", "vfx", "flash", "explosion", "impact", "particle", "spark", "smoke" };
+        private static readonly string[] EffectWords = { "fx", "flash", "explosion", "impact", "particle", "spark", "smoke" };
 
-        // what was switched off and how it was before
-        internal static readonly Dictionary<PP.PostProcessEffectSettings, bool> Switched = new Dictionary<PP.PostProcessEffectSettings, bool>();
+        // what was switched off
+        private static readonly HashSet<PP.PostProcessEffectSettings> Switched = new HashSet<PP.PostProcessEffectSettings>();
+        // and how it was before
         internal static readonly Dictionary<PP.PostProcessLayer, PP.PostProcessLayer.Antialiasing> AaModes = new Dictionary<PP.PostProcessLayer, PP.PostProcessLayer.Antialiasing>();
         private static readonly List<FirstPersonController> Players = new List<FirstPersonController>();
         private static readonly List<Behaviour> Off = new List<Behaviour>();
@@ -4089,8 +4074,8 @@ namespace DorsthTweaks
         {
             FadeLights.Clear();
             NotFlickering.RemoveAll(f => f == null);
-            // blades of the maps before are gone: their trail lists and widths go too (they were kept until the setting changed,
-            // one entry more for every blade that ever spawned). A blade still here is looked up again when it next swings.
+            // blades of the maps before are gone: their trail lists and widths go too.
+            // A blade still here is looked up again when it next swings.
             BladeTrails.Clear();
             Scenes.PruneGone(OwnWidth);
             Scenes.PruneGone(Swinging);
@@ -4105,7 +4090,7 @@ namespace DorsthTweaks
 
         private static void Apply(bool prefabLights)
         {
-            foreach (var kv in Switched) if (kv.Key != null) kv.Key.enabled.value = kv.Value;
+            foreach (var fx in Switched) if (fx != null) fx.enabled.value = true;
             Switched.Clear();
             foreach (var kv in AaModes) if (kv.Key != null) kv.Key.antialiasingMode = kv.Value;
             AaModes.Clear();
@@ -4328,8 +4313,8 @@ namespace DorsthTweaks
             if (profile == null) return;
             foreach (PP.PostProcessEffectSettings fx in profile.settings)
             {
-                if (fx == null || !fx.enabled.value || Switched.ContainsKey(fx) || Array.IndexOf(Filters, fx.GetType()) < 0) continue;
-                Switched[fx] = true;
+                if (fx == null || !fx.enabled.value || Switched.Contains(fx) || Array.IndexOf(Filters, fx.GetType()) < 0) continue;
+                Switched.Add(fx);
                 fx.enabled.value = false;
             }
         }
@@ -4411,8 +4396,7 @@ namespace DorsthTweaks
 
     // ==================================================================== quality settings
 
-    // Reduce VFX+ (and No Post-Processing, its own setting), what PerfLog's benchmark found costs frames and PerfTest tried in matches (more FPS each, in
-    // brackets the average over 5 maps):
+    // Reduce VFX+ (and No Post-Processing, its own setting): what costs frames (in brackets the FPS gained, the average over 5 maps):
     //   every post-processing effect but color grading off, auto exposure too (Effects; color grading carries the
     //   game's brightness setting); the map's own animators stop moving their transforms while off screen, but not those that move
     //   something solid (about 9%);
@@ -4589,7 +4573,7 @@ namespace DorsthTweaks
         private static bool _saved;
         private static ShadowQuality _shadows;
         private static bool _reflections;
-        private static int _textures, _msaa;
+        private static int _msaa;
         private static AnisotropicFiltering _aniso; private static bool _anisoRead;
 
         internal static void Install()
@@ -4658,23 +4642,19 @@ namespace DorsthTweaks
                 // the game's own values, what everything goes back to
                 _shadows = QualitySettings.shadows;
                 _reflections = QualitySettings.realtimeReflectionProbes;
-                _textures = QualitySettings.masterTextureLimit;
                 _msaa = QualitySettings.antiAliasing;
                 _saved = true;
                 // read once, before this sets it: the game's quality change leaves it as it finds it, so read again later it
                 // would be this mod's own value and off would stay on
                 if (!_anisoRead) { _aniso = QualitySettings.anisotropicFiltering; _anisoRead = true; DorsthTweaksPlugin.Log.LogInfo("The game's anisotropic filtering: " + _aniso + "."); }
             }
-            // only what differs is set: a new texture size limit reloads every texture
+            // only what differs is set
             ShadowQuality shadows = reduce ? ShadowQuality.Disable : _shadows;
             if (QualitySettings.shadows != shadows) QualitySettings.shadows = shadows;
             int msaa = reduce ? 0 : _msaa;
             if (QualitySettings.antiAliasing != msaa) QualitySettings.antiAliasing = msaa;
             bool reflections = !reduce && _reflections;
             if (QualitySettings.realtimeReflectionProbes != reflections) QualitySettings.realtimeReflectionProbes = reflections;
-            // the game's texture size limit stays the game's: it would lower the menus and HUD too (Lower Textures
-            // swaps in smaller copies of the world's textures instead, ApplyLower)
-            if (QualitySettings.masterTextureLimit != _textures) QualitySettings.masterTextureLimit = _textures;
             // anisotropic filtering, at its highest (16x) on every texture: without it the graphics card takes a smaller copy
             // of a texture seen at an angle, so a floor goes blurry from a line that moves with you
             bool aniso = DorsthTweaksPlugin.Anisotropic.Value;
@@ -5177,7 +5157,7 @@ namespace DorsthTweaks
         // by material id: a kept reference would keep every map's materials (and their textures) in memory after the map is gone
         private static readonly Dictionary<int, Frozen> FrozenMaterials = new Dictionary<int, Frozen>();
 
-        /// <summary>Forgets the materials of a map that's gone (the list grew with every map).</summary>
+        /// <summary>Forgets the materials of a map that's gone.</summary>
         internal static void ForgetGone()
         {
             if (FrozenMaterials.Count > 0) Scenes.PruneGoneMaterials(FrozenMaterials);

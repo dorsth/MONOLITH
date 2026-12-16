@@ -12,7 +12,6 @@ using BepInEx.Logging;
 using ComputerysModdingUtilities;
 using HarmonyLib;
 using Steamworks;
-using UnityEngine;
 
 [assembly: AssemblyTitle("MatchFilter")]
 [assembly: AssemblyVersion("1.2.0.0")]

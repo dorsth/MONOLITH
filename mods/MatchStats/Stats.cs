@@ -248,7 +248,7 @@ namespace MatchStats
             catch (Exception e) { Quiet(e); }
         }
 
-        // With Match Stats on, long names on the game's own screens (end of round, Tab): its name boxes wrap, so a name with spaces became a
+        // Long names on the game's own screens (end of round, Tab): its name boxes wrap, so a name with spaces became a
         // tower of big words over the score, or ran into the next name. They stay on one line and shrink to fit their box.
         // Only the size and wrapping change, never the text: other mods find rows by it.
         private static readonly AccessTools.FieldRef<RoundManager, TextMeshProUGUI> RoundSelf = AccessTools.FieldRefAccess<RoundManager, TextMeshProUGUI>("playerName");
@@ -487,7 +487,7 @@ namespace MatchStats
         // The boards in the game's own look: the font of its round-end screen, text with a light shadow on one dark
         // see-through panel (one panel, not a strip per row: strips look like a second kill feed), the names in the feed's colors (your team as
         // the game colors you, the others as it colors enemies), the headings in its mint, the numbers white. Every cell is
-        // its own text in a fixed column, names left and numbers centered under their heading, so the columns line up.
+        // its own text in a fixed column, names left and numbers right aligned under their heading, so the columns line up.
         // The round board sits in the top left corner, above the dark band with the game's "First to" line; it stays 3 seconds after the
         // round-end screen closes. Made when a board is shown (cells are reused); the canvas is only active while it is.
         internal sealed class Board : MonoBehaviour
@@ -636,15 +636,14 @@ namespace MatchStats
             }
 
             private string _digit;
-            // digits only: a "-" or "/" as wide as a digit made "4-0" read as "4 - 0"
+            // digits only: a "-" as wide as a digit made "4-0" read as "4 - 0"
             private string Shown(int r, int i, string v)
             {
                 if (r == 0 || i == 0 || _digit == null) return v;
-                int cut = v.IndexOfAny(Separators);
+                int cut = v.IndexOf('-');
                 if (cut < 0) return _digit + v + "</mspace>";
                 return _digit + v.Substring(0, cut) + "</mspace>" + v[cut] + _digit + v.Substring(cut + 1) + "</mspace>";
             }
-            private static readonly char[] Separators = { '-', '/' };
 
             private void Row(ref int cell, int r, string[] v, float[] w, float size, float rowH, Color name, Color num)
             {

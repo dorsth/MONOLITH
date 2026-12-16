@@ -30,14 +30,12 @@ namespace Monolith
         // texts that end in a number: the words before it are translated, the number stays
         private static readonly string[] Numbered = { "Taunt ", "Насмешка ", "Weapon ", "Оружие ", "key ", "клавиша " };
 
-        /// <summary>The text in the menu's language. Leading spaces (a row set in under another) are kept.</summary>
+        /// <summary>The text in the menu's language.</summary>
         internal static string T(string en)
         {
             if (!Ru || string.IsNullOrEmpty(en)) return en;
             string ru;
             if (Table.TryGetValue(en, out ru)) return ru;
-            int lead = 0; while (lead < en.Length && en[lead] == ' ') lead++;
-            if (lead > 0 && lead < en.Length && Table.TryGetValue(en.Substring(lead), out ru)) return en.Substring(0, lead) + ru;
             for (int i = 0; i < Numbered.Length; i += 2)
                 if (en.Length > Numbered[i].Length && en.StartsWith(Numbered[i], System.StringComparison.Ordinal) && char.IsDigit(en[en.Length - 1]))
                     return Numbered[i + 1] + en.Substring(Numbered[i].Length);

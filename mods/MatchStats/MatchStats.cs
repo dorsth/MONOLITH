@@ -1,7 +1,7 @@
 // MatchStats - a STRAFTAT mod (BepInEx 5). Dorsth was here.
 //
-// Kills, deaths and damage of every player, shown between rounds and on a board after the match.
-// Client-side: counted from what the game already sends everyone, shown only to you, never while anyone can play.
+// Kills, deaths and damage of every player, shown between rounds, on the Tab screen and on a board after the match.
+// Client-side: counted from what the game already sends everyone, shown only to you.
 
 using System;
 using System.Reflection;

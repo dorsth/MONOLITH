@@ -206,7 +206,7 @@ namespace Monolith
         /// <summary>The value a key just pressed gives a row. On Swap weapons either wheel direction means the whole wheel.</summary>
         internal static string Taken(ConfigEntryBase row, string got)
         {
-            return row == Swap && got != null && got.StartsWith(Wheel, StringComparison.Ordinal) ? Wheel : got;
+            return row == Swap && got.StartsWith(Wheel, StringComparison.Ordinal) ? Wheel : got;
         }
 
         private static IEnumerable<CodeInstruction> TauntTr(IEnumerable<CodeInstruction> ins)

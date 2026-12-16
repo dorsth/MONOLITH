@@ -183,7 +183,7 @@ namespace Monolith
             }
             MethodInfo lobby = AccessTools.Method(typeof(SteamLobby), "Start");
             if (lobby != null) h.Patch(lobby, postfix: Own(nameof(LobbyMade)));
-            else BundlePlugin.Log.LogInfo("Players: the lobby window's start was not found; the outline switch is not remembered.");
+            else BundlePlugin.Log.LogInfo("Players: the lobby window's start was not found; the lobby options are not remembered.");
             MethodInfo dress = AccessTools.GetDeclaredMethods(typeof(PlayerSetup)).Find(m => m.Name.StartsWith("RpcLogic___ChangeDress_", StringComparison.Ordinal)),
                 body = AccessTools.GetDeclaredMethods(typeof(PlayerHealth)).Find(m => m.Name.StartsWith("RpcLogic___ExplodeForAll_", StringComparison.Ordinal));
             if (dress == null) { BundlePlugin.Log.LogWarning("Players: the game's dress routine was not found (game update?). Forced outfits and hats are off."); return; }

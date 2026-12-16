@@ -1,3 +1,4 @@
+#if !DORSTH_BUNDLE   // its page in Mod Menu: MONOLITH has its own menu instead
 // ViewmodelTweaks' page in Mod Menu (kestrel): the weapons you added, each with its own settings, and a + to add one.
 // Only touched when Mod Menu is installed; without it the settings are in the config file as usual.
 
@@ -133,3 +134,4 @@ namespace ViewmodelTweaks
         private static readonly Dictionary<Slot, Action> Adders = new Dictionary<Slot, Action>();
     }
 }
+#endif

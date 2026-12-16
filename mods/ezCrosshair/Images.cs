@@ -1,7 +1,7 @@
 // ezCrosshair - a STRAFTAT mod (BepInEx 5). Dorsth was here.
 namespace EzCrosshair
 {
-    // The crosshairs, PNG files cropped to their edges (src/images), kept here so the mod is a single dll.
+    // The crosshairs, PNG files cropped to their edges, kept here so the mod is a single dll.
     internal static class Images
     {
         public static string Get(string name)

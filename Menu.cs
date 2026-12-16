@@ -83,7 +83,7 @@ namespace Monolith
 
         private static void SetTyped(ConfigEntryBase entry, string typed)
         {
-            try { entry.SetSerializedValue(entry.SettingType == typeof(Color) ? typed.TrimStart('#') : typed); }
+            try { entry.SetSerializedValue(typed); }
             catch (Exception) { }
         }
 
@@ -421,11 +421,10 @@ namespace Monolith
             if (string.IsNullOrEmpty(title)) return;
             float w = (title.Length + 2f * FrameRoom) * _cw, x = Px(r.x + (r.width - w) * 0.5f);
             // the title of the panel that has the keys sits on a mint badge, as in the theme
-            bool badge = active && panel;
             float y = r.y - _ch * 0.5f + g * 0.5f;
             // a badge is a whole cell; a plain title only hides the frame under it, so the ground above stays
-            if (badge) Fill(new Rect(x, y, w, _ch), Badge); else Fill(new Rect(x, r.y, w, _ch * 0.5f + g), Back);
-            Label(new Rect(x + FrameRoom * _cw, y, w, _ch), Rich(badge ? Ink : panel ? Head : Txt, title), _head);
+            if (active) Fill(new Rect(x, y, w, _ch), Badge); else Fill(new Rect(x, r.y, w, _ch * 0.5f + g), Back);
+            Label(new Rect(x + FrameRoom * _cw, y, w, _ch), Rich(active ? Ink : Head, title), _head);
         }
 
         // text being typed, as Far shows it: bright once typed in, grey while it is still the value the field opened
@@ -488,7 +487,7 @@ namespace Monolith
             _armed = null; _say = null;
         }
 
-        // a scroll bar one cell wide at x, over the rows from y0 down (a page's, or a dropdown list's)
+        // a scroll bar at x, over the rows from y0 down (a page's, or a dropdown list's)
         private void ScrollBar(float x, float y0, int top, int shown, int count, Color under)
         {
             float h = shown * _ch, w = Px(_cw * BarW), ax = Px(x + (w - _cw) * 0.5f);
@@ -725,7 +724,7 @@ namespace Monolith
         private string[] _navText; private int _navStamp = -1;
         private string NavText(int i)
         {
-            if (_navText == null || _navText.Length != _cats.Count) { _navText = new string[_cats.Count]; _navStamp = -1; }
+            if (_navText == null) _navText = new string[_cats.Count];
             if (_navStamp != _stamp)
             {
                 _navStamp = _stamp;
@@ -1592,7 +1591,7 @@ namespace Monolith
             {
                 int i = NavAt(m);
                 // a click in a panel makes it the active one, as in Far; heard unless that page is open and active already
-                if (button == 0 && i >= 0 && i < _cats.Count)
+                if (button == 0 && i >= 0)
                 {
                     bool goes = _searching || !_inNav || _page != _cats[i];
                     _searching = false; _searchPage = null; SetCat(i); _inNav = true;

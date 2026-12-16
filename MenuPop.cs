@@ -1,13 +1,13 @@
-// MONOLITH - the menu's dropdowns: a list to pick one of several from, and the colors to pick one from. Dorsth was here.
+// MONOLITH - the menu's dropdowns: a list to pick one of several from, the colors to pick one from, and a window to type a text in. Dorsth was here.
 //
-// Both open on E (or a click) on a row. What the cursor is on is applied at once, so you see or hear it; E or Enter
-// keeps it, Q or Escape puts back what was there (a click beside a list does too; beside the colors it keeps the color).
+// All open on E (or a click) on a row. What the cursor is on is applied at once, so you see or hear it; E or Enter
+// keeps it, Q or Escape puts back what was there (a click beside a list does too; beside the colors or a text it keeps what is there).
 // A list hangs under its row, inside the page, in the manner of a Far dropdown: it covers rows of that page and
 // nothing else. Up and down, page up and down.
 // A list whose choices have pictures (crosshairs, hitmarker line ends, outfits, hats) shows the pictures, up to seven in a row,
 // with the name of the one the cursor is on in its frame. The colors: 24 in three rows, the keys to pick, a hex value
 // typed for any other color, R for the default.
-// The pictures and the colors are a window of their own. Clicked open, it is at the bottom right of the mouse, as the
+// The pictures, the colors and the text are windows of their own. Clicked open, it is at the bottom right of the mouse, as the
 // picker of KovaaK's is; opened with a key, beside the menu, level with its row. It can be dragged by its frame. It
 // may be over the game, so it has the shadow of a dialog in Far.
 using System;
@@ -29,7 +29,7 @@ namespace Monolith
             public bool Out { get { return Grid || Palette || Text; } }   // a window of its own: the pictures, the colors, a text
             public bool Keeps { get { return Palette || Text; } }   // a click beside it keeps what it has
             public bool Placed, Moving; public Vector2 At, Grab;   // that window: where it is, once opened; held by the frame, and where on it
-            public string Typed = ""; public bool Editing;   // the hex value, or the text, as typed so far; Editing: it was clicked
+            public string Typed = ""; public bool Editing;   // the hex value, or the text, as typed so far; Editing: the hex value was clicked or started with a digit
             public bool Free, Dragging;        // the view was scrolled away from the cursor (wheel, scroll bar); the scroll bar is held
             public Rect R; public int Shown;
             // A long list is searched as the menu is: / starts it, and the list then holds only the names with what is
@@ -98,7 +98,7 @@ namespace Monolith
             p.Top = 0; p.Free = false; _listFor = null; _gridFor = null;
         }
 
-        // clicked open, the pictures and the colors are at the bottom right of the mouse
+        // clicked open, the pictures, the colors and the text are at the bottom right of the mouse
         private void Open(Pop p)
         {
             if (p.Out && _clicking) { p.At = Event.current.mousePosition; p.Placed = true; }
@@ -140,7 +140,6 @@ namespace Monolith
         private void PopClose(bool keep)
         {
             Pop p = _pop; _pop = null;
-            if (p == null) return;
             if (keep && p.Text) SetTyped(p.Row, p.Typed);
             if (!keep) { try { if (!Equals(p.Row.Entry.BoxedValue, p.Was)) p.Row.Entry.BoxedValue = p.Was; } catch (Exception e) { Warn("closing a list", e); } }
             _modeFrame = Time.frameCount;
@@ -239,7 +238,7 @@ namespace Monolith
         }
 
         // Where a dropdown is. Its frame is half a cell inside p.R and what it holds a cell inside the frame, from the
-        // row after p.R's first; the pictures and the colors are GridPad inside the frame. False when the row is no longer on the page.
+        // row after p.R's first; the pictures, the colors and the text are GridPad inside the frame. False when the row is no longer on the page.
         private bool PopLay(Pop p)
         {
             MenuPage page = Current();
@@ -250,7 +249,7 @@ namespace Monolith
             {
                 // the hex row half a row under the colors
                 if (p.Palette) { p.Shown = PaletteRows + 1; w = PaletteCols * SwatchW + 2f * GridPad + _cw; h = (p.Shown + 1) * _ch + 2f * GridPad + Px(0.5f * _ch); }
-                else if (p.Text) { p.Shown = TextRows; w = TextCols * _cw + 2f * GridPad + _cw; h = (TextRows + 1) * _ch + 2f * GridPad; }
+                else if (p.Text) { w = TextCols * _cw + 2f * GridPad + _cw; h = (TextRows + 1) * _ch + 2f * GridPad; }
                 else
                 {
                     // a few more than one row holds: two even rows (the hitmarkers: the solid ones under the others)
@@ -316,7 +315,7 @@ namespace Monolith
             return col < 0 || col >= across || row < 0 || row >= rows || i >= p.Values.Length ? -1 : i;
         }
 
-        // the scroll bar of a long list: one cell wide on its right frame, over its rows
+        // the scroll bar of a long list: on its right frame, over its rows
         private Rect PopBar(Pop p) { return new Rect(BarX(p.R.xMax - _cw * 0.5f), PopTop(p), _cw * BarW, p.Shown * PopRowH(p)); }
 
         // the list shows from where the mouse is on its scroll bar
@@ -389,8 +388,8 @@ namespace Monolith
             else HexText(f, -p.Typed.Length - 2, Typing(p.Typed, false));
         }
 
-        // Text in the hex row, so many cells from its left end, or from its right end when below 0. Not with Line,
-        // which cuts at the edge of the menu's window: the colors may be beside it.
+        // Text in the hex row or the text window, so many cells from its left end, or from its right end when below 0. Not with Line,
+        // which cuts at the edge of the menu's window: these windows may be beside it.
         private void HexText(Rect f, int cell, string rich)
         {
             float x = cell < 0 ? f.xMax + cell * _cw : f.x + cell * _cw;
@@ -480,8 +479,8 @@ namespace Monolith
             bool bar = !p.Palette && n > p.Shown;
             // a list follows the mouse, as Far's menus do
             if (mouseMoved && !p.Palette && !p.Dragging && !p.Moving && !(bar && PopBar(p).Contains(mouse))) { int at = PopAt(mouse); if (at >= 0) PopMove(at); }
-            // Filled a shade lighter than the page, with half a cell of room around its frame. The pictures and the
-            // colors are not in the panel: they have the double frame of one, and the shadow of a dialog in Far, two
+            // Filled a shade lighter than the page, with half a cell of room around its frame. The pictures, the
+            // colors and the text are not in the panel: they have the double frame of one, and the shadow of a dialog in Far, two
             // cells to the right and a row down
             if (p.Out) Fill(new Rect(p.R.x + 2f * _cw, p.R.y + _ch, p.R.width, p.R.height), Shadow);
             Fill(p.R, Drop);
@@ -531,10 +530,10 @@ namespace Monolith
             if (p.Typed != _textOf) { _textOf = p.Typed; _textLines = p.Typed.Length > 0 ? Wrap(p.Typed, TextCols - 1, EditMax) : new[] { "" }; }   // (a cell for the cursor)
             int last = _textLines.Length - 1, top = Mathf.Max(0, last + 1 - TextRows);
             for (int i = top; i <= last; i++)
-                HexText(new Rect(PopLeft(p), PopTop(p) + (i - top) * _ch, TextCols * _cw, _ch), 0, i == last ? Typing(_textLines[i], false) : Rich(Val, Esc(_textLines[i])));
+                HexText(new Rect(PopLeft(p), PopTop(p) + (i - top) * _ch, TextCols * _cw, _ch), 0, i == last ? Typing(_textLines[i], false) : Rich(Val, _textLines[i]));
         }
 
-        // what is typed in a list, in the bottom line of its frame, as the search of the menu shows it in the title
+        // what is typed in a list, in the bottom line of its frame
         private void FindFooter(Pop p)
         {
             string q = Fit(p.Query, (int)(p.R.width / _cw) - 14), head = Lang.T("search: ");

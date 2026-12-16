@@ -2,7 +2,7 @@
 # check: 'nav' category name (16 cells) | 'L<n>' a row name that has n cells | 'tip' a row's help under the page
 # (what is in the way of a grey row comes before it, else its default after it) | 'info' a page's help | 'W<n>' at most n cells | '' not checked (a part that is put together with others).
 # Row names: a page has 56 cells.
-# Of those a control takes 21, so a name beside one has 35 (33 when it is indented).
+# Of those a control takes 21, so a name beside one has 35.
 T = [
 # ---- categories and pages
 ('Crosshair', 'Прицел', 'nav'), ('Viewmodel', 'Вьюмодель', 'nav'), ('Camera', 'Камера', 'nav'), ('HUD', 'HUD', 'nav'),
@@ -63,8 +63,6 @@ T = [
 ('Left-handed', 'Оружие в левой руке', 'L35'), ('Hide arms', 'Скрыть руки', 'L35'), ('Hide viewmodel', 'Скрыть вьюмодель', 'L35'), ('No weapon or arms on screen.', 'Без оружия и рук на экране.', 'tip'),
 ('Weapon', 'Оружие', 'L30'),
 ('add a weapon', 'добавить оружие', 'W24'), ('none', 'нет', 'W16'), ('None', 'Нет', 'W15'), ('weapons: ', 'оружий: ', 'W12'),
-# ---- headings
-
 # ---- camera
 ('No tilt', 'Без наклона', 'L35'), ('When you strafe, slide or turn.', 'При стрейфе, подкате и повороте.', 'tip'),
 ('No landing shake', 'Без тряски при приземлении', 'L35'), ('No jump shake', 'Без тряски при прыжке', 'L35'),
@@ -216,10 +214,11 @@ BARS = [
  [('WS','move'),('AD','set'),('E','open'),('Q','back'),('R','reset'),('/','search'),('Esc','close')],
  [('WS','move'),('AD','set'),('E','open'),('Q','back'),('R','remove'),('/','search'),('Esc','close')],
  [('WASD','move'),('E','select'),('Q','cancel'),('R','reset'),('0-9','hex value')],
- [('WS','move'),('E','select'),('Q','cancel')],
- [('WASD','move'),('E','select'),('Q','cancel')],
+ [('WS','move'),('E','select'),('Q','cancel'),('/','search')],
+ [('WASD','move'),('E','select'),('Q','cancel'),('/','search')],
  [('Key','press one'),('Enter','none'),('Esc','cancel')],
  [('Key','press one'),('Esc','cancel')],
  [('Enter','ok'),('Backspace','delete'),('Esc','cancel')],
  [('type','to search'),('Enter','open'),('Esc','leave search')],
+ [('type','to search'),('Enter','select'),('Esc','leave search')],
 ]

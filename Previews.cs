@@ -1,6 +1,6 @@
 // MONOLITH - the pictures a dropdown shows for its choices: crosshairs, hitmarker line ends, outfits, hats. Dorsth was here.
 //
-// Drawn only while that dropdown is open. Each one uses what the game or the mod itself uses, not a copy made for the
+// Drawn only while that dropdown is open (the hitmarker in the middle of the screen: while one of its rows is in hand). Each one uses what the game or the mod itself uses, not a copy made for the
 // menu: the crosshair's own picture, the hitmarker the mod draws for your settings, the wardrobe pictures the game has
 // for its outfits and hats.
 using System;

@@ -3,11 +3,11 @@
 // The menu is laid out by what a setting does, not by which mod it belongs to: the mods' names are not in it.
 // Rules it is written by:
 //  * One setting, one row, named for what it does. Rows are merged only where one switch is clearer than several.
-//  * A row that has no effect right now is not shown (the hitmarker's style while hitmarkers are hidden).
+//  * A row that has no effect right now is grey and says why (the hitmarker's style while hitmarkers are hidden).
 //  * A page has all its settings on it, under headings, as the settings of Quake Live, KovaaK's and the game have.
 //    A page under a page is only for a list of things: your weapons, your saved configs, your other mods.
 //  * The line under the page says what the row does, short. A mod's own long description is cut to its first
-//    sentence; where that is still not plain, the row has a line of its own here.
+//    sentences; where that is still not plain, the row has a line of its own here.
 // A setting is looked up by the mod's id, its section and its name, so a mod that is missing or has renamed a
 // setting costs one row and a line in the log, never an error.
 using System;
@@ -88,12 +88,12 @@ namespace Monolith
         }
 
         /// <summary>One switch for several: on sets every part on, off every part off.</summary>
-        public MenuPage All(string label, string info, Func<string> needs, params ConfigEntryBase[] parts)
+        public MenuPage All(string label, string info, params ConfigEntryBase[] parts)
         {
             var have = new List<ConfigEntryBase>();
             foreach (ConfigEntryBase p in parts) if (p != null && p.SettingType == typeof(bool)) have.Add(p);
-            if (have.Count == 1) return Set(label, have[0], needs, info);
-            if (have.Count > 1) Rows.Add(new MenuRow { Kind = RowKind.Group, Label = label, Info = info, Parts = have.ToArray(), Needs = needs });
+            if (have.Count == 1) return Set(label, have[0], null, info);
+            if (have.Count > 1) Rows.Add(new MenuRow { Kind = RowKind.Group, Label = label, Info = info, Parts = have.ToArray() });
             return this;
         }
 
@@ -111,7 +111,7 @@ namespace Monolith
 
         public MenuPage Go(MenuPage to, Func<string> dyn = null, Func<string> needs = null)
         {
-            if (to != null && to.Rows.Count > 0) Rows.Add(new MenuRow { Kind = RowKind.Link, Label = to.Path[to.Path.Length - 1], To = to, Dyn = dyn, Info = to.Info, Needs = needs });
+            if (to != null && to.Rows.Count > 0) Rows.Add(new MenuRow { Kind = RowKind.Link, Label = to.Path[to.Path.Length - 1], To = to, Dyn = dyn, Needs = needs });
             return this;
         }
     }
@@ -211,7 +211,7 @@ namespace Monolith
                     if (d != null) said = d.GetValue(null) as Dictionary<string, string>;
                 }
             }
-            catch (Exception e) { if (BundlePlugin.Log != null) BundlePlugin.Log.LogWarning("Mods: Mod Menu's hidden settings not read: " + e.Message); }
+            catch (Exception e) { BundlePlugin.Log.LogWarning("Mods: Mod Menu's hidden settings not read: " + e.Message); }
 
             var list = new List<KeyValuePair<string, PluginInfo>>();
             var about = new Dictionary<PluginInfo, string>();
@@ -255,8 +255,7 @@ namespace Monolith
         }
 
         // A class of Mod Menu (kestrel's, or MONOLITH's stand-in for it), looked up in Mod Menu's own dll. By name alone
-        // (AccessTools.TypeByName) every class of every loaded dll is gone through: 30 ms each time, in the frame the
-        // menu first opens.
+        // (AccessTools.TypeByName) every class of every loaded dll is gone through: 30 ms each time.
         private static Type ModMenuType(string name) { return ModMenuPlugin()?.Assembly.GetType(name); }
 
         private static Type ModMenuPlugin()
@@ -302,7 +301,7 @@ namespace Monolith
                     mod.Rows.Add(row);
                 }
             }
-            catch (Exception e) { if (BundlePlugin.Log != null) BundlePlugin.Log.LogWarning("Mods: the page " + guid + " made with Mod Menu could not be shown: " + (e.InnerException ?? e).Message); }
+            catch (Exception e) { BundlePlugin.Log.LogWarning("Mods: the page " + guid + " made with Mod Menu could not be shown: " + (e.InnerException ?? e).Message); }
         }
 
         private static MenuRow Row(string guid, int n, string kind, Dictionary<string, object> r)
@@ -342,7 +341,7 @@ namespace Monolith
                 {
                     Action<object> w;
                     if (_syncing || a == null || !Write.TryGetValue(a.ChangedSetting, out w)) return;
-                    try { w(a.ChangedSetting.BoxedValue); } catch (Exception e) { if (BundlePlugin.Log != null) BundlePlugin.Log.LogWarning("Mods: " + e.Message); }
+                    try { w(a.ChangedSetting.BoxedValue); } catch (Exception e) { BundlePlugin.Log.LogWarning("Mods: " + e.Message); }
                 };
             }
             object now = To(Safe(get), shown) ?? (shown.IsValueType ? Activator.CreateInstance(shown) : shown == typeof(string) ? "" : null);
@@ -566,13 +565,13 @@ namespace Monolith
                  .Set("Killfeed icons", feed, null, "Kills show the weapon as an icon.")
                  .Set("Icon color", E(Feed, "General", "IconColor"), Unless(() => On(feed), "Killfeed icons is off."), "")
                  .Head("Prompts")
-                 .All("Hide prompts", "On weapons, doors and buttons.", null, noPick, noUse)
+                 .All("Hide prompts", "On weapons, doors and buttons.", noPick, noUse)
                  .Set("Hide the key in a prompt", E(Tweaks, "Interaction", "Hide Key Prompt"), some, "The [F] after a prompt.", covered: true)
                  .Set("Color", E(Tweaks, "Interaction", "Prompt Color"), some, "")
                  .Pct("Size", E(Tweaks, "Interaction", "Prompt Scale"), some, "")
                  .Set("Left / right", E(Tweaks, "Interaction", "Prompt X Offset"), some, "")
                  .Set("Down / up", E(Tweaks, "Interaction", "Prompt Y Offset"), some, "");
-                if (p.Rows.Count > 2) cats.Add(p);
+                cats.Add(p);
             }
 
             // ---------------------------------------------------------------- effects
@@ -682,7 +681,7 @@ namespace Monolith
                  .Set("Auto GG", gg, null, "Says your message when a match ends.")
                  .Set("GG message", E(Tweaks, "Menus", "GG Message"), Unless(() => On(gg), "Auto GG is off."), "")
                  .Set("Join message", E(Tweaks, "Menus", "Join Message"), null, "What everyone sees when you join. {name} is your name.");
-                if (p.Rows.Count > 3) cats.Add(p);
+                cats.Add(p);
             }
 
             // ---------------------------------------------------------------- performance
@@ -701,7 +700,7 @@ namespace Monolith
                 if (p.Rows.Count > 3) cats.Add(p);
             }
 
-            try { cats.Add(Profiles.Page()); } catch (Exception e) { if (BundlePlugin.Log != null) BundlePlugin.Log.LogWarning("Profiles: " + e.Message); }
+            try { cats.Add(Profiles.Page()); } catch (Exception e) { BundlePlugin.Log.LogWarning("Profiles: " + e.Message); }
 
             // ---------------------------------------------------------------- general
             {
@@ -724,14 +723,14 @@ namespace Monolith
                 p.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "No blood", Dyn = () => "scream", Info = "Originally made by scream." });
                 p.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Score bans", Dyn = () => "balu", Info = "From AutoScoreBan." });
                 p.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Lobby browser", Dyn = () => "balu", Info = "From MatchFilter." });
-                if (p.Rows.Count > 3) cats.Add(p);
+                cats.Add(p);
             }
 
             // last in the list: not part of MONOLITH, only a place to set the other mods you have. Not with kestrel's own
             // Mod Menu installed: the other mods are set there, with everything their makers built for it.
-            try { MenuPage m = RealModMenu() ? null : OtherMods(); if (m != null) cats.Add(m); } catch (Exception e) { if (BundlePlugin.Log != null) BundlePlugin.Log.LogWarning("Other mods: " + e.Message); }
+            try { MenuPage m = RealModMenu() ? null : OtherMods(); if (m != null) cats.Add(m); } catch (Exception e) { BundlePlugin.Log.LogWarning("Other mods: " + e.Message); }
 
-            if (Missing.Count > 0 && BundlePlugin.Log != null)
+            if (Missing.Count > 0)
                 BundlePlugin.Log.LogInfo("Menu: " + Missing.Count + " settings it has a row for were not found (a mod not loaded or renamed): " + string.Join("; ", Missing.ToArray()));
             return cats;
         }

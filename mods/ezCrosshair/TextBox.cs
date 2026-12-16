@@ -3,7 +3,6 @@
 using System;
 using TMPro;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace EzCrosshair
@@ -23,12 +22,6 @@ namespace EzCrosshair
         // the field that had the focus last, so a page built again can give it back
         private static string focusKey;
         private static int focusCaret, focusFrame = -10;
-
-        // the wheel over the field scrolls the page, like anywhere else on it
-        public override void OnScroll(PointerEventData e)
-        {
-            if (transform.parent != null) ExecuteEvents.ExecuteHierarchy(transform.parent.gameObject, e, ExecuteEvents.scrollHandler);
-        }
 
         // The cursor: solid while you type or move it, blinking at the usual Windows pace once you stop.
         private string blinkText;

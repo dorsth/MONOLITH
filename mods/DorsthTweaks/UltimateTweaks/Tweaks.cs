@@ -196,7 +196,7 @@ namespace UltimateTweaks
             if (dollRoot == null && full && searchDoll) { searchDoll = false; var host = GameObject.Find("HostGameCamera"); if (host != null) { var p = host.transform.Find("Preview"); dollRoot = p != null ? p.gameObject : null; dollCams = dollRoot != null ? host.transform.root.GetComponentsInChildren<Camera>(true) : null; } }
             if (dollRoot == null) return;
             bool drawn = false;
-            if (TweaksPlugin.InMenu || dollCams == null) drawn = true;
+            if (TweaksPlugin.InMenu) drawn = true;
             else foreach (var c in dollCams) if (c && c.isActiveAndEnabled) { drawn = true; break; }
             bool wantIdle = TweaksPlugin.On && !drawn;
             if (wantIdle && !dollIdle)
@@ -270,7 +270,7 @@ namespace UltimateTweaks
             if (!ReferenceEquals(first, null) && first == null)
             {
                 if (setFirst == null) setFirst = AccessTools.Method(typeof(FishNet.Connection.NetworkConnection), "SetFirstObject", Type.EmptyTypes);
-                if (setFirst != null && setFirst.GetParameters().Length == 0) setFirst.Invoke(c, null);
+                if (setFirst != null) setFirst.Invoke(c, null);
             }
         }
         static readonly List<int> goneIds = new List<int>();
@@ -913,7 +913,7 @@ namespace UltimateTweaks
         static object svPlugin; static FieldInfo svFlag, svUnlock;
         static bool SvRefreshPre()
         {
-            if (!TweaksPlugin.On || svFlag == null) return true;
+            if (!TweaksPlugin.On) return true;
             try
             {
                 var u = svPlugin as UnityEngine.Object; if (u == null) return true;     // gone: let it search as before
@@ -987,7 +987,6 @@ namespace UltimateTweaks
         }
         static void SvGuiPost(MonoBehaviour __instance)
         {
-            if (svVisible == null) return;
             try
             {
                 bool wantOff = TweaksPlugin.On && !svVisible(__instance);
@@ -1005,7 +1004,7 @@ namespace UltimateTweaks
         // ---- OtherArcsAtScreenRate (state; the test itself is at the top of TrickLinePre)
         static readonly Dictionary<int, Weapon> arcWeapon = new Dictionary<int, Weapon>();
         static readonly Dictionary<int, float> arcNext = new Dictionary<int, float>();
-        static float arcStep = 1f / 240f;
+        static float arcStep;
 
         // ---- FovTweensNoPileUp. FirstPersonController.HandleCameraController calls ChangeFOV -> playerCamera.DOFieldOfView(fov, speed)
         // on every frame on which the camera's field of view is not yet the wanted one. Each call starts a new tween; the earlier ones
@@ -1074,7 +1073,7 @@ namespace UltimateTweaks
         static System.Collections.IEnumerator GunScanInCountdown()
         {
             yield return new WaitForSecondsRealtime(0.6f);
-            if (!TweaksPlugin.On || gsScan == null || gsDoneThisTake || LocalCanMove()) yield break;
+            if (!TweaksPlugin.On || gsDoneThisTake || LocalCanMove()) yield break;
             if (OwnScan()) gsDoneThisTake = true;
         }
         // GunSounds' search, told apart from one it starts from a sound
@@ -1085,7 +1084,7 @@ namespace UltimateTweaks
         }
         static void GunScanAtCountdown()
         {
-            if (!TweaksPlugin.On || gsScan == null) return;
+            if (!TweaksPlugin.On) return;
             if (gsDoneThisTake) { gsDoneThisTake = false; return; }
             OwnScan();
         }
@@ -1292,12 +1291,12 @@ namespace UltimateTweaks
         }
         // Steam's own two calls are patched, so every caller is covered (the game's voice key, and the recorder restarting the microphone
         // by itself). On the helper thread the call goes through to Steam; from anywhere else it is handed to the helper thread.
-        static bool VoiceStartPre() { if (!TweaksPlugin.On || voiceStart == null || System.Threading.Thread.CurrentThread == voiceThread) return true; VoiceDo(voiceStart); return false; }
-        static bool VoiceStopPre() { if (!TweaksPlugin.On || voiceStop == null || System.Threading.Thread.CurrentThread == voiceThread) return true; VoiceDo(voiceStop); return false; }
+        static bool VoiceStartPre() { if (!TweaksPlugin.On || System.Threading.Thread.CurrentThread == voiceThread) return true; VoiceDo(voiceStart); return false; }
+        static bool VoiceStopPre() { if (!TweaksPlugin.On || System.Threading.Thread.CurrentThread == voiceThread) return true; VoiceDo(voiceStop); return false; }
 
         // ---- PreCompile: the game's code is compiled to machine code method by method, each one the first time it runs. The first shot
         // with a weapon type runs a lot of code for the first time, and the frame waits for the compiler (13 to 30 ms measured).
-        // A helper thread compiles everything shortly after the game starts instead. Nothing is run, only compiled.
+        // A helper thread compiles everything shortly after the game starts instead. Only compiled: all that runs is start-up code that is harmless or listed by name (below).
         static readonly string[] PreAssemblies = { "Assembly-CSharp", "Assembly-CSharp-firstpass", "FishNet.Runtime", "Heathen.Steamworks", "Heathen.Core", "DOTween", "ch.sycoforge.Decal", "LambdaTheDev.NetworkAudioSync", "LambdaTheDev.NetworkAudioSync.FishNet",
             /* the grenade and launcher physics, and the network library's helpers */ "Heathen.PhysKit", "GameKit.Dependencies", "GameKit.Utilities" };
         static bool preStarted;
@@ -1356,7 +1355,7 @@ namespace UltimateTweaks
                 var init = t.TypeInitializer; if (init == null) return true;
                 var body = init.GetMethodBody(); if (body == null || body.ExceptionHandlingClauses.Count > 0) return false;
                 byte[] il = body.GetILAsByteArray(); if (il == null) return false;
-                var mod = t.Module; Type[] ta = t.IsGenericType ? t.GetGenericArguments() : null;
+                var mod = t.Module;
                 bool holder = t.Name == "<>c";
                 int i = 0;
                 while (i < il.Length)
@@ -1373,7 +1372,7 @@ namespace UltimateTweaks
                         case OperandType.InlineSwitch: { int n = BitConverter.ToInt32(il, i); i += 4 + 4 * n; break; }
                         case OperandType.InlineMethod:
                         {
-                            var mb = mod.ResolveMethod(BitConverter.ToInt32(il, i), ta, null); i += 4;
+                            var mb = mod.ResolveMethod(BitConverter.ToInt32(il, i)); i += 4;
                             var dt = mb.DeclaringType;
                             if (BaseLib(dt)) break;
                             if (holder && dt == t && mb.IsConstructor && !mb.IsStatic) break;
@@ -1381,7 +1380,7 @@ namespace UltimateTweaks
                         }
                         case OperandType.InlineField:
                         {
-                            var fi = mod.ResolveField(BitConverter.ToInt32(il, i), ta, null); i += 4;
+                            var fi = mod.ResolveField(BitConverter.ToInt32(il, i)); i += 4;
                             if (fi.DeclaringType == t || BaseLib(fi.DeclaringType)) break;
                             return false;
                         }

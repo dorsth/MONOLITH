@@ -81,8 +81,7 @@ namespace NoGore
         /// <summary>
         /// Settings of earlier versions, from the file as it was. Up to 1.3.9 Hide Bodies and No Blood were group switches:
         /// on covered every switch under them; off, each one decided. Before that, up to 1.1.1 there were two switches
-        /// (NoRagdoll, NoBlood), 1.2.0 had blood in two (NoBloodParticles, NoBloodTextures), and a first 1.3.0 had one switch
-        /// for hit and death blood together. Hide Dropped Hats was Hide Hats until 1.3.2. What they were set to carries
+        /// (NoRagdoll, NoBlood). Hide Dropped Hats was Hide Hats until 1.3.2. What they were set to carries
         /// over, and their lines leave the settings file.
         /// </summary>
         private void CarryOld(Dictionary<ConfigDefinition, string> was)
@@ -96,14 +95,7 @@ namespace NoGore
             bool? hats = old("Bodies", "Hide Hats");
             group(old("Bodies", "Hide Bodies") ?? (old("NoRagdoll", "Enabled") == false ? false : (bool?)null), new[] { HideRagdolls, HideHats });
             if (hats != null && old("Bodies", "Hide Bodies") != true) HideHats.Value = hats.Value;
-            bool? spray = old("NoBloodParticles", "Enabled"), stains = old("NoBloodTextures", "Enabled");
-            if (spray != null || stains != null)
-            {
-                NoHitBlood.Value = NoDeathBlood.Value = spray ?? true;
-                NoBloodStains.Value = stains ?? true;
-            }
-            else group(old("Blood", "No Blood") ?? (old("NoBlood", "Enabled") == false ? false : (bool?)null), new[] { NoHitBlood, NoDeathBlood, NoBloodStains });
-            if (old("Blood", "No Blood Spray") == true) NoHitBlood.Value = NoDeathBlood.Value = true;
+            group(old("Blood", "No Blood") ?? (old("NoBlood", "Enabled") == false ? false : (bool?)null), new[] { NoHitBlood, NoDeathBlood, NoBloodStains });
             var left = Orphans();
             if (left.Count == 0) return;
             left.Clear();
@@ -374,7 +366,7 @@ namespace NoGore
             attempt(() => SwapOnSpawn(harmony, NoGorePlugin.Rpc(typeof(PhysicsGrenade), "HandleExplosion"), typeof(PhysicsGrenade), new[] { "bloodSplatter" }));
             attempt(() => SwapOnSpawn(harmony, NoGorePlugin.Method(typeof(PhysicsProp), "Start"), typeof(PhysicsProp), new[] { "bloodImpact" }));
 
-            if (missing.Count > 0) NoGorePlugin.Log.LogWarning("NoBlood skipped what's not in this game version: " + string.Join("; ", missing.ToArray()));
+            if (missing.Count > 0) NoGorePlugin.Log.LogWarning("Blood: skipped what's not in this game version: " + string.Join("; ", missing.ToArray()));
         }
 
         private static void SwapOnSpawn(Harmony harmony, MethodInfo method, Type type, string[] fields)

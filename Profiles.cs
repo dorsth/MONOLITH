@@ -42,8 +42,8 @@ namespace Monolith
         private static readonly uint Recoil = IdOf("dorsth.straftat.cameratweaks", "Camera", "NoRecoilRecovery"), OldRecoil = IdOf("dorsth.straftat.cameratweaks", "Camera", "BetterRecoil"), SprintFov = IdOf("dorsth.straftat.cameratweaks", "Camera", "SprintFovIncrease"),
             SlideFov = IdOf("dorsth.straftat.cameratweaks", "Camera", "SlideFovIncrease"), SprintSlideFov = IdOf("dorsth.straftat.cameratweaks", "Camera", "SprintSlideFovIncrease");
         private static readonly uint[] AlwaysNamed = { Recoil, SprintFov, SlideFov, SprintSlideFov };
-        // Hitmarkers that stay still were a switch of their own before 2.7.1. Since then that is Animation at 0.
         private static readonly uint SameHeadPop = IdOf("dorsth.straftat.dorsthtweaks", "HUD", "Same Headshot Animation");
+        // Hitmarkers that stay still were a switch of their own before 2.7.1. Since then that is Animation at 0.
         private static readonly uint StillHitmarkers = IdOf("dorsth.straftat.dorsthtweaks", "HUD", "Static Hitmarkers"), HitmarkerPop = IdOf("dorsth.straftat.dorsthtweaks", "HUD", "Hitmarker Animation"),
             HitmarkerEnds = IdOf("dorsth.straftat.dorsthtweaks", "HUD", "Hitmarker Shape"), HitmarkerWidth = IdOf("dorsth.straftat.dorsthtweaks", "HUD", "Hitmarker Width");
 
@@ -70,9 +70,7 @@ namespace Monolith
             if (p.Values.TryGetValue(StillHitmarkers, out still)) { p.Values.Remove(StillHitmarkers); if (still == "true") p.Values[HitmarkerPop] = "0"; }
             string ends, wide;
             p.Values.TryGetValue(HitmarkerEnds, out ends);
-            if (ends == "SpikedInward") p.Values[HitmarkerEnds] = "Spiked";
-            if (ends == "Needle") p.Values[HitmarkerEnds] = "Default";
-            if (ends == "Rounded" || ends == "Solid")
+            if (ends == "Rounded")
             {
                 System.Globalization.CultureInfo inv = System.Globalization.CultureInfo.InvariantCulture;
                 // a config names only what is not at its default, and Thickness is 1 there
@@ -298,7 +296,7 @@ namespace Monolith
         private static readonly string[] PresetNames = { "balu", "Dorsth", "vayknn", "SillyCitter69", "skipper" };
 
         // What each of them plays with, in the order of PresetNames. null: not named, so a mod's setting goes to its default
-        // and the game's own stays as it is. Sensitivity, keybinds, the hold or toggle switches, volumes and music are not in it.
+        // and the game's own stays as it is. Sensitivity, keybinds, the hold or toggle switches, the game's volumes and music are not in it.
         private static readonly string[,] Presets =
         {
             { "dorsth.straftat.cameratweaks", "Camera", "NoRecoilRecovery", "true", "true", "true", "true", "true" },
@@ -439,12 +437,12 @@ namespace Monolith
         internal static MenuPage Page()
         {
             Read();
-            if (_page == null) _page = new MenuPage(null, "Configs", "Save, load and share your settings.");
+            _page = new MenuPage(null, "Configs", "Save, load and share your settings.");
             Fill();
             return _page;
         }
 
-        // a row's action, then the page built again: the action may have added, renamed or taken away a config
+        // a row's action, then the page built again: the action may have added or taken away a config
         private static Func<string, string> ThenFill(Func<string, string> act) { return s => { string r = act(s); Fill(); return r; }; }
 
         private static void Fill()

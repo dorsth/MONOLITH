@@ -125,7 +125,7 @@ namespace ModMenu.Api
 {
     public static class ModMenuCustomisation
     {
-        // keyed by plugin guid (read by MONOLITH, same names as in Mod Menu)
+        // keyed by plugin guid (all but Icons read by MONOLITH, same names as in Mod Menu)
         internal static Dictionary<string, Action<OptionListContext>> Builders { get; } = new Dictionary<string, Action<OptionListContext>>();
         internal static Dictionary<string, Sprite> Icons { get; } = new Dictionary<string, Sprite>();
         internal static Dictionary<string, string> Descriptions { get; } = new Dictionary<string, string>();
@@ -304,9 +304,9 @@ namespace ModMenu.Behaviours.OptionList
         public event ItemHoverHandler OnItemHovered;
         public event ItemHoverHandler OnItemUnhovered;
 
-        /// <summary>MONOLITH calls these when its cursor comes onto or leaves the row.</summary>
         public void OnPointerEnter(UnityEngine.EventSystems.PointerEventData eventData) => OnItemHovered?.Invoke();
         public void OnPointerExit(UnityEngine.EventSystems.PointerEventData eventData) => OnItemUnhovered?.Invoke();
+        /// <summary>MONOLITH calls these when its cursor comes onto or leaves the row.</summary>
         internal void Hovered() => OnItemHovered?.Invoke();
         internal void Unhovered() => OnItemUnhovered?.Invoke();
     }

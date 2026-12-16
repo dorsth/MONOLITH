@@ -1,4 +1,4 @@
-// ViewmodelTweaks (was SwordStance) - a STRAFTAT mod (BepInEx 5). Up to 1.2.0 an add-on for Minimal Viewmodels Reborn by kestrel; from 2.0.0 it needs nothing else (see View.cs). Dorsth was here.
+// ViewmodelTweaks - a STRAFTAT mod (BepInEx 5). Dorsth was here.
 
 using System;
 using System.Collections.Generic;
@@ -39,7 +39,9 @@ namespace ViewmodelTweaks
         internal ConfigEntry<float> Fov, X, Y, Z;
         internal ConfigEntry<bool> NoArms;
         internal bool Used => Weapon.Value != ViewmodelTweaks.Weapon.None;
+#if !DORSTH_BUNDLE
         internal IEnumerable<ConfigEntryBase> Entries => new ConfigEntryBase[] { Weapon, Fov, X, Y, Z, NoArms };
+#endif
     }
 
     /// <summary>
@@ -83,7 +85,7 @@ namespace ViewmodelTweaks
         //     is sent to other players use the weapon where it really is.
         internal static ConfigEntry<bool> OneCamera;
 #if DORSTH_BUNDLE
-        // in MONOLITH the two are one switch ("Performance viewmodel"): with One Camera on, the loose effects are never drawn
+        // in MONOLITH the two are one switch ("Single camera viewmodel"): with One Camera on, the loose effects are never drawn
         private static bool HidesEffects { get { return true; } }
 #else
         internal static ConfigEntry<bool> HideEffects;
@@ -356,8 +358,7 @@ namespace ViewmodelTweaks
             if (!_oneOn) return;
             // made right now by one of your own weapon's effect methods (View.OwnFx): with "hide" on it is never drawn.
             // Its distance to your eye is no test for "yours": a long gun's muzzle is further away than a short one's.
-            m.Own = View.OwnFx > 0;
-            if (m.Own && HidesEffects) { HideNow(m.gameObject); return; }
+            if (View.OwnFx > 0 && HidesEffects) { HideNow(m.gameObject); return; }
             if (_bornCount < _born.Length) _born[_bornCount++] = m;
         }
 
@@ -458,7 +459,7 @@ namespace ViewmodelTweaks
                 go.GetComponentsInChildren(false, _rends);
                 bool onLayer = false;
                 for (int r = 0; r < _rends.Count; r++) if (((1 << _rends[r].gameObject.layer) & held) != 0) { onLayer = true; break; }
-                if (onLayer && HidesEffects && (m.Own || Mine(go.transform)))
+                if (onLayer && HidesEffects && Mine(go.transform))
                 {
                     // your own weapon's effect, with "hide" on: what only the second camera could draw is not drawn at all.
                     // The object, its light and its sounds stay as the game made them.
@@ -564,7 +565,7 @@ namespace ViewmodelTweaks
             {
                 Camera cam = _main;
                 float sx = 1f, sy = 1f, sz = 1f; Vector3 off = Vector3.zero;
-                if (!_oneOn || cam == null || !cam.isActiveAndEnabled || !Move(cam, out sx, out sy, out sz, out off))
+                if (cam == null || !cam.isActiveAndEnabled || !Move(cam, out sx, out sy, out sz, out off))
                 {
                     Array.Clear(_trails, 0, n); _trailCount = 0; _mapOk = false;
                     return;
@@ -769,7 +770,9 @@ namespace ViewmodelTweaks
                 else if (++_loopTries > 5) { _loopIn = false; _loopBroken = true; Log.LogWarning("One Camera: this mod's steps keep being taken out of Unity's frame loop. Your weapon is still drawn right, your arms can be the wrong size."); }
                 else LoopSet(true);
             }
+#if !DORSTH_BUNDLE
             Menu.Keep();
+#endif
             try
             {
                 // the window changed size: the weapon camera's picture is made for the new one
@@ -847,7 +850,6 @@ namespace ViewmodelTweaks
     internal sealed class OwnLoose : MonoBehaviour
     {
         internal ParticleSystem Root;
-        internal bool Own;
         private void Awake() { ViewmodelTweaksPlugin.LooseBorn(this); }
     }
 
