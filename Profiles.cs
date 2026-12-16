@@ -15,6 +15,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using BepInEx;
@@ -41,7 +42,24 @@ namespace Monolith
         // It was BetterRecoil until 2.9.5.
         private static readonly uint Recoil = IdOf("dorsth.straftat.cameratweaks", "Camera", "NoRecoilRecovery"), OldRecoil = IdOf("dorsth.straftat.cameratweaks", "Camera", "BetterRecoil"), SprintFov = IdOf("dorsth.straftat.cameratweaks", "Camera", "SprintFovIncrease"),
             SlideFov = IdOf("dorsth.straftat.cameratweaks", "Camera", "SlideFovIncrease"), SprintSlideFov = IdOf("dorsth.straftat.cameratweaks", "Camera", "SprintSlideFovIncrease");
-        private static readonly uint[] AlwaysNamed = { Recoil, SprintFov, SlideFov, SprintSlideFov };
+        // Hiding bodies and blood and the match stats are off by default since 2.11.0. Before, each of these groups was one
+        // switch, on by default and with its parts under it. A config names all the parts ever since.
+        private static readonly uint HideBodies = IdOf("dorsth.straftat.nogore", "Bodies", "Hide Bodies"), NoBlood = IdOf("dorsth.straftat.nogore", "Blood", "No Blood"), MatchStats = IdOf("dorsth.straftat.matchstats", "Match Stats", "Enabled");
+        private static readonly uint[] BodyParts = { IdOf("dorsth.straftat.nogore", "Bodies", "Hide Ragdolls"), IdOf("dorsth.straftat.nogore", "Bodies", "Hide Dropped Hats") },
+            BloodParts = { IdOf("dorsth.straftat.nogore", "Blood", "No Hit Blood"), IdOf("dorsth.straftat.nogore", "Blood", "No Death Blood"), IdOf("dorsth.straftat.nogore", "Blood", "No Blood Stains") },
+            StatParts = { IdOf("dorsth.straftat.matchstats", "Match Stats", "Round End Stats"), IdOf("dorsth.straftat.matchstats", "Match Stats", "Tab Stats"), IdOf("dorsth.straftat.matchstats", "Match Stats", "Match End Stats") };
+
+        // So are these three
+        private static readonly uint[] Steady = { IdOf("dorsth.straftat.cameratweaks", "Camera", "NoTilt"), IdOf("dorsth.straftat.cameratweaks", "Camera", "NoFallShake"), IdOf("dorsth.straftat.cameratweaks", "Camera", "NoJumpShake") };
+
+        private static void PartsBefore(Profile p, uint group, uint[] parts)
+        {
+            string all; bool on = !p.Values.TryGetValue(group, out all) || all == "true";
+            p.Values.Remove(group);
+            if (Array.TrueForAll(parts, p.Values.ContainsKey)) return;
+            foreach (uint part in parts) if (on || !p.Values.ContainsKey(part)) p.Values[part] = on ? "true" : "false";
+        }
+
         private static readonly uint SameHeadPop = IdOf("dorsth.straftat.dorsthtweaks", "HUD", "Same Headshot Animation");
         // Hitmarkers that stay still were a switch of their own before 2.7.1. Since then that is Animation at 0.
         private static readonly uint StillHitmarkers = IdOf("dorsth.straftat.dorsthtweaks", "HUD", "Static Hitmarkers"), HitmarkerPop = IdOf("dorsth.straftat.dorsthtweaks", "HUD", "Hitmarker Animation"),
@@ -49,6 +67,10 @@ namespace Monolith
 
         // The crosshair size was Scale until 2.9.5, where 1 was what Size 100 is now.
         private static readonly uint CrossScale = IdOf("dorsth.straftat.ezcrosshair", "Crosshair", "Scale"), CrossSize = IdOf("dorsth.straftat.ezcrosshair", "Crosshair", "Size");
+        // The crosshair was "dot" by default until 2.11.0, and off with a switch of its own. A config names it ever since.
+        private static readonly uint CrossPick = IdOf("dorsth.straftat.ezcrosshair", "Crosshair", "Crosshair"), CrossOn = IdOf("dorsth.straftat.ezcrosshair", "Crosshair", "Enabled");
+        // what a config names even at its default
+        private static readonly HashSet<uint> AlwaysNamed = new HashSet<uint>(new[] { Recoil, SprintFov, SlideFov, SprintSlideFov, CrossPick }.Concat(BodyParts).Concat(BloodParts).Concat(StatParts).Concat(Steady));
         // The head hit sound could be Same as Hit, and the melee kill sound Same as Kill, until 2.9.5. Since then that is
         // the hit or kill sound itself.
         private static readonly uint HitSound = IdOf("dorsth.straftat.combatsounds", "Sounds", "Hit Sound"), HeadHitSound = IdOf("dorsth.straftat.combatsounds", "Sounds", "Head Hit Sound"),
@@ -56,6 +78,11 @@ namespace Monolith
 
         private static void AsBefore(Profile p)
         {
+            PartsBefore(p, HideBodies, BodyParts); PartsBefore(p, NoBlood, BloodParts); PartsBefore(p, MatchStats, StatParts);
+            foreach (uint id in Steady) if (!p.Values.ContainsKey(id)) p.Values[id] = "true";
+            string cross;
+            if (p.Values.TryGetValue(CrossOn, out cross)) { p.Values.Remove(CrossOn); if (cross == "false") p.Values[CrossPick] = EzCrosshair.Custom.Game; }
+            if (!p.Values.ContainsKey(CrossPick)) p.Values[CrossPick] = EzCrosshair.EzCrosshairPlugin.Names[0];
             string still, scale, head, hit, melee, kill; float f;
             if (p.Values.TryGetValue(HeadHitSound, out head) && head == "Same as Hit")
                 p.Values[HeadHitSound] = p.Values.TryGetValue(HitSound, out hit) ? hit : "Default";
@@ -112,7 +139,7 @@ namespace Monolith
                     uint id = IdOf(mod, d.Section, d.Key);
                     if (!seen.Add(id)) continue;
                     bool key = d.Section == "Keys" || e.SettingType == typeof(KeyCode) || e.SettingType == typeof(KeyboardShortcut);
-                    list.Add(new Item { Id = id, Entry = e, Key = key, Control = mod == Sens, Game = mod == Sens || ReferenceEquals(e, Players.EnemyOutline) || ReferenceEquals(e, Players.TeamOutline) || MenuLayout.IsLobby(mod, e), Named = Array.IndexOf(AlwaysNamed, id) >= 0 });
+                    list.Add(new Item { Id = id, Entry = e, Key = key, Control = mod == Sens, Game = mod == Sens || ReferenceEquals(e, Players.EnemyOutline) || ReferenceEquals(e, Players.TeamOutline) || MenuLayout.IsLobby(mod, e), Named = AlwaysNamed.Contains(id) });
                 }
             }
             return list;
@@ -303,6 +330,9 @@ namespace Monolith
             { "dorsth.straftat.cameratweaks", "Camera", "SprintFovIncrease", "0", "0", "0", "10", "0" },
             { "dorsth.straftat.cameratweaks", "Camera", "SlideFovIncrease", "0", "0", "0", "8", "0" },
             { "dorsth.straftat.cameratweaks", "Camera", "SprintSlideFovIncrease", "0", "0", "0", "10", "0" },
+            { "dorsth.straftat.cameratweaks", "Camera", "NoTilt", "true", "true", "true", "true", "true" },
+            { "dorsth.straftat.cameratweaks", "Camera", "NoFallShake", "true", "true", "true", "true", "true" },
+            { "dorsth.straftat.cameratweaks", "Camera", "NoJumpShake", "true", "true", "true", "true", "true" },
             { "dorsth.straftat.cameratweaks", "Camera", "NoVaultShake", "true", null, "true", "true", "true" },
             { "dorsth.straftat.viewmodeltweaks", "Viewmodel", "One Camera", "false", "true", "true", "true", "true" },
             { "dorsth.straftat.viewmodeltweaks", "Viewmodel", "Viewmodel FOV", "90", "80", "103", "80", "103" },
@@ -347,7 +377,7 @@ namespace Monolith
             { GameConfig.Mod, GameConfig.Settings, "CrosshairSize", null, "0.6", "0.6", "0.5", "0.38" },
             { GameConfig.Mod, GameConfig.Settings, "CrosshairTintColor", null, "FF0000FF", "FF0000FF", "FFFFFFFF", "FFFFFFFF" },
             { GameConfig.Mod, GameConfig.Settings, "OutlineWidthMultiplier", null, null, "1", "1", "1" },
-            { "dorsth.straftat.ezcrosshair", "Crosshair", "Crosshair", "plus", "plus", null, "dark diamond", "cross" },
+            { "dorsth.straftat.ezcrosshair", "Crosshair", "Crosshair", "plus", "plus", "dot", "dark diamond", "cross" },
             { "dorsth.straftat.ezcrosshair", "Crosshair", "Color", "00FF00FF", "FF00FFFF", "FF0000FF", null, "00FFFFFF" },
             { "dorsth.straftat.ezcrosshair", "Crosshair", "Show While Scoped", null, "true", "true", "true", null },
             { "dorsth.straftat.ezcrosshair", "Crosshair", "Hit Color", null, null, null, "true", null },
@@ -381,7 +411,15 @@ namespace Monolith
             { "KillfeedIcons", "General", "Enabled", "true", null, null, null, "true" },
             { "dorsth.straftat.monolith", "Frame Cap", "FPS", "200", "390", "500", "500", "166" },
             { "dorsth.straftat.monolith", "Frame Cap", "Enabled", "true", "true", "true", "true", null },
-            { "dorsth.straftat.dorsthtweaks", "Mute", "Voice Chat", "true", null, null, null, null }
+            { "dorsth.straftat.dorsthtweaks", "Mute", "Voice Chat", "true", null, null, null, null },
+            { "dorsth.straftat.nogore", "Bodies", "Hide Ragdolls", "true", "true", "true", "true", "true" },
+            { "dorsth.straftat.nogore", "Bodies", "Hide Dropped Hats", "true", "true", "true", "true", "true" },
+            { "dorsth.straftat.nogore", "Blood", "No Hit Blood", "true", "true", "true", "true", "true" },
+            { "dorsth.straftat.nogore", "Blood", "No Death Blood", "true", "true", "true", "true", "true" },
+            { "dorsth.straftat.nogore", "Blood", "No Blood Stains", "true", "true", "true", "true", "true" },
+            { "dorsth.straftat.matchstats", "Match Stats", "Round End Stats", "true", "true", "true", "true", "true" },
+            { "dorsth.straftat.matchstats", "Match Stats", "Tab Stats", "true", "true", "true", "true", "true" },
+            { "dorsth.straftat.matchstats", "Match Stats", "Match End Stats", "true", "true", "true", "true", "true" }
         };
 
         // Defaults is no preset: it names nothing

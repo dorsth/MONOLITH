@@ -57,6 +57,12 @@ namespace MatchStats
         private static readonly List<Death> RoundDeaths = new List<Death>();
         private static bool _firstDone, _takeOn, _matchOver;
 
+#if DORSTH_BUNDLE
+        private const bool OnAtFirst = false;   // one part of many here; the mod on its own is installed for it
+#else
+        private const bool OnAtFirst = true;
+#endif
+
         internal static void Bind(ConfigFile c, Harmony h)
         {
             // Enabled, up to 1.0.10, was all three in one switch
@@ -64,9 +70,9 @@ namespace MatchStats
             var enabled = new ConfigDefinition("Match Stats", "Enabled");
             string was = null;
             bool hadOld = left != null && left.TryGetValue(enabled, out was);
-            RoundBoard = c.Bind("Match Stats", "Round End Stats", true, "A small board after each round.");
-            TabLine = c.Bind("Match Stats", "Tab Stats", true, "Kills, deaths and damage over each name on the Tab screen.");
-            EndBoard = c.Bind("Match Stats", "Match End Stats", true, "The full board after the match.");
+            RoundBoard = c.Bind("Match Stats", "Round End Stats", OnAtFirst, "A small board after each round.");
+            TabLine = c.Bind("Match Stats", "Tab Stats", OnAtFirst, "Kills, deaths and damage over each name on the Tab screen.");
+            EndBoard = c.Bind("Match Stats", "Match End Stats", OnAtFirst, "The full board after the match.");
             if (hadOld)
             {
                 RoundBoard.Value = TabLine.Value = EndBoard.Value = !string.Equals(was?.Trim(), "false", StringComparison.OrdinalIgnoreCase);

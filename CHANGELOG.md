@@ -11,8 +11,8 @@
 - Bullet trails have one opacity, the Opacity row in Effects. One that was in the last two digits of the trail color moves there. White trails then have each gun's own color again.
 - Presets no longer change anything in Lobby, like they leave your sensitivity and volumes alone.
 - New: balu and skipper, presets in Configs with the configs they play with. Like the others, they leave your sensitivity, keybinds, volumes and music alone.
-- Match stats is now three switches: Round end stats, Tab stats and Match end stats. If Match stats was off, all three are off.
-- Effects: Hide bodies and No blood are gone. The switches under them are their own, and all five are on by default. Your settings carry over.
+- Match stats is now three switches: Round end stats, Tab stats and Match end stats. They are off by default. Your setting carries over: if Match stats was on, all three are on.
+- Effects: Hide bodies and No blood are gone. The switches under them are their own, and all five are off by default. Your settings carry over.
 - Menu: the Hitmarker style row no longer changes the first time you open the menu.
 - Reduce VFX+: platforms that fall during a round come back the next round again. Animated parts of a map you can stand on or hit keep moving while off screen.
 - Hitmarkers: a hit never waits for the hitmarker to be drawn.
@@ -48,6 +48,7 @@
 - Sounds: 25 of the new hit sounds and 5 of the new kill sounds were too quiet, and are now about as loud as the rest.
 - Configs: loading a config no longer logs 8 warnings about the game's settings menu.
 - Menu: the keybinds of ChatCommands wait while the menu is open. Typing in the menu could run them.
+- New installs: the crosshair starts as the game's own (it was dot), and No tilt, No landing shake and No jump shake start off. The settings and configs you have stay as they are.
 - Dorsth preset: turns on the FPS cap of MONOLITH at 390. It had the number but left the cap off.
 
 ## 2.10.0

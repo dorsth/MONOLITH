@@ -47,6 +47,12 @@ namespace CameraTweaks
         private static void ModMenuDescription() { ModMenu.Api.ModMenuCustomisation.SetPluginDescription("Turn off camera tilt and shake."); }
 #endif
 
+#if DORSTH_BUNDLE
+        private const bool OnAtFirst = false;   // one part of many here; the mod on its own is installed for it
+#else
+        private const bool OnAtFirst = true;
+#endif
+
         private void Awake()
         {
             Log = Logger;
@@ -58,9 +64,9 @@ namespace CameraTweaks
             // ~300 destroyed objects of an earlier take held that way. Let go of it when a scene loads.
             UnityEngine.SceneManagement.SceneManager.sceneLoaded += (s, m) => Recoil.Forget();
             const string section = "Camera";
-            NoTilt = Config.Bind(section, "NoTilt", true, "On: the camera stops rolling to the side when you strafe, slide, slide along a wall or move your mouse sideways.");
-            NoFallShake = Config.Bind(section, "NoFallShake", true, "On: no camera shake or dip when you land.");
-            NoJumpShake = Config.Bind(section, "NoJumpShake", true, "On: no camera shake when you jump out of a slide, wall jump or hit a ceiling.");
+            NoTilt = Config.Bind(section, "NoTilt", OnAtFirst, "On: the camera stops rolling to the side when you strafe, slide, slide along a wall or move your mouse sideways.");
+            NoFallShake = Config.Bind(section, "NoFallShake", OnAtFirst, "On: no camera shake or dip when you land.");
+            NoJumpShake = Config.Bind(section, "NoJumpShake", OnAtFirst, "On: no camera shake when you jump out of a slide, wall jump or hit a ceiling.");
             NoVaultShake = Config.Bind(section, "NoVaultShake", false, "On: no camera shake when you vault over something.");
             // A config from before the slide had numbers of its own has only the sprint one, and the slide followed it by
             // the same share as in the game (12 and 15 to the sprint's 15): there the two start on that, so the FOV stays

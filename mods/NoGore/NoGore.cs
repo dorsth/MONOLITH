@@ -60,11 +60,11 @@ namespace NoGore
             // every line of the settings file is still unbound here: what the old settings were set to
             var was = new Dictionary<ConfigDefinition, string>(Orphans());
             const string Bodies = "Bodies", Blood = "Blood";
-            HideRagdolls = Config.Bind(Bodies, "Hide Ragdolls", true, "Dead bodies (yours too) and the pieces from an explosive death.");
-            HideHats = Config.Bind(Bodies, "Hide Dropped Hats", true, "Hats that come off players.");
-            NoHitBlood = Config.Bind(Blood, "No Hit Blood", true, "Blood from hits.");
-            NoDeathBlood = Config.Bind(Blood, "No Death Blood", true, "The blood that comes out of a body when it dies. It shows without the body too.");
-            NoBloodStains = Config.Bind(Blood, "No Blood Stains", true, "Blood left on floors and walls.");
+            HideRagdolls = Config.Bind(Bodies, "Hide Ragdolls", OnAtFirst, "Dead bodies (yours too) and the pieces from an explosive death.");
+            HideHats = Config.Bind(Bodies, "Hide Dropped Hats", OnAtFirst, "Hats that come off players.");
+            NoHitBlood = Config.Bind(Blood, "No Hit Blood", OnAtFirst, "Blood from hits.");
+            NoDeathBlood = Config.Bind(Blood, "No Death Blood", OnAtFirst, "The blood that comes out of a body when it dies. It shows without the body too.");
+            NoBloodStains = Config.Bind(Blood, "No Blood Stains", OnAtFirst, "Blood left on floors and walls.");
             try { CarryOld(was); }
             catch (Exception e) { Log.LogWarning("The old settings could not be carried over. (" + e.Message + ")"); }
 
@@ -72,6 +72,12 @@ namespace NoGore
             Install("deaths", () => Deaths.Install(harmony));
             Install("blood", () => global::NoGore.Blood.Install(harmony));
         }
+
+#if DORSTH_BUNDLE
+        private const bool OnAtFirst = false;   // one part of many here; the mod on its own is installed for it
+#else
+        private const bool OnAtFirst = true;
+#endif
 
         private Dictionary<ConfigDefinition, string> Orphans()
         {
@@ -93,9 +99,9 @@ namespace NoGore
             // a group switch: on, every part is on; off, each part is as it was saved (off if it never was)
             Action<bool?, ConfigEntry<bool>[]> group = (all, parts) => { if (all != null) foreach (ConfigEntry<bool> e in parts) e.Value = all.Value || saved(e); };
             bool? hats = old("Bodies", "Hide Hats");
-            group(old("Bodies", "Hide Bodies") ?? (old("NoRagdoll", "Enabled") == false ? false : (bool?)null), new[] { HideRagdolls, HideHats });
+            group(old("Bodies", "Hide Bodies") ?? old("NoRagdoll", "Enabled"), new[] { HideRagdolls, HideHats });
             if (hats != null && old("Bodies", "Hide Bodies") != true) HideHats.Value = hats.Value;
-            group(old("Blood", "No Blood") ?? (old("NoBlood", "Enabled") == false ? false : (bool?)null), new[] { NoHitBlood, NoDeathBlood, NoBloodStains });
+            group(old("Blood", "No Blood") ?? old("NoBlood", "Enabled"), new[] { NoHitBlood, NoDeathBlood, NoBloodStains });
             var left = Orphans();
             if (left.Count == 0) return;
             left.Clear();

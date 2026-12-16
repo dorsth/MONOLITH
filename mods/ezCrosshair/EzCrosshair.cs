@@ -79,7 +79,7 @@ namespace EzCrosshair
             On = Config.Bind("Crosshair", "Enabled", true, "Shows your crosshair instead of the game's.");
 #if DORSTH_BUNDLE
             Custom.Read();
-            Pick = Config.Bind("Crosshair", "Crosshair", Array.IndexOf(Custom.All, Names[0]) >= 0 ? Names[0] : Custom.All[Custom.All.Length - 1], new ConfigDescription("Which crosshair: every PNG in " + Custom.Folder + ". Add your own there.", new AcceptableValueList<string>(Custom.All)));
+            Pick = Config.Bind("Crosshair", "Crosshair", Custom.Game, new ConfigDescription("Which crosshair: every PNG in " + Custom.Folder + ". Add your own there.", new AcceptableValueList<string>(Custom.All)));
             // MONOLITH's menu has no on/off switch: the game's crosshair is the first choice of the list. A crosshair
             // that is switched off (in an older settings file, or by a config that is loaded) becomes that choice.
             Action fold = () => { if (!On.Value) { Pick.Value = Custom.Game; On.Value = true; } };
