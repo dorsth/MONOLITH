@@ -47,6 +47,7 @@
 - Long names in a list, like a crosshair's, show in full instead of ending in "…".
 - Sounds: 25 of the new hit sounds and 5 of the new kill sounds were too quiet, and are now about as loud as the rest.
 - Configs: loading a config no longer logs 8 warnings about the game's settings menu.
+- Menu: the keybinds of ChatCommands wait while the menu is open. Typing in the menu could run them.
 - Dorsth preset: turns on the FPS cap of MONOLITH at 390. It had the number but left the cap off.
 
 ## 2.10.0

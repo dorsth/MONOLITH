@@ -1787,6 +1787,13 @@ namespace Monolith
         {
             if (_othersHeld) return;
             _othersHeld = true;
+            // ChatCommands' keybinds too: it knows only the game's own text boxes, so an "m" typed in the menu ran what M is bound to
+            try
+            {
+                if (BepInEx.Bootstrap.Chainloader.PluginInfos.TryGetValue("kestrel.straftat.chatcommands", out PluginInfo cc))
+                    new Harmony("dorsth.straftat.monolith.bindwait").Patch(AccessTools.Method(cc.Instance.GetType().Assembly.GetType("ChatCommands.BuiltinCommands.BindingCommands"), "Update"), new HarmonyMethod(typeof(MenuHooks), nameof(ChatPrefix)));
+            }
+            catch (Exception e) { BundleMenu.Warn("holding ChatCommands' keybinds", e); }
             try
             {
                 MethodInfo chat = AccessTools.Method(typeof(MatchChat), "Update");
