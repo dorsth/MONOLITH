@@ -1,5 +1,8 @@
 # MONOLITH changelog
 
+## 3.0.1
+A clearer feature list in the README. Nothing changes in game.
+
 ## 3.0.0
 Lobby page, killfeed icons and more hitmarkers.
 A new page for lobbies, icons in the killfeed and five new hitmarker styles. A new install starts with the game's own look.
