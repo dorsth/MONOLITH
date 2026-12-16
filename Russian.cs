@@ -5,7 +5,7 @@ namespace Monolith
 {
     internal static partial class Lang
     {
-        private static readonly Dictionary<string, string> Table = new Dictionary<string, string>(378)
+        private static readonly Dictionary<string, string> Table = new Dictionary<string, string>(370)
         {
             { "Crosshair", "Прицел" },
             { "Viewmodel", "Вьюмодель" },
@@ -53,16 +53,11 @@ namespace Monolith
             { "Options for lobbies you host, chat messages, score bans and the lobby browser.", "Настройки ваших лобби, сообщения в чат, баны по счёту и список лобби." },
             { "My lobby", "Моё лобби" },
             { "Filters", "Фильтры" },
-            { "Ban low scores", "Банить за низкий счёт" },
-            { "Ban low scores is off.", "Баны за низкий счёт выключены." },
-            { "Bans players with a score under your minimum when they join a lobby you host. Only from that lobby. Never your Steam friends.", "Банит игроков со счётом ниже минимума, когда они заходят в ваше лобби. Только в этом лобби. Друзей из Steam никогда." },
-            { "The lowest leaderboard score that can stay. Players who are not on the leaderboard count as 0.", "Наименьший счёт в таблице лидеров, с которым можно остаться. Игроки не из таблицы считаются как 0." },
+            { "Players with a lower score are banned from your lobby when they join. Never your Steam friends. Not on the leaderboard counts as 0. 0: nobody is banned.", "Игроков с меньшим счётом банит в вашем лобби при входе. Друзей из Steam никогда. Игроки не из таблицы считаются как 0. 0: никого не банит." },
             { "Messages", "Сообщения" },
             { "Score bans", "Баны по счёту" },
             { "Lobby browser", "Список лобби" },
             { "Minimum score", "Минимальный счёт" },
-            { "Ban message", "Сообщение о бане" },
-            { "What a banned player reads.", "Что увидит забаненный игрок." },
             { "Show host score", "Показывать счёт хоста" },
             { "The host's rank and score after the name of each lobby.", "Ранг и счёт хоста после названия каждого лобби." },
             { "Highest score first", "Сначала высокий счёт" },
@@ -76,7 +71,6 @@ namespace Monolith
             { "Weapon randomizer", "Случайное оружие" },
             { "Player outlines", "Обводка игроков" },
             { "Friendly fire", "Огонь по своим" },
-            { "Hide full lobbies", "Скрыть полные лобби" },
             { "The killfeed and its icons are KillfeedIcons by clodcan.", "Лента убийств и её иконки это KillfeedIcons от clodcan." },
             { "The lobby browser and its filters are MatchFilter by balu.", "Список лобби и его фильтры это MatchFilter от balu." },
             { "Score bans are AutoScoreBan by balu.", "Баны по счёту это AutoScoreBan от balu." },
@@ -84,8 +78,7 @@ namespace Monolith
             { "No dark edge when a shot passes close.", "Без тёмного края экрана, когда пуля пролетает рядом." },
             { "Change the outfit, hat and outline color of enemies and teammates, and mute voice chat, text chat or taunts.", "Смена одежды, шапки и цвета обводки врагов и союзников, и мут голосового чата, текстового чата или насмешек." },
             { "Mute", "Без звука" },
-            { "Auto GG", "Авто GG" },
-            { "Says your message in the chat when a match ends.", "Пишет ваше сообщение в чат, когда матч заканчивается." },
+            { "Said in the chat when a match ends. Empty says nothing.", "Пишется в чат, когда матч заканчивается. Пусто: ничего." },
             { "Voice chat", "Голосовой чат" },
             { "Text chat", "Текстовый чат" },
             { "You don't hear other players talk.", "Вы не слышите, как говорят другие игроки." },
@@ -382,7 +375,6 @@ namespace Monolith
             { "No sound is picked.", "Звук не выбран." },
             { "Sensitivity in cm/360 is off.", "Чувствительность в см/360 выключена." },
             { "FPS cap is off.", "Ограничение FPS выключено." },
-            { "Auto GG is off.", "Авто GG выключено." },
             { "You hear each one as you go through the list. Add your own sound files to the HitSounds folder.", "В списке каждый звук можно услышать. Свои звуки кладите в папку HitSounds." },
             { "You hear each one as you go through the list. Add your own sound files to the KillSounds folder.", "В списке каждый звук можно услышать. Свои звуки кладите в папку KillSounds." },
         };

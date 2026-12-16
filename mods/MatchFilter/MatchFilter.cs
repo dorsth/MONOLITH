@@ -27,7 +27,7 @@ namespace MatchFilter
     public sealed class Plugin : BaseUnityPlugin
     {
         internal static ManualLogSource Log;
-        internal static ConfigEntry<bool> Friends, HideFull, Refresh, OnlyWhenEmpty, Tooltip, RankInTooltip, RankInName, Sort;
+        internal static ConfigEntry<bool> Friends, Refresh, OnlyWhenEmpty, Tooltip, RankInTooltip, RankInName, Sort;
         internal static ConfigEntry<FilterOption> MidMatch, Swapper, Randomizer, Outlines, FriendlyFire;
         internal static ConfigEntry<int> MaxKicks, MaxBans;
         internal static ConfigEntry<float> Every;
@@ -46,7 +46,6 @@ namespace MatchFilter
             FriendlyFire = Config.Bind(Filters, "FriendlyFire", FilterOption.Any, "Lobbies with friendly fire. Yes: only those. No: none of those.");
             MaxKicks = Config.Bind(Filters, "MaxHostKicks", -1, "Lobbies whose host kicked more players than this are hidden. -1: no limit.");
             MaxBans = Config.Bind(Filters, "MaxHostBans", -1, "Lobbies whose host banned more players than this are hidden. -1: no limit.");
-            HideFull = Config.Bind(Filters, "HideFullLobbies", false, "Lobbies without a free place are hidden.");
             Refresh = Config.Bind(Auto, "Enabled", true, "The list refreshes itself while it is open.");
             OnlyWhenEmpty = Config.Bind(Auto, "OnlyWhenEmpty", true, "The list only refreshes itself while no lobby shows.");
             Every = Config.Bind(Auto, "IntervalSeconds", 5f, new ConfigDescription("Seconds between refreshes.", new AcceptableValueRange<float>(1f, 60f)));
@@ -77,8 +76,7 @@ namespace MatchFilter
             if (Friends.Value && Scores.IsFriend(HostOf(lobbyID))) return true;
             return Passes(MidMatch, lobbyID, "MidMatch") && Passes(Swapper, lobbyID, "UsingCustomSwapper") && Passes(Randomizer, lobbyID, "UsingRandomizer")
                 && Passes(Outlines, lobbyID, "UsingOutlines") && Passes(FriendlyFire, lobbyID, "UsingFriendlyFire")
-                && (MaxKicks.Value < 0 || Count(lobbyID, "HostKickCount") <= MaxKicks.Value) && (MaxBans.Value < 0 || Count(lobbyID, "BannedPlayerCount") <= MaxBans.Value)
-                && !(HideFull.Value && SteamMatchmaking.GetNumLobbyMembers(lobbyID) >= SteamMatchmaking.GetLobbyMemberLimit(lobbyID));
+                && (MaxKicks.Value < 0 || Count(lobbyID, "HostKickCount") <= MaxKicks.Value) && (MaxBans.Value < 0 || Count(lobbyID, "BannedPlayerCount") <= MaxBans.Value);
         }
 
         private static bool Passes(ConfigEntry<FilterOption> filter, CSteamID lobby, string key) { return filter.Value == FilterOption.Any || Flag(lobby, key) == (filter.Value == FilterOption.Yes); }

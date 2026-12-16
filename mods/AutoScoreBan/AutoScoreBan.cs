@@ -5,6 +5,7 @@
 
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Reflection;
 using BepInEx;
 using BepInEx.Configuration;
@@ -27,21 +28,26 @@ namespace AutoScoreBan
     {
         private static Plugin I;
         private static ManualLogSource Log;
-        internal static ConfigEntry<bool> On, IgnoreFriends, BanUnranked, Notify;
+        internal static ConfigEntry<bool> IgnoreFriends, BanUnranked, Notify;
         internal static ConfigEntry<int> MinScore;
-        internal static ConfigEntry<string> Reason;
 
         private void Awake()
         {
             I = this; Log = Logger;
             Scores.Host = this;
             const string S = "Settings";
-            // off until you want it: on, it bans new players from every lobby you host
-            On = Config.Bind("General", "Enabled", false, "Players with a score under the minimum are banned from lobbies you host.");
-            MinScore = Config.Bind(S, "MinScore", 1000, "The lowest score that can stay.");
+            MinScore = Config.Bind(S, "MinScore", 0, "Players with a lower score are banned from lobbies you host. 0: nobody is banned.");
+            // balu's own release has a switch: off is a minimum of 0 here, and its line leaves the file
+            var left = AccessTools.Property(typeof(ConfigFile), "OrphanedEntries").GetValue(Config, null) as Dictionary<ConfigDefinition, string>;
+            var old = new ConfigDefinition("General", "Enabled");
+            if (left.TryGetValue(old, out string on))
+            {
+                left.Remove(old);
+                if (!on.Equals("true", StringComparison.OrdinalIgnoreCase)) MinScore.Value = 0;
+                Config.Save();
+            }
             IgnoreFriends = Config.Bind(S, "IgnoreFriends", true, "Your Steam friends can stay with any score.");
             BanUnranked = Config.Bind(S, "BanUnranked", true, "Players who are not on the leaderboard count as a score of 0.");
-            Reason = Config.Bind(S, "BanReason", "Your score is too low for this lobby.", "What a banned player reads.");
             Notify = Config.Bind(S, "NotifyInChat", true, "Everyone in the lobby sees who was banned and why.");
             try { new Harmony(Info.Metadata.GUID).Patch(AccessTools.Method(typeof(ClientInstance), "RpcLogic___AddNewPlayer_2166193949"), postfix: new HarmonyMethod(typeof(Plugin), nameof(Joined))); }
             catch (Exception e) { Log.LogWarning("Score bans are off: " + e.Message); }
@@ -49,7 +55,7 @@ namespace AutoScoreBan
 
         private static void Joined(ClientInstance __instance)
         {
-            if (On.Value && InstanceFinder.IsServer && !__instance.IsOwner && __instance.PlayerSteamID != 0) I.StartCoroutine(Check(__instance));
+            if (MinScore.Value > 0 && InstanceFinder.IsServer && !__instance.IsOwner && __instance.PlayerSteamID != 0) I.StartCoroutine(Check(__instance));
         }
 
         private static IEnumerator Check(ClientInstance player)
@@ -60,12 +66,12 @@ namespace AutoScoreBan
             yield return wait;
             Scores.Entry score;
             while (!Scores.Get(id, out score)) { if (player == null) yield break; yield return wait; }
-            if (player == null || !On.Value || !InstanceFinder.IsServer || score.Score >= MinScore.Value || score.Rank == 0 && !BanUnranked.Value || IgnoreFriends.Value && Scores.IsFriend(id)) yield break;
+            if (player == null || !InstanceFinder.IsServer || score.Score >= MinScore.Value || score.Rank == 0 && !BanUnranked.Value || IgnoreFriends.Value && Scores.IsFriend(id)) yield break;
             Log.LogInfo("Banned " + player.PlayerName + ": score " + score.Score + ", minimum " + MinScore.Value + ".");
             // as the game's own ban button
             SteamLobby.Instance.AddLobbyBan(id);
             if (Notify.Value) PauseManager.Instance.WriteLog(player.PlayerNameTag + " was banned by the host (score " + score.Score + ", minimum " + MinScore.Value + ")");
-            GameManager.Instance.CmdKickPlayer(player.Owner, Reason.Value);
+            GameManager.Instance.CmdKickPlayer(player.Owner, "Your score is too low for this lobby.");
         }
     }
 }

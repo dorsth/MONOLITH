@@ -3,7 +3,8 @@
 ## Unreleased
 - New page: Lobby. It has the lobby options and chat messages that were in General.
 - New: the lobby browser shows the rank and score of each host, puts the highest score first, refreshes itself while it is empty, and has filters. Made by balu (MatchFilter).
-- New: Ban low scores, in Lobby. Players under your minimum score are banned when they join a lobby you host. Off by default. Made by balu (AutoScoreBan).
+- New: Minimum score, in Lobby. Players with a lower score are banned when they join a lobby you host, except your Steam friends. 0 by default: nobody is banned. Made by balu (AutoScoreBan).
+- GG message says nothing while it is empty, which it is by default. The Auto GG switch is gone. If you had it on, your message stays.
 - New: Killfeed icons, in HUD. Kills show the weapon as an icon, in a color you pick. Off by default, on in the balu and skipper presets. Made by clodcan (KillfeedIcons).
 - New: Opacity for the crosshair and for the hitmarkers, in Crosshair. The hex value of a color is six digits now. An opacity you had in the last two digits of a crosshair or hitmarker color moves to the new setting.
 - Bullet trails have one opacity, the Opacity row in Effects. One that was in the last two digits of the trail color moves there. White trails then have each gun's own color again.
