@@ -661,45 +661,38 @@ namespace Monolith
 
             // ---------------------------------------------------------------- lobby: your own lobbies, and the list of the others
             {
-                var p = new MenuPage(null, "Lobby", "Options and score bans for lobbies you host, chat messages, and a better lobby browser with filters.");
-                ConfigEntryBase gg = E(Tweaks, "Menus", "Auto GG"), ban = E(Ban, "General", "Enabled"), list = E(Filter, "1. General", "Enabled"),
-                    tip = E(Filter, "4. Lobby Tooltip", "FormatTooltipYesNo"), auto = E(Filter, "3. Auto Refresh", "Enabled");
-                Func<string> bans = Unless(() => On(ban), "Score bans is off."), browser = Unless(() => On(list), "Lobby browser tweaks is off."),
-                    refresh = () => browser() ?? (On(auto) ? null : "Auto refresh is off.");
-                p.Head("My lobby")
-                 .Set("Enemy outlines when I host", Players.HostOutlines, null, "Remembered between launches. In other lobbies the host decides.")
-                 .Set("Friendly fire when I host", Players.HostFriendlyFire, null, "Remembered between launches. In other lobbies the host decides.")
-                 .Set("Hide default playlists", E(Tweaks, "Menus", "Hide Default Playlists"), null, "Only your own playlists show when you host.")
-                 .Head("Messages")
-                 .Set("Auto GG", gg, null, "Says your message in the chat when a match ends.")
-                 .Set("GG message", E(Tweaks, "Menus", "GG Message"), Unless(() => On(gg), "Auto GG is off."), "")
-                 .Set("Join message", E(Tweaks, "Menus", "Join Message"), null, "The line everyone sees when you join. {name} is your name. Color and style tags work. Empty: the game's line.")
-                 .Head("Score bans")
+                var p = new MenuPage(null, "Lobby", "Options for lobbies you host, chat messages, score bans and the lobby browser.");
+                ConfigEntryBase gg = E(Tweaks, "Menus", "Auto GG"), ban = E(Ban, "General", "Enabled"), list = E(Filter, "1. General", "Enabled");
+                Func<string> bans = Unless(() => On(ban), "Score bans is off."), browser = Unless(() => On(list), "Better lobby browser is off.");
+                // only what people change often: the rest of both mods is found with the search, under Not in the menu
+                var low = new MenuPage(p, "Score bans", "Ban players with a low score from lobbies you host.")
                  .Set("Score bans", ban, null, "Bans players with a score under your minimum when they join a lobby you host. Only from that lobby.")
                  .Set("Minimum score", E(Ban, "Settings", "MinScore"), bans, "The lowest leaderboard score that can stay.")
                  .Set("Ban unranked players", E(Ban, "Settings", "BanUnranked"), bans, "Players who are not on the leaderboard count as a score of 0.")
                  .Set("Never ban friends", E(Ban, "Settings", "IgnoreFriends"), bans, "Your Steam friends can stay with any score.")
-                 .Set("Ban message", E(Ban, "Settings", "BanReason"), bans, "What a banned player reads.")
-                 .Set("Show bans to the lobby", E(Ban, "Settings", "NotifyInChat"), bans, "Everyone in the lobby sees who was banned and why.")
-                 .Head("Lobby browser")
-                 .Set("Lobby browser tweaks", list, null, "Off: the game's own list.")
-                 .Set("Host rank and score", E(Filter, "5. Host Rank & Score", "ShowHostRankInLobbyName"), browser, "After the name of each lobby.")
-                 .Set("Name format", E(Filter, "5. Host Rank & Score", "LobbyNameRankFormat"), browser, "{name} is the lobby, {rank} and {score} are the host's.")
-                 .Set("Name format, unranked", E(Filter, "5. Host Rank & Score", "LobbyNameUnrankedFormat"), browser, "For a host who is not on the leaderboard.")
+                 .Set("Ban message", E(Ban, "Settings", "BanReason"), bans, "What a banned player reads.");
+                var others = new MenuPage(p, "Lobby browser", "Host scores, sorting and filters for the list of lobbies.")
+                 .Head("List")
+                 .Set("Better lobby browser", list, null, "Off: the game's own list.")
+                 .Set("Show host score", E(Filter, "5. Host Rank & Score", "ShowHostRankInLobbyName"), browser, "The host's rank and score after the name of each lobby.")
                  .Set("Highest score first", E(Filter, "5. Host Rank & Score", "SortByScore"), browser, "Sorts the list by the host's score.")
-                 .Set("Better tooltip", tip, browser, "The box over a lobby says Yes and No, and if the host is your friend.")
-                 .Set("Rank in the tooltip", E(Filter, "4. Lobby Tooltip", "ShowRankInTooltip"), () => browser() ?? (On(tip) ? null : "Better tooltip is off."), "")
-                 .Set("Auto refresh", auto, browser, "The list refreshes itself while it is open.")
-                 .Set("Only when empty", E(Filter, "3. Auto Refresh", "OnlyWhenEmpty"), refresh, "Stops refreshing while a lobby shows, so the list stays still.")
-                 .Set("Refresh every", E(Filter, "3. Auto Refresh", "IntervalSeconds"), refresh, "", unit: " s")
-                 .Head("Filters")
-                 .Set("Always show friends", E(Filter, "2. Lobby Filters", "AlwaysShowFriends"), browser, "Lobbies of your Steam friends show whatever the filters say.");
+                 .Set("Auto refresh", E(Filter, "3. Auto Refresh", "Enabled"), browser, "The list refreshes itself until a lobby shows.")
+                 .Head("Filters");
                 const string only = "Yes: only lobbies with it. No: only lobbies without it.";
                 foreach (string[] f in new[] { new[] { "Match in progress", "MidMatch" }, new[] { "Weapon swapper", "UsingSwapper" }, new[] { "Weapon randomizer", "UsingRandomizer" }, new[] { "Player outlines", "UsingOutlines" }, new[] { "Friendly fire", "FriendlyFire" } })
-                    p.Set(f[0], E(Filter, "2. Lobby Filters", f[1]), browser, only);
-                p.Set("Hide full lobbies", E(Filter, "2. Lobby Filters", "HideFullLobbies"), browser, "")
-                 .Set("Max host kicks", E(Filter, "2. Lobby Filters", "MaxHostKicks"), browser, "Hides lobbies whose host kicked more players than this. -1: no limit.")
-                 .Set("Max host bans", E(Filter, "2. Lobby Filters", "MaxHostBans"), browser, "Hides lobbies whose host banned more players than this. -1: no limit.");
+                    others.Set(f[0], E(Filter, "2. Lobby Filters", f[1]), browser, only);
+                others.Set("Hide full lobbies", E(Filter, "2. Lobby Filters", "HideFullLobbies"), browser, "");
+                p.Head("My lobby")
+                 .Set("Enemy outlines when I host", Players.HostOutlines, null, "Remembered between launches. In other lobbies the host decides.")
+                 .Set("Friendly fire when I host", Players.HostFriendlyFire, null, "Remembered between launches. In other lobbies the host decides.")
+                 .Set("Hide default playlists", E(Tweaks, "Menus", "Hide Default Playlists"), null, "Only your own playlists show when you host.")
+                 .Go(low, () => On(ban) ? "on" : "off")
+                 .Head("Other lobbies")
+                 .Go(others, () => On(list) ? "on" : "off")
+                 .Head("Messages")
+                 .Set("Auto GG", gg, null, "Says your message in the chat when a match ends.")
+                 .Set("GG message", E(Tweaks, "Menus", "GG Message"), Unless(() => On(gg), "Auto GG is off."), "")
+                 .Set("Join message", E(Tweaks, "Menus", "Join Message"), null, "The line everyone sees when you join. {name} is your name. Color and style tags work. Empty: the game's line.");
                 if (p.Rows.Count > 3) cats.Add(p);
             }
 
