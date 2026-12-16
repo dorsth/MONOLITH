@@ -382,7 +382,7 @@ namespace Monolith
             { "dorsth.straftat.combatsounds", "Guns", "Gun Sound Volume", "50", "25", null, null, null },
             { "KillfeedIcons", "General", "Enabled", "true", null, null, null, "true" },
             { "dorsth.straftat.monolith", "Frame Cap", "FPS", "200", "390", "500", "500", "166" },
-            { "dorsth.straftat.monolith", "Frame Cap", "Enabled", "true", null, "true", "true", null },
+            { "dorsth.straftat.monolith", "Frame Cap", "Enabled", "true", "true", "true", "true", null },
             { "dorsth.straftat.dorsthtweaks", "Mute", "Voice Chat", "true", null, null, null, null }
         };
 

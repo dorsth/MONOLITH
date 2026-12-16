@@ -9,7 +9,6 @@
 - New: Killfeed icons, in HUD. Kills show the weapon as an icon, in a color you pick. Off by default, on in the balu and skipper presets. Made by clodcan (KillfeedIcons).
 - New: Opacity for the crosshair and for the hitmarkers, in Crosshair. The hex value of a color is six digits now. An opacity you had in the last two digits of a crosshair or hitmarker color moves to the new setting.
 - Bullet trails have one opacity, the Opacity row in Effects. One that was in the last two digits of the trail color moves there. White trails then have each gun's own color again.
-- Long texts in the menu, like the ban message, show in full when there is room. While you type a long one you see the end of it.
 - Presets no longer change anything in Lobby, like they leave your sensitivity and volumes alone.
 - New: balu and skipper, presets in Configs with the configs they play with. Like the others, they leave your sensitivity, keybinds, volumes and music alone.
 - Match stats is now three switches: Round end stats, Tab stats and Match end stats. If Match stats was off, all three are off.
@@ -48,6 +47,7 @@
 - Long names in a list, like a crosshair's, show in full instead of ending in "…".
 - Sounds: 25 of the new hit sounds and 5 of the new kill sounds were too quiet, and are now about as loud as the rest.
 - Configs: loading a config no longer logs 8 warnings about the game's settings menu.
+- Dorsth preset: turns on the FPS cap of MONOLITH at 390. It had the number but left the cap off.
 
 ## 2.10.0
 More crosshairs and sounds, and fixes.
