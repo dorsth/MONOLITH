@@ -23,7 +23,7 @@ namespace MatchFilter
 
         private void Update()
         {
-            if (Time.unscaledTime < _next || !_again && !(Plugin.On.Value && Plugin.Refresh.Value)) return;
+            if (Time.unscaledTime < _next || !_again && !Plugin.Refresh.Value) return;
             SteamLobby lobby = SteamLobby.Instance;
             LobbiesListManager list = LobbiesListManager.Instance;
             if (lobby == null || lobby.inSteamLobby || lobby.findingQuickMatchLobby || !_again && Plugin.OnlyWhenEmpty.Value && list.listOfLobbies.Exists(o => o != null)) { Wait(); return; }
@@ -36,7 +36,6 @@ namespace MatchFilter
         {
             if (!_changed && _answers == Scores.Answers) return;
             _changed = false; _answers = Scores.Answers;
-            if (!Plugin.On.Value) return;
             var known = new List<KeyValuePair<Transform, Scores.Entry>>();
             foreach (GameObject o in LobbiesListManager.Instance.listOfLobbies)
             {

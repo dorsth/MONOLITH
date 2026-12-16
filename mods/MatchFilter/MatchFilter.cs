@@ -27,7 +27,7 @@ namespace MatchFilter
     public sealed class Plugin : BaseUnityPlugin
     {
         internal static ManualLogSource Log;
-        internal static ConfigEntry<bool> On, Friends, HideFull, Refresh, OnlyWhenEmpty, Tooltip, RankInTooltip, RankInName, Sort;
+        internal static ConfigEntry<bool> Friends, HideFull, Refresh, OnlyWhenEmpty, Tooltip, RankInTooltip, RankInName, Sort;
         internal static ConfigEntry<FilterOption> MidMatch, Swapper, Randomizer, Outlines, FriendlyFire;
         internal static ConfigEntry<int> MaxKicks, MaxBans;
         internal static ConfigEntry<float> Every;
@@ -38,7 +38,6 @@ namespace MatchFilter
             Log = Logger;
             Scores.Host = this;
             const string Filters = "2. Lobby Filters", Auto = "3. Auto Refresh", Tip = "4. Lobby Tooltip", Rank = "5. Host Rank & Score";
-            On = Config.Bind("1. General", "Enabled", true, "Everything MatchFilter does.");
             Friends = Config.Bind(Filters, "AlwaysShowFriends", true, "Lobbies of your Steam friends show whatever the filters say.");
             MidMatch = Config.Bind(Filters, "MidMatch", FilterOption.Any, "Lobbies with a match in progress. Yes: only those. No: none of those.");
             Swapper = Config.Bind(Filters, "UsingSwapper", FilterOption.Any, "Lobbies with the weapon swapper. Yes: only those. No: none of those.");
@@ -75,7 +74,6 @@ namespace MatchFilter
 
         private static bool Shows(CSteamID lobbyID)
         {
-            if (!On.Value) return true;
             if (Friends.Value && Scores.IsFriend(HostOf(lobbyID))) return true;
             return Passes(MidMatch, lobbyID, "MidMatch") && Passes(Swapper, lobbyID, "UsingCustomSwapper") && Passes(Randomizer, lobbyID, "UsingRandomizer")
                 && Passes(Outlines, lobbyID, "UsingOutlines") && Passes(FriendlyFire, lobbyID, "UsingFriendlyFire")

@@ -5,7 +5,7 @@ namespace Monolith
 {
     internal static partial class Lang
     {
-        private static readonly Dictionary<string, string> Table = new Dictionary<string, string>(385)
+        private static readonly Dictionary<string, string> Table = new Dictionary<string, string>(378)
         {
             { "Crosshair", "Прицел" },
             { "Viewmodel", "Вьюмодель" },
@@ -52,28 +52,21 @@ namespace Monolith
             { "Lobby", "Лобби" },
             { "Options for lobbies you host, chat messages, score bans and the lobby browser.", "Настройки ваших лобби, сообщения в чат, баны по счёту и список лобби." },
             { "My lobby", "Моё лобби" },
+            { "Filters", "Фильтры" },
+            { "Ban low scores", "Банить за низкий счёт" },
+            { "Ban low scores is off.", "Баны за низкий счёт выключены." },
+            { "Bans players with a score under your minimum when they join a lobby you host. Only from that lobby. Never your Steam friends.", "Банит игроков со счётом ниже минимума, когда они заходят в ваше лобби. Только в этом лобби. Друзей из Steam никогда." },
+            { "The lowest leaderboard score that can stay. Players who are not on the leaderboard count as 0.", "Наименьший счёт в таблице лидеров, с которым можно остаться. Игроки не из таблицы считаются как 0." },
             { "Messages", "Сообщения" },
             { "Score bans", "Баны по счёту" },
             { "Lobby browser", "Список лобби" },
-            { "Score bans is off.", "Баны по счёту выключены." },
-            { "Better lobby browser is off.", "Удобный список лобби выключен." },
-            { "Bans players with a score under your minimum when they join a lobby you host. Only from that lobby.", "Банит игроков со счётом ниже минимума, когда они заходят в ваше лобби. Только в этом лобби." },
             { "Minimum score", "Минимальный счёт" },
-            { "The lowest leaderboard score that can stay.", "Наименьший счёт в таблице лидеров, с которым можно остаться." },
-            { "Ban unranked players", "Банить игроков без ранга" },
-            { "Players who are not on the leaderboard count as a score of 0.", "Игроки, которых нет в таблице лидеров, считаются со счётом 0." },
-            { "Never ban friends", "Не банить друзей" },
-            { "Your Steam friends can stay with any score.", "Друзья из Steam остаются с любым счётом." },
             { "Ban message", "Сообщение о бане" },
             { "What a banned player reads.", "Что увидит забаненный игрок." },
-            { "Better lobby browser", "Удобный список лобби" },
-            { "Off: the game's own list.", "Выключено: список самой игры." },
             { "Show host score", "Показывать счёт хоста" },
             { "The host's rank and score after the name of each lobby.", "Ранг и счёт хоста после названия каждого лобби." },
             { "Highest score first", "Сначала высокий счёт" },
             { "Sorts the list by the host's score.", "Сортирует список по счёту хоста." },
-            { "Auto refresh", "Автообновление" },
-            { "The list refreshes itself until a lobby shows.", "Список обновляется сам, пока не появится лобби." },
             { "Yes: only lobbies with it. No: only lobbies without it.", "Да: только лобби, где это есть. Нет: только лобби, где этого нет." },
             { "Any", "Любые" },
             { "Yes", "Да" },
