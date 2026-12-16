@@ -69,3 +69,5 @@ Press F2 in game to open the menu.
 ## License
 
 Minimal Viewmodels Reborn and the Mod Menu API are MIT too. The menu's font is under the SIL Open Font License 1.1. Their license texts are next to MONOLITH.dll.
+
+KillfeedIcons, MatchFilter and AutoScoreBan are in MONOLITH with permission from clodcan and balu.
