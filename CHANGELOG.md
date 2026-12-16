@@ -2,9 +2,9 @@
 
 ## Unreleased
 - Menu: descriptions are much shorter, and every page has its options in the same order.
-- Menu: a message too long for its row shows in full in the box below, also while you type it.
+- Menu: a message you type has its own window with all of it. Typing goes on at its end instead of starting over.
 - New page: Lobby. It has the lobby options and chat messages that were in General.
-- New: the lobby browser shows the rank and score of each host, puts the highest score first, refreshes itself while it is empty, and has filters. Made by balu (MatchFilter).
+- New: the lobby browser shows the rank and score of each host, can sort by host score, refreshes itself while it is empty, and has filters. Made by balu (MatchFilter).
 - New: Minimum score, in Lobby. Players with a lower score are banned when they join a lobby you host, except your Steam friends. 0 by default: nobody is banned. Made by balu (AutoScoreBan).
 - New: Killfeed icons, in HUD. Kills show the weapon as an icon, in a color you pick. Off by default, on in the balu and skipper presets. Made by clodcan (KillfeedIcons).
 - New: Opacity for the crosshair and for the hitmarkers, in Crosshair. The hex value of a color is six digits now. An opacity you had in the last two digits of a crosshair or hitmarker color moves to the new setting.

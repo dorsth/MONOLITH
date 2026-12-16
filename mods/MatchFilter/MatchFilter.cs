@@ -1,6 +1,6 @@
 // MatchFilter - a STRAFTAT mod (BepInEx 5) by balu, made part of MONOLITH by Dorsth.
 //
-// For the list of lobbies to join: the host's rank and score in the name, the highest score first, filters, and a list
+// For the list of lobbies to join: the host's rank and score in the name, sorting by it, filters, and a list
 // that refreshes itself. Only changes your own list.
 // No per-frame code outside that list: Browser sits on the list itself, so it only runs while the list is open.
 
@@ -52,7 +52,7 @@ namespace MatchFilter
             Tooltip = Config.Bind(Tip, "FormatTooltipYesNo", true, "The text over a lobby says Yes and No.");
             RankInTooltip = Config.Bind(Tip, "ShowRankInTooltip", true, "The text over a lobby has the host's rank and score.");
             RankInName = Config.Bind(Rank, "ShowHostRankInLobbyName", true, "The host's rank and score after the lobby name.");
-            Sort = Config.Bind(Rank, "SortByScore", true, "The host with the highest score comes first.");
+            Sort = Config.Bind(Rank, "SortByScore", false, "The host with the highest score comes first.");
             NameFormat = Config.Bind(Rank, "LobbyNameRankFormat", "{name} #{rank} ({score})", "How the name, rank and score are written.");
             UnrankedFormat = Config.Bind(Rank, "LobbyNameUnrankedFormat", "{name} (Unranked)", "How the name is written when the host is not on the leaderboard.");
             Config.SettingChanged += (s, e) => Browser.Again();

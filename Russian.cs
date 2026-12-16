@@ -60,7 +60,7 @@ namespace Monolith
             { "Minimum score", "Минимальный счёт" },
             { "Show host score", "Показывать счёт хоста" },
             { "Rank and score after the lobby name.", "Ранг и счёт после названия лобби." },
-            { "Highest score first", "Сначала высокий счёт" },
+            { "Sort by host score", "Сортировать по счёту хоста" },
             { "Yes: only with it. No: only without it.", "Да: только где это есть. Нет: только где этого нет." },
             { "Any", "Любые" },
             { "Yes", "Да" },

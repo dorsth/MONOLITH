@@ -24,7 +24,7 @@ T = [
 ('Bans players with a lower score, except Steam friends. 0: off.', 'Банит игроков с меньшим счётом, кроме друзей из Steam. 0: выкл.', 'tip'), ('Messages', 'Сообщения', 'L30'), ('Score bans', 'Баны по счёту', 'L30'), ('Lobby browser', 'Список лобби', 'L30'),
 ('Minimum score', 'Минимальный счёт', 'L35'),
 ('Show host score', 'Показывать счёт хоста', 'L35'), ('Rank and score after the lobby name.', 'Ранг и счёт после названия лобби.', 'tip'),
-('Highest score first', 'Сначала высокий счёт', 'L35'),
+('Sort by host score', 'Сортировать по счёту хоста', 'L35'),
 ('Yes: only with it. No: only without it.', 'Да: только где это есть. Нет: только где этого нет.', 'tip'), ('Any', 'Любые', 'W15'), ('Yes', 'Да', 'W15'), ('No', 'Нет', 'W15'),
 ('Match in progress', 'Матч уже идёт', 'L35'), ('Weapon swapper', 'Смена оружия', 'L35'), ('Weapon randomizer', 'Случайное оружие', 'L35'), ('Player outlines', 'Обводка игроков', 'L35'), ('Friendly fire', 'Огонь по своим', 'L35'),
 ('From KillfeedIcons.', 'Из KillfeedIcons.', 'info'),

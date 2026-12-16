@@ -673,7 +673,7 @@ namespace Monolith
                  .Set("Minimum score", E(Ban, "Settings", "MinScore"), null, "Bans players with a lower score, except Steam friends. 0: off.")
                  .Head("Lobby browser")
                  .Set("Show host score", E(Filter, "5. Host Rank & Score", "ShowHostRankInLobbyName"), null, "Rank and score after the lobby name.")
-                 .Set("Highest score first", E(Filter, "5. Host Rank & Score", "SortByScore"), null, "")
+                 .Set("Sort by host score", E(Filter, "5. Host Rank & Score", "SortByScore"), null, "")
                  .Head("Filters");
                 const string only = "Yes: only with it. No: only without it.";
                 foreach (string[] f in new[] { new[] { "Match in progress", "MidMatch" }, new[] { "Weapon swapper", "UsingSwapper" }, new[] { "Weapon randomizer", "UsingRandomizer" }, new[] { "Player outlines", "UsingOutlines" }, new[] { "Friendly fire", "FriendlyFire" } })
