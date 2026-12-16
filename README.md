@@ -61,8 +61,8 @@ Press F2 in game to open the menu.
 - [klammvs](https://github.com/vsklamm) - made the STRAFTAT theme for [Far Manager](https://www.farmanager.com/) that inspired the menu.
 - [Renzhi Li](https://github.com/be5invis/Iosevka) - made Iosevka. The menu's font is a custom build of it.
 - Glizzmn - made MovementPro, which the slide cooldown timer is based on.
-- scream - made the first No Blood mod.
-- clodcan - made [KillfeedIcons](https://thunderstore.io/c/straftat/p/clodcan/KillfeedIcons/), the killfeed and its icons, and the first prompt and weapon outline tweaks.
+- scream - made No Blood.
+- clodcan - made [KillfeedIcons](https://thunderstore.io/c/straftat/p/clodcan/KillfeedIcons/), the killfeed and its icons, and prompt and weapon outline tweaks.
 - balu - made MatchFilter, the lobby browser and its filters, and AutoScoreBan, the score bans.
 - Kevnator - made [NoCameraRoll](https://thunderstore.io/c/straftat/p/Kevnator/NoCameraRoll/), the idea CameraTweaks builds on.
 - [kestrel](https://github.com/sneakykestrel) - made [Mod Menu](https://thunderstore.io/c/straftat/p/kestrel/Mod_Menu/), whose API lets MONOLITH show the settings of your other mods, and Minimal Viewmodels Reborn, which the weapon camera is based on.
