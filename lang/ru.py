@@ -14,7 +14,7 @@ T = [
 ('Taunts', 'Насмешки', 'L30'), ('search', 'поиск', 'W16'),
 ('Your crosshair and hitmarkers.', 'Ваш прицел и хитмаркеры.', 'info'),
 ('Weapon FOV, position and movement.', 'FOV, положение и движение оружия.', 'info'),
-('Camera tilt, shake, recoil and FOV.', 'Наклон, тряска, отдача и FOV камеры.', 'info'),
+('Camera tilt, shake, recoil, sprint FOV and slide FOV.', 'Наклон, тряска и отдача камеры, FOV при беге и подкате.', 'info'),
 ('Match stats, slide cooldown timer, killfeed and prompts.', 'Статистика матча, таймер подката, лента убийств и подсказки.', 'info'),
 ('Killfeed', 'Лента убийств', 'L30'), ('Killfeed icons', 'Иконки в ленте убийств', 'L35'), ('Kills show the weapon as an icon.', 'Убийства показывают оружие иконкой.', 'tip'),
 ('Icon color', 'Цвет иконок', 'L35'), ('Killfeed icons is off.', 'Иконки в ленте убийств выключены.', 'W37'),

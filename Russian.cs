@@ -42,7 +42,7 @@ namespace Monolith
             { "search", "поиск" },
             { "Your crosshair and hitmarkers.", "Ваш прицел и хитмаркеры." },
             { "Weapon FOV, position and movement.", "FOV, положение и движение оружия." },
-            { "Camera tilt, shake, recoil and FOV.", "Наклон, тряска, отдача и FOV камеры." },
+            { "Camera tilt, shake, recoil, sprint FOV and slide FOV.", "Наклон, тряска и отдача камеры, FOV при беге и подкате." },
             { "Match stats, slide cooldown timer, killfeed and prompts.", "Статистика матча, таймер подката, лента убийств и подсказки." },
             { "Killfeed", "Лента убийств" },
             { "Killfeed icons", "Иконки в ленте убийств" },

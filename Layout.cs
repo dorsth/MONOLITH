@@ -531,7 +531,7 @@ namespace Monolith
 
             // ---------------------------------------------------------------- camera
             {
-                var p = new MenuPage(null, "Camera", "Camera tilt, shake, recoil and FOV.");
+                var p = new MenuPage(null, "Camera", "Camera tilt, shake, recoil, sprint FOV and slide FOV.");
                 p.Head("Camera movement")
                  .Set("No tilt", E(Cam, "Camera", "NoTilt"), null, "When you strafe, slide or turn.")
                  .Set("No landing shake", E(Cam, "Camera", "NoFallShake"), null, "")
