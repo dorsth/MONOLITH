@@ -99,6 +99,8 @@ namespace Monolith
         // the value a field opened with, not typed over yet: grey, and the first character typed replaces it, as in Far
         private bool _editFresh;
         private bool _capture;
+        // a text being typed, in its window (TextDraw); a number is typed in its row
+        private bool Writing { get { return _editRow != null && !_capture && _editRow.Take == null && _editRow.Entry.SettingType == typeof(string); } }
         // a key being set by pressing it (read from the input system: it knows mouse buttons and the wheel too)
         private MenuRow _bindRow;
         private int _bindEnd = -10;
@@ -622,7 +624,7 @@ namespace Monolith
                 }
                 if (!Opened) return;
             }
-            else if (ev.type == EventType.ScrollWheel) { if (!binding) Wheel(page, ci, ev.delta.y > 0 ? 3 : -3, ev.mousePosition); ev.Use(); }
+            else if (ev.type == EventType.ScrollWheel) { if (!binding && !Writing) Wheel(page, ci, ev.delta.y > 0 ? 3 : -3, ev.mousePosition); ev.Use(); }
             else if (ev.type == EventType.MouseDown && ev.button == 0 && !binding && PageBar().Contains(ev.mousePosition)) { _barHeld = true; BarTo(page, ci, ev.mousePosition.y); ev.Use(); }
             else if (ev.type == EventType.MouseDown) { if (!binding) Click(ev.mousePosition, page, ev.button); ev.Use(); if (!Opened) return; }
             else if (ev.type == EventType.MouseDrag) { if (_barHeld) BarTo(page, ci, ev.mousePosition.y); else if (_dragRow != null) { _dragX = ev.mousePosition.x; _dragMoved = true; } ev.Use(); }
@@ -672,7 +674,7 @@ namespace Monolith
             int cols = ColsFor();
             // with the mouse in use the cursor shows only while the mouse is on the help, which is then about the
             // cursor's row, and while a list or the colors are open, which belong to that row
-            bool showCur = pageOn && (!_byMouse || _pop != null || helpBox.Contains(mouse));
+            bool showCur = pageOn && (!_byMouse || _pop != null || _editRow != null || helpBox.Contains(mouse));
             for (int i = 0; i < VisRows && page.Top + i < _vis.Count; i++)
             {
                 int idx = page.Top + i; MenuRow row = _vis[idx];
@@ -690,6 +692,7 @@ namespace Monolith
             if (hand != null && hand.Show != null && Needs(hand) == null) hand.Show();
             // a list or the colors, open: over everything else
             if (_pop != null) PopDraw(mouse, mouseMoved);
+            else if (Writing) TextDraw();
         }
 
         // ---- text that is put together only when something may have changed it
@@ -771,28 +774,14 @@ namespace Monolith
 
         // the help is 75 cells wide, as lang/make.py checks every text against
         private const int InfoCols = 75;
-        private string _infoOf, _infoWhole; private bool _infoSaid; private string[] _infoLines = new string[0];
-        // the help, and under it the whole of a text its row has no room for (that one goes first when both do not fit)
-        private string[] InfoLines(string text, bool said, string whole)
+        private string _infoOf; private bool _infoSaid; private string[] _infoLines = new string[0];
+        private string[] InfoLines(string text, bool said)
         {
-            if (text == _infoOf && said == _infoSaid && whole == _infoWhole) return _infoLines;
-            _infoOf = text; _infoSaid = said; _infoWhole = whole;
-            string[] own = Wrap(whole, InfoCols, InfoRows), lines = own.Length < InfoRows ? Wrap(text, InfoCols, InfoRows - own.Length) : new string[0];
-            _infoLines = new string[lines.Length + own.Length];
-            for (int i = 0; i < _infoLines.Length; i++)
-                _infoLines[i] = i < lines.Length ? Rich(said ? Mint : Txt, Esc(lines[i])) : Rich(Val, Esc(own[i - lines.Length]));
-            return _infoLines;
-        }
-
-        // a text someone can type has the same room on every row
-        private const int TextCells = 36;
-        private static int TextRoom(MenuRow row, int cols) { return Mathf.Clamp(cols - Lang.T(row.Label).Length - 2, ControlCells, TextCells); }
-        // the text of a row that has no room for all of it, also while it is typed; null for any other row
-        private string Whole(MenuRow row)
-        {
-            if (row.Kind != RowKind.Entry || row.Bind || row.Entry.SettingType != typeof(string) || IsPick(row) || (row == _editRow && _capture)) return null;
-            string v = row == _editRow ? _edit + " " : Show(row.Entry);   // (the cell of the cursor)
-            return v.Length > TextRoom(row, ColsFor()) ? v : null;
+            if (text == _infoOf && said == _infoSaid) return _infoLines;
+            _infoOf = text; _infoSaid = said;
+            string[] lines = Wrap(text, InfoCols, InfoRows);
+            for (int i = 0; i < lines.Length; i++) lines[i] = "<color=" + (said ? Mint : Txt) + ">" + Esc(lines[i]) + "</color>";
+            return _infoLines = lines;
         }
 
         // "Default: 1" for the row the help is about: a row's default stays what it is
@@ -805,7 +794,7 @@ namespace Monolith
             return _defText = Fit(Lang.T("Default: ") + (row.Bind && e.SettingType == typeof(string) ? Lang.T(Monolith.Keys.Name((string)e.DefaultValue, row.Empty)) : (row.Percent ? Mathf.RoundToInt(Convert.ToSingle(e.DefaultValue) * 100f).ToString(CultureInfo.InvariantCulture) : ShowDefault(e)) + row.Unit), 60);
         }
 
-        private MenuRow _descFor; private int _descStamp = -1; private string _desc, _whole;
+        private MenuRow _descFor; private int _descStamp = -1; private string _desc;
 
         // What the row in hand does, and as its last sentence what its default is (R goes back to it). The key bar.
         // The text starts on the column the lists start on.
@@ -817,18 +806,18 @@ namespace Monolith
             // a grey row: what is in the way comes first, and it has no default to go back to while it is
             string needs = told != null ? Needs(told) : null;
             // a row's help is read again only when something may have changed it; a mod that writes its own (Says) every time
-            string text, whole = null;
+            string text;
             if (said) text = _say;
             else if (told == null) { Unhover(); text = InfoText(overCat, pageOn); }
-            else if (told.Says == null && told == _descFor && _descStamp == _stamp) { text = _desc; whole = _whole; }
+            else if (told.Says == null && told == _descFor && _descStamp == _stamp) text = _desc;
             else
             {
                 text = Describe(told);
                 if (needs != null) text = Lang.T(needs) + (string.IsNullOrEmpty(text) ? "" : " " + text);
                 else if (told.Kind == RowKind.Entry && told.Entry != null) text = (string.IsNullOrEmpty(text) ? "" : text + " ") + DefaultText(told).TrimEnd('.') + ".";
-                _descFor = told; _descStamp = _stamp; _desc = text; _whole = whole = Whole(told);
+                _descFor = told; _descStamp = _stamp; _desc = text;
             }
-            string[] lines = InfoLines(text ?? "", said, whole);
+            string[] lines = InfoLines(text ?? "", said);
             for (int i = 0; i < lines.Length; i++) Line(info.x, info.y + i * _ch, lines[i]);
 
             Rect kb = new Rect(_win.x, _win.yMax - _ch, _win.width, _ch);
@@ -959,7 +948,7 @@ namespace Monolith
 
         // Every control has the same room, and ends on its last cell: a switch, a name, a key, a color, the ▼ of a
         // list, a slider's number. So the values of a page end on one column. A slider's bar starts on the first cell.
-        private const int ControlCells = 20, NumberCells = 6, BarCells = ControlCells - NumberCells - 1;
+        private const int ControlCells = 20, TextCells = 36, NumberCells = 6, BarCells = ControlCells - NumberCells - 1;
         private static readonly string BarGap = new string(' ', BarCells + 1);
         private static readonly Color GreyFill = new Color32(0x64, 0x6A, 0x64, 0xFF);
         private static readonly Color KnobCur = new Color32(0xF0, 0xFC, 0x9D, 0xFF), KnobRest = new Color32(0xAD, 0xB3, 0xAC, 0xFF);
@@ -973,10 +962,10 @@ namespace Monolith
             used = ControlCells;
             int room = Mathf.Max(ControlCells, cols - Lang.T(row.Label).Length - 2);   // a long name takes what the label leaves
             if (row == _bindRow || (row == _editRow && _capture)) return "<color=" + Hot + ">" + Esc(Right(Lang.T("press a key…"), ControlCells)) + "</color>";
-            if (row == _editRow)
+            if (row == _editRow && !Writing)
             {
-                // text being typed has its cursor in the last cell
-                v = Tail(_edit, TextRoom(row, cols) - 1);
+                // a number being typed has its cursor in the last cell
+                v = Tail(_edit, room - 1);
                 used = Mathf.Max(ControlCells, v.Length + 1);
                 return new string(' ', used - v.Length - 1) + Typing(v, _editFresh);
             }
@@ -1004,7 +993,8 @@ namespace Monolith
                 v = (row.Percent ? Mathf.RoundToInt(Number(e) * 100f).ToString(CultureInfo.InvariantCulture) : Show(e)) + row.Unit; if (v.Length > NumberCells) v = v.Substring(0, NumberCells);
                 return BarGap + "<color=" + Val + ">" + v.PadLeft(NumberCells) + "</color>";
             }
-            v = Fit(row.Empty != null && e.GetSerializedValue().Length == 0 ? Lang.T(row.Empty) : Show(e), TextRoom(row, cols));
+            // a text has the same room on every row; all of it is in its window
+            v = Fit(row.Empty != null && e.GetSerializedValue().Length == 0 ? Lang.T(row.Empty) : Show(e), Mathf.Min(room, TextCells));
             used = Mathf.Max(ControlCells, v.Length);
             return "<color=" + Val + ">" + Esc(v.PadLeft(used)) + "</color>";
         }
@@ -1597,9 +1587,12 @@ namespace Monolith
             // a click away from a value being typed keeps it, if it is one the setting takes; an action's text is dropped
             if (_editRow != null)
             {
-                if (!_capture && _editRow.Take == null && _edit.Length > 0)
+                bool text = Writing;
+                if (text && _textR.Contains(m)) return;
+                if (text || (!_capture && _editRow.Take == null && _edit.Length > 0))
                     SetTyped(_editRow, _edit);
                 _editRow = null; _capture = false;
+                if (text) return;   // it closes its window, as with a list
             }
             if (_navR.Contains(m))
             {
@@ -1677,7 +1670,7 @@ namespace Monolith
             _editRow = row; _capture = false; _modeFrame = Time.frameCount;
             _edit = row.Percent ? Mathf.RoundToInt(Number(e) * 100f).ToString(CultureInfo.InvariantCulture)
                 : t == typeof(float) ? ((float)e.BoxedValue).ToString("0.###", CultureInfo.InvariantCulture) : e.GetSerializedValue();
-            _editFresh = true;
+            _editFresh = !Writing;   // a text goes on at its end
         }
 
         // a row's own action: its answer is shown, and a page that it took away is left

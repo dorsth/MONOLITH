@@ -504,6 +504,25 @@ namespace Monolith
             if (p.Finding) FindFooter(p);
         }
 
+        // A text being typed: all of it, in a window under its row. It is always as high as the longest text (EditMax)
+        // needs, so nothing moves while one types; of a longer one, from a file, the end shows.
+        private const int TextRows = 4;
+        private Rect _textR; private string _textOf; private string[] _textLines;
+        private void TextDraw()
+        {
+            int at = _vis.IndexOf(_editRow) - Current().Top;
+            float w = _pageR.width - 2f * _cw;
+            int cols = (int)(w / _cw) - 5;   // (and a cell for the cursor)
+            if (_edit != _textOf) { _textOf = _edit; _textLines = _edit.Length > 0 ? Wrap(_edit, cols, EditMax) : new[] { "" }; }
+            // (hardly any room under its frame: under the Lobby page's last row it would cover the panel's own line)
+            _textR = new Rect(Px(_pageR.x + _cw), _rowY0 + (at + 1) * _ch, w, Px((TextRows + 1.6f) * _ch));
+            Fill(_textR, Drop);
+            Box(new Rect(_textR.x + _cw * 0.5f, _textR.y + _ch * 0.5f, w - _cw, (TextRows + 1) * _ch), null, false, 1);
+            int last = _textLines.Length - 1, top = Mathf.Max(0, last + 1 - TextRows);
+            for (int i = top; i <= last; i++)
+                Line(_textR.x + _cw * 2f, _textR.y + (i - top + 1) * _ch, i == last ? Typing(_textLines[i], false) : Rich(Val, Esc(_textLines[i])));
+        }
+
         // what is typed in a list, in the bottom line of its frame, as the search of the menu shows it in the title
         private void FindFooter(Pop p)
         {
