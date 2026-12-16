@@ -5,7 +5,7 @@ namespace Monolith
 {
     internal static partial class Lang
     {
-        private static readonly Dictionary<string, string> Table = new Dictionary<string, string>(390)
+        private static readonly Dictionary<string, string> Table = new Dictionary<string, string>(385)
         {
             { "Crosshair", "Прицел" },
             { "Viewmodel", "Вьюмодель" },
@@ -51,15 +51,10 @@ namespace Monolith
             { "Counts from the next kill.", "Действует со следующего убийства." },
             { "Lobby", "Лобби" },
             { "Options for lobbies you host, chat messages, score bans and the lobby browser.", "Настройки ваших лобби, сообщения в чат, баны по счёту и список лобби." },
-            { "Ban players with a low score from lobbies you host.", "Бан игроков с низким счётом в ваших лобби." },
-            { "Host scores, sorting and filters for the list of lobbies.", "Счёт хостов, сортировка и фильтры для списка лобби." },
-            { "Other lobbies", "Чужие лобби" },
-            { "List", "Список" },
             { "My lobby", "Моё лобби" },
             { "Messages", "Сообщения" },
             { "Score bans", "Баны по счёту" },
             { "Lobby browser", "Список лобби" },
-            { "Filters", "Фильтры" },
             { "Score bans is off.", "Баны по счёту выключены." },
             { "Better lobby browser is off.", "Удобный список лобби выключен." },
             { "Bans players with a score under your minimum when they join a lobby you host. Only from that lobby.", "Банит игроков со счётом ниже минимума, когда они заходят в ваше лобби. Только в этом лобби." },

@@ -2,9 +2,10 @@
 
 ## Unreleased
 - New page: Lobby. It has the lobby options and chat messages that were in General.
-- New: the lobby browser shows the rank and score of each host, puts the highest score first, refreshes itself while it is empty, and has filters. Made by balu (MatchFilter). Lobby, Lobby browser, Better lobby browser turns it off.
+- New: the lobby browser shows the rank and score of each host, puts the highest score first, refreshes itself while it is empty, and has filters. Made by balu (MatchFilter). Lobby, Better lobby browser turns it off.
 - New: Score bans, in Lobby. Players under your minimum score are banned when they join a lobby you host. Off by default. Made by balu (AutoScoreBan).
 - New: Killfeed icons, in HUD. Kills show the weapon as an icon, in a color you pick. Off by default, on in the balu and skipper presets. Made by clodcan (KillfeedIcons).
+- Long texts in the menu, like the ban message, show in full when there is room. While you type a long one you see the end of it.
 - Presets no longer change anything in Lobby, like they leave your sensitivity and volumes alone.
 - New: balu and skipper, presets in Configs with the configs they play with. Like the others, they leave your sensitivity, keybinds, volumes and music alone.
 - Match stats is now three switches: Round end stats, Tab stats and Match end stats. If Match stats was off, all three are off.

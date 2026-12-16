@@ -22,9 +22,7 @@ T = [
 ('Icon color', 'Цвет иконок', 'L35'), ('Killfeed icons is off.', 'Иконки в ленте убийств выключены.', 'W37'), ('Counts from the next kill.', 'Действует со следующего убийства.', 'tip'),
 # ---- lobby
 ('Lobby', 'Лобби', 'nav'), ('Options for lobbies you host, chat messages, score bans and the lobby browser.', 'Настройки ваших лобби, сообщения в чат, баны по счёту и список лобби.', 'info'),
-('Ban players with a low score from lobbies you host.', 'Бан игроков с низким счётом в ваших лобби.', 'info'), ('Host scores, sorting and filters for the list of lobbies.', 'Счёт хостов, сортировка и фильтры для списка лобби.', 'info'),
-('Other lobbies', 'Чужие лобби', 'L30'), ('List', 'Список', 'L30'),
-('My lobby', 'Моё лобби', 'L30'), ('Messages', 'Сообщения', 'L30'), ('Score bans', 'Баны по счёту', 'L30'), ('Lobby browser', 'Список лобби', 'L30'), ('Filters', 'Фильтры', 'L30'),
+('My lobby', 'Моё лобби', 'L30'), ('Messages', 'Сообщения', 'L30'), ('Score bans', 'Баны по счёту', 'L30'), ('Lobby browser', 'Список лобби', 'L30'),
 ('Score bans is off.', 'Баны по счёту выключены.', 'W37'), ('Better lobby browser is off.', 'Удобный список лобби выключен.', 'W37'),
 ('Bans players with a score under your minimum when they join a lobby you host. Only from that lobby.', 'Банит игроков со счётом ниже минимума, когда они заходят в ваше лобби. Только в этом лобби.', 'tip'),
 ('Minimum score', 'Минимальный счёт', 'L35'), ('The lowest leaderboard score that can stay.', 'Наименьший счёт в таблице лидеров, с которым можно остаться.', 'tip'),

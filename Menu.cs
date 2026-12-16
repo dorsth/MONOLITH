@@ -526,6 +526,7 @@ namespace Monolith
 
         private static string Esc(string s) { return s == null ? "" : s.Replace('<', '‹').Replace('>', '›'); }
         private static string Fit(string s, int n) { if (n <= 0) return ""; return s.Length <= n ? s : (n == 1 ? "…" : s.Substring(0, n - 1) + "…"); }
+        private static string Tail(string s, int n) { return s.Length <= n ? s : "…" + s.Substring(s.Length - n + 1); }   // text being typed: its end is where the cursor is
         private static string Pad(string s, int n) { s = Fit(s, n); return s.Length >= n ? s : s + new string(' ', n - s.Length); }
         // ends on the last of n cells
         private static string Right(string s, int n) { return Fit(s, n).PadLeft(n); }
@@ -745,7 +746,7 @@ namespace Monolith
             if (!_searching) return _title = Fit(PathText(page, cols), cols);
             // of a long search the end shows: what is typed last
             string say = Lang.T("search: "), find = _query + "_"; int room = cols - say.Length;
-            return _title = say + (find.Length <= room ? find : "…" + find.Substring(find.Length - room + 1));
+            return _title = say + Tail(find, room);
         }
 
         // The time on the page's top frame, as Far shows it: over the right corner, its last letter on the frame's
@@ -787,7 +788,7 @@ namespace Monolith
             if (row == _defFor && Lang.Ru == _defRu) return _defText;
             _defFor = row; _defRu = Lang.Ru;
             ConfigEntryBase e = row.Entry;
-            return _defText = Fit(Lang.T("Default: ") + (row.Bind && e.SettingType == typeof(string) ? Lang.T(Monolith.Keys.Name((string)e.DefaultValue, row.Empty)) : (row.Percent ? Mathf.RoundToInt(Convert.ToSingle(e.DefaultValue) * 100f).ToString(CultureInfo.InvariantCulture) : ShowDefault(e)) + row.Unit), 30);
+            return _defText = Fit(Lang.T("Default: ") + (row.Bind && e.SettingType == typeof(string) ? Lang.T(Monolith.Keys.Name((string)e.DefaultValue, row.Empty)) : (row.Percent ? Mathf.RoundToInt(Convert.ToSingle(e.DefaultValue) * 100f).ToString(CultureInfo.InvariantCulture) : ShowDefault(e)) + row.Unit), 60);
         }
 
         private MenuRow _descFor; private int _descStamp = -1; private string _desc;
@@ -810,7 +811,7 @@ namespace Monolith
             {
                 text = Describe(told);
                 if (needs != null) text = Lang.T(needs) + (string.IsNullOrEmpty(text) ? "" : " " + text);
-                else if (told.Kind == RowKind.Entry && told.Entry != null) text = (string.IsNullOrEmpty(text) ? "" : text + " ") + DefaultText(told) + ".";
+                else if (told.Kind == RowKind.Entry && told.Entry != null) text = (string.IsNullOrEmpty(text) ? "" : text + " ") + DefaultText(told).TrimEnd('.') + ".";
                 _descFor = told; _descStamp = _stamp; _desc = text;
             }
             string[] lines = InfoLines(text ?? "", said);
@@ -913,7 +914,7 @@ namespace Monolith
                 case RowKind.Action:
                 {
                     string act = Lang.T(row.Label);
-                    if (row == _editRow) return "<color=" + Mint + ">" + Esc(act) + ": </color>" + Typing(Fit(_edit, cols - act.Length - 4), false);
+                    if (row == _editRow) return "<color=" + Mint + ">" + Esc(act) + ": </color>" + Typing(Tail(_edit, cols - act.Length - 4), false);
                     if (row == _armed) return "<color=" + Hot + ">" + Esc(Pad(act + Lang.T(_armedByClick ? ": click again" : ": E again"), cols)) + "</color>";
                     if (row.Dyn != null)   // its value on the right, with or without something to press (credits: nothing)
                     {
@@ -956,11 +957,12 @@ namespace Monolith
             ConfigEntryBase e = row.Entry; Type t = e.SettingType;
             string v;
             used = ControlCells;
+            int room = Mathf.Max(ControlCells, cols - Lang.T(row.Label).Length - 2);   // a long text takes what the name leaves
             if (row == _bindRow || (row == _editRow && _capture)) return "<color=" + Hot + ">" + Esc(Right(Lang.T("press a key…"), ControlCells)) + "</color>";
             if (row == _editRow)
             {
-                // text being typed has its cursor in the last cell, and takes room from the name once it is longer
-                v = Fit(_edit, Mathf.Clamp(cols - Lang.T(row.Label).Length - 2, ControlCells - 1, cols / 2));
+                // text being typed has its cursor in the last cell
+                v = Tail(_edit, room - 1);
                 used = Mathf.Max(ControlCells, v.Length + 1);
                 return new string(' ', used - v.Length - 1) + Typing(v, _editFresh);
             }
@@ -973,11 +975,10 @@ namespace Monolith
             if (t == typeof(bool)) return "<color=" + Val + ">" + Right(row.Covered && Needs(row) != null ? "[x]" : Show(e), ControlCells) + "</color>";
             // The ▼ is for a list that drops down under its row, in the value's color: yellow is for keys, titles
             // and headings. Pictures open as a window of their own, as the colors do, so their row has the name alone.
-            // a long name takes room from the row's own name, as text being typed does, and still ends on the column
             if (IsPick(row))
             {
                 int arrow = row.Icon != null ? 0 : 2;   // (a list of pictures has none, also while its pictures load: the row stays the same)
-                v = Fit(LabelOf(row, e.BoxedValue), Mathf.Clamp(cols - Lang.T(row.Label).Length - 2, ControlCells, cols / 2) - arrow);
+                v = Fit(LabelOf(row, e.BoxedValue), room - arrow);
                 used = Mathf.Max(ControlCells, v.Length + arrow);
                 return "<color=" + Val + ">" + Esc(v.PadLeft(used - arrow)) + (arrow > 0 ? " ▼" : "") + "</color>";
             }
@@ -987,7 +988,9 @@ namespace Monolith
                 v = (row.Percent ? Mathf.RoundToInt(Number(e) * 100f).ToString(CultureInfo.InvariantCulture) : Show(e)) + row.Unit; if (v.Length > NumberCells) v = v.Substring(0, NumberCells);
                 return BarGap + "<color=" + Val + ">" + v.PadLeft(NumberCells) + "</color>";
             }
-            return "<color=" + Val + ">" + Esc(Right(row.Empty != null && e.GetSerializedValue().Length == 0 ? Lang.T(row.Empty) : Show(e), ControlCells)) + "</color>";
+            v = Fit(row.Empty != null && e.GetSerializedValue().Length == 0 ? Lang.T(row.Empty) : Show(e), room);
+            used = Mathf.Max(ControlCells, v.Length);
+            return "<color=" + Val + ">" + Esc(v.PadLeft(used)) + "</color>";
         }
 
         // Some mods keep a key as text ("L", "Semicolon"): a text box made you type the name. A text setting called a key,
