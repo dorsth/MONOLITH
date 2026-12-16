@@ -53,7 +53,7 @@ namespace Monolith
             { "Options for lobbies you host, chat messages, score bans and the lobby browser.", "Настройки ваших лобби, сообщения в чат, баны по счёту и список лобби." },
             { "My lobby", "Моё лобби" },
             { "Filters", "Фильтры" },
-            { "Players with a lower score are banned from your lobby when they join. Never your Steam friends. Not on the leaderboard counts as 0. 0: nobody is banned.", "Игроков с меньшим счётом банит в вашем лобби при входе. Друзей из Steam никогда. Игроки не из таблицы считаются как 0. 0: никого не банит." },
+            { "Players with a lower score are banned from your lobby when they join. Never your Steam friends. 0: nobody is banned.", "Игроков с меньшим счётом банит в вашем лобби при входе. Друзей из Steam никогда. 0: никого не банит." },
             { "Messages", "Сообщения" },
             { "Score bans", "Баны по счёту" },
             { "Lobby browser", "Список лобби" },

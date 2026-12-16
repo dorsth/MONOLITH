@@ -669,7 +669,7 @@ namespace Monolith
                  .Set("Enemy outlines when I host", Players.HostOutlines, null, "Remembered between launches. In other lobbies the host decides.")
                  .Set("Friendly fire when I host", Players.HostFriendlyFire, null, "Remembered between launches. In other lobbies the host decides.")
                  .Set("Hide default playlists", E(Tweaks, "Menus", "Hide Default Playlists"), null, "Only your own playlists show when you host.")
-                 .Set("Minimum score", E(Ban, "Settings", "MinScore"), null, "Players with a lower score are banned from your lobby when they join. Never your Steam friends. Not on the leaderboard counts as 0. 0: nobody is banned.")
+                 .Set("Minimum score", E(Ban, "Settings", "MinScore"), null, "Players with a lower score are banned from your lobby when they join. Never your Steam friends. 0: nobody is banned.")
                  .Head("Lobby browser")
                  .Set("Show host score", E(Filter, "5. Host Rank & Score", "ShowHostRankInLobbyName"), null, "The host's rank and score after the name of each lobby.")
                  .Set("Highest score first", E(Filter, "5. Host Rank & Score", "SortByScore"), null, "Sorts the list by the host's score.")

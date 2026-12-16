@@ -23,7 +23,7 @@ T = [
 # ---- lobby
 ('Lobby', 'Лобби', 'nav'), ('Options for lobbies you host, chat messages, score bans and the lobby browser.', 'Настройки ваших лобби, сообщения в чат, баны по счёту и список лобби.', 'info'),
 ('My lobby', 'Моё лобби', 'L30'), ('Filters', 'Фильтры', 'L30'),
-('Players with a lower score are banned from your lobby when they join. Never your Steam friends. Not on the leaderboard counts as 0. 0: nobody is banned.', 'Игроков с меньшим счётом банит в вашем лобби при входе. Друзей из Steam никогда. Игроки не из таблицы считаются как 0. 0: никого не банит.', 'tip'), ('Messages', 'Сообщения', 'L30'), ('Score bans', 'Баны по счёту', 'L30'), ('Lobby browser', 'Список лобби', 'L30'),
+('Players with a lower score are banned from your lobby when they join. Never your Steam friends. 0: nobody is banned.', 'Игроков с меньшим счётом банит в вашем лобби при входе. Друзей из Steam никогда. 0: никого не банит.', 'tip'), ('Messages', 'Сообщения', 'L30'), ('Score bans', 'Баны по счёту', 'L30'), ('Lobby browser', 'Список лобби', 'L30'),
 ('Minimum score', 'Минимальный счёт', 'L35'),
 ('Show host score', 'Показывать счёт хоста', 'L35'), ("The host's rank and score after the name of each lobby.", 'Ранг и счёт хоста после названия каждого лобби.', 'tip'),
 ('Highest score first', 'Сначала высокий счёт', 'L35'), ("Sorts the list by the host's score.", 'Сортирует список по счёту хоста.', 'tip'),
