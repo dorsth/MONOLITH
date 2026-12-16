@@ -186,7 +186,7 @@ namespace Monolith
             { "Hide my bullet trails", "Скрыть мои следы пуль" },
             { "Hide other players bullet trails", "Скрыть следы пуль других игроков" },
             { "White keeps each gun's own color.", "Белый сохраняет цвет каждого оружия." },
-            { "Opacity", "Непрозрачность" },
+            { "Opacity", "Видимость" },
             { "Lower is fainter.", "Чем меньше, тем бледнее." },
             { "No bullet casings", "Без гильз" },
             { "No casings or their sounds, from any gun.", "Без гильз и их звука у любого оружия." },

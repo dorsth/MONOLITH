@@ -969,8 +969,9 @@ namespace Monolith
             if (row.Bind) return "<color=" + Val + ">" + Esc(Right(Lang.T(Monolith.Keys.Name(e.GetSerializedValue(), row.Empty)), ControlCells)) + "</color>";
             if (t == typeof(Color))
             {
-                v = Fit(Hex(e.GetSerializedValue()), ControlCells - 2);
-                return new string(' ', ControlCells - 2 - v.Length) + "<color=#" + ColorUtility.ToHtmlStringRGB((Color)e.BoxedValue) + ">■</color> <color=" + Val + ">" + v + "</color>";
+                Color c = (Color)e.BoxedValue; v = Hex(c);
+                string faint = c.a < 1f ? Percent(c) + " " : "";
+                return "<color=" + Dim + ">" + faint.PadLeft(ControlCells - 2 - v.Length) + "</color><color=#" + v + ">■</color> <color=" + Val + ">" + v + "</color>";
             }
             if (t == typeof(bool)) return "<color=" + Val + ">" + Right(row.Covered && Needs(row) != null ? "[x]" : Show(e), ControlCells) + "</color>";
             // The ▼ is for a list that drops down under its row, in the value's color: yellow is for keys, titles
@@ -1120,7 +1121,7 @@ namespace Monolith
         {
             _dragMoved = false;
             _dragNext = Time.unscaledTime + 1f / 60f;
-            Slide(_dragRow, _dragX);
+            if (_pop != null) FadeAt(_pop, _dragX); else Slide(_dragRow, _dragX);
         }
 
         // the mouse on a slider: the knob goes where the mouse is, in whole steps, and onto the default when it is close to it
@@ -1182,8 +1183,9 @@ namespace Monolith
             return t == typeof(string) && s.Length == 0 ? Lang.T("(empty)") : s;
         }
 
-        // a color as text: RRGGBB, with its last two digits only when it is see-through
-        private static string Hex(string rgba) { return rgba.Length == 8 && rgba.EndsWith("FF", StringComparison.OrdinalIgnoreCase) ? rgba.Substring(0, 6) : rgba; }
+        // a color as text: RRGGBB. How see-through it is, is a percent of its own
+        private static string Hex(Color c) { return ColorUtility.ToHtmlStringRGB(c); }
+        private static string Percent(Color c) { return Mathf.RoundToInt(c.a * 100f).ToString(CultureInfo.InvariantCulture) + "%"; }
 
         private static MenuRow _hovered;
 
@@ -1240,7 +1242,7 @@ namespace Monolith
         {
             object d = e.DefaultValue;
             if (d is bool) return Lang.T((bool)d ? "on" : "off");
-            if (d is Color) return Hex(ColorUtility.ToHtmlStringRGBA((Color)d));
+            if (d is Color) return Hex((Color)d);
             return d == null || d as string == "" ? Lang.T("empty") : LabelOf(null, d);
         }
 

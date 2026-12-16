@@ -112,7 +112,7 @@ T = [
 ('Bullet trails', 'Следы пуль', 'L50'), ('Hide my bullet trails', 'Скрыть мои следы пуль', 'L35'),
 ('Hide other players bullet trails', 'Скрыть следы пуль других игроков', 'L35'),
 ("White keeps each gun's own color.", 'Белый сохраняет цвет каждого оружия.', 'tip'),
-('Opacity', 'Непрозрачность', 'L35'), ('Lower is fainter.', 'Чем меньше, тем бледнее.', 'tip'),
+('Opacity', 'Видимость', 'L35'), ('Lower is fainter.', 'Чем меньше, тем бледнее.', 'tip'),
 ('No bullet casings', 'Без гильз', 'L35'), ('No casings or their sounds, from any gun.', 'Без гильз и их звука у любого оружия.', 'tip'),
 ('Bodies and blood', 'Тела и кровь', 'L50'),
 ('Hide ragdolls', 'Скрыть рэгдоллы', 'L35'), ('Dead bodies and the pieces of an explosive death.', 'Тела и куски тел после взрыва.', 'tip'),
