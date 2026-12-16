@@ -39,6 +39,8 @@ Press F2 in game to open the menu.
 
 - **Settings:** in MONOLITH or the config file. With Mod Menu installed, Mod Menu only has the menu key and a button that opens MONOLITH.
 - **Your own crosshairs and sounds:** pick Open folder at the end of a crosshair or sound list, put your files there, then restart the game.
+- **Your own killfeed icons:** replace a PNG in the KillfeedIcons folder next to MONOLITH.dll and keep its name, then restart the game.
+- Keep a copy of your own crosshairs, sounds and icons somewhere else: updating in a mod manager replaces the whole MONOLITH folder.
 - Configs > Export to clipboard copies your settings as one line of text, and Import from clipboard loads one. Sensitivity and keybinds load only with Include controls on.
 - An update notice in the main menu says when a new version is out. Close the game, then update in your mod manager.
 

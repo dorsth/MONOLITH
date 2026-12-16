@@ -5,7 +5,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -49,8 +48,8 @@ namespace KillfeedIcons
             catch (Exception e) { Log.LogWarning("The killfeed stays as the game has it: " + e.Message); }
         }
 
-        // loaded at the start, so the first kill does not wait for it
-        private void Start() { if (On.Value) Load(); }
+        // loaded at the start or when it is turned on, so the first kill does not wait for it
+        private void Start() { if (On.Value) Load(); On.SettingChanged += (s, e) => { if (On.Value) Load(); }; }
 
         // the line on the screen is changed, not the text the game was given: that one other mods and the log read
         private static void Written(Transform ___parentForChatLines)
@@ -78,6 +77,7 @@ namespace KillfeedIcons
             Match kill = Kill.Match(line), suicide = kill.Success ? null : Suicide.Match(line);
             if (!kill.Success && !suicide.Success) return null;
             Load();
+            if (Index.Count == 0) return null;
             // a tag left open in a name does not turn the rest of the line
             const string plain = " <rotate=0><voffset=0><size=100%>";
             if (!kill.Success) return Victim(suicide.Groups[1].Value) + plain + Icon("skull");
@@ -99,33 +99,35 @@ namespace KillfeedIcons
         private static readonly Dictionary<string, int> Index = new Dictionary<string, int>();
         private static TMP_SpriteAsset _icons;
 
-        // one picture with every icon, and where each is in it: make.py put both in the dll from the icons folder
+        // the PNGs of the KillfeedIcons folder next to the dll, put in one picture. A file has the name of its weapon
         private static void Load()
         {
             if (_icons != null) return;
             Index.Clear();
-            var sheet = new Texture2D(2, 2, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave };
-            using (var png = new MemoryStream()) { Resource("killfeed.png").CopyTo(png); sheet.LoadImage(png.ToArray(), true); }
             _icons = ScriptableObject.CreateInstance<TMP_SpriteAsset>();
             _icons.hideFlags = HideFlags.HideAndDontSave;
             // without a version TextMesh Pro takes it for one from before 1.1.0 and converts it, which empties it
             AccessTools.Field(typeof(TMP_SpriteAsset), "m_Version").SetValue(_icons, "1.1.0");
+            string folder = Path.Combine(Path.GetDirectoryName(typeof(Plugin).Assembly.Location), "KillfeedIcons");
+            string[] files = Directory.Exists(folder) ? Directory.GetFiles(folder, "*.png") : new string[0];
+            if (files.Length == 0) { Log.LogWarning("The killfeed stays as the game has it: no icons in " + folder); return; }
+            var pictures = new Texture2D[files.Length];
+            for (int i = 0; i < files.Length; i++) { pictures[i] = new Texture2D(2, 2, TextureFormat.RGBA32, false); pictures[i].LoadImage(File.ReadAllBytes(files[i])); }
+            var sheet = new Texture2D(2, 2, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave };
+            Rect[] spots = sheet.PackTextures(pictures, 2, 4096, true);
             _icons.spriteSheet = sheet;
             _icons.material = new Material(Shader.Find("TextMeshPro/Sprite")) { mainTexture = sheet, hideFlags = HideFlags.HideAndDontSave };
-            using (var list = new StreamReader(Resource("killfeed.txt")))
-                for (string row; (row = list.ReadLine()) != null;)
-                {
-                    string[] p = row.Split(' ');
-                    int[] n = Array.ConvertAll(p.Skip(1).ToArray(), s => int.Parse(s, CultureInfo.InvariantCulture));
-                    uint i = (uint)Index.Count;
-                    var glyph = new TMP_SpriteGlyph(i, new GlyphMetrics(n[2], n[3], 0f, n[3] * 0.75f, n[2]), new GlyphRect(n[0], n[1], n[2], n[3]), 1f, 0);
-                    _icons.spriteGlyphTable.Add(glyph);
-                    _icons.spriteCharacterTable.Add(new TMP_SpriteCharacter(0xE000 + i, glyph) { name = p[0] });
-                    Index[p[0]] = (int)i;
-                }
+            for (int i = 0; i < files.Length; i++)
+            {
+                Destroy(pictures[i]);
+                int x = Mathf.RoundToInt(spots[i].x * sheet.width), y = Mathf.RoundToInt(spots[i].y * sheet.height), w = Mathf.RoundToInt(spots[i].width * sheet.width), h = Mathf.RoundToInt(spots[i].height * sheet.height);
+                var glyph = new TMP_SpriteGlyph((uint)i, new GlyphMetrics(w, h, 0f, h * 0.75f, w), new GlyphRect(x, y, w, h), 1f, 0);
+                string name = Plain(Path.GetFileNameWithoutExtension(files[i]));
+                _icons.spriteGlyphTable.Add(glyph);
+                _icons.spriteCharacterTable.Add(new TMP_SpriteCharacter(0xE000 + (uint)i, glyph) { name = name });
+                Index[name] = i;
+            }
             _icons.UpdateLookupTables();
         }
-
-        private static Stream Resource(string name) { return typeof(Plugin).Assembly.GetManifestResourceStream(name); }
     }
 }
