@@ -12,7 +12,7 @@ Press F2 in game to open the menu.
 - **Hitmarkers:** their style, size, animation, color and opacity.
 - **Viewmodel:** the FOV, position, sway and bob of your weapon, for each weapon if you want.
 - **Camera:** turn off tilt, shake and recoil recovery, and set your own sprint and slide FOV.
-- **HUD:** match stats between rounds, on the Tab screen and after the match, weapon icons in the killfeed, and hide FPS, ping or prompts.
+- **HUD:** show match stats between rounds, on the Tab screen and after the match, show weapon icons in the killfeed, and hide FPS, ping or prompts.
 - **Effects:** hide or recolor bullet trails, and hide bodies, blood and bullet casings.
 - **Players:** change the outfit, hat and outline color of enemies and teammates, and mute voice chat, text chat or taunts.
 - **Audio:** your own hit, headshot and kill sounds, and the gun volume.
@@ -62,7 +62,7 @@ Press F2 in game to open the menu.
 - [Renzhi Li](https://github.com/be5invis/Iosevka) - made Iosevka. The menu's font is a custom build of it.
 - Glizzmn - made MovementPro, which the slide cooldown timer is based on.
 - scream - made No Blood.
-- clodcan - made [KillfeedIcons](https://thunderstore.io/c/straftat/p/clodcan/KillfeedIcons/), and prompt and weapon outline tweaks.
+- clodcan - made [KillfeedIcons](https://thunderstore.io/c/straftat/p/clodcan/KillfeedIcons/), prompt tweaks and weapon outline tweaks.
 - balu - made MatchFilter, the lobby browser and its filters, and AutoScoreBan, the score bans.
 - Kevnator - made [NoCameraRoll](https://thunderstore.io/c/straftat/p/Kevnator/NoCameraRoll/), the idea CameraTweaks builds on.
 - [kestrel](https://github.com/sneakykestrel) - made [Mod Menu](https://thunderstore.io/c/straftat/p/kestrel/Mod_Menu/), whose API lets MONOLITH show the settings of your other mods, and Minimal Viewmodels Reborn, which the weapon camera is based on.

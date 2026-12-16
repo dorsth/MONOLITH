@@ -14,7 +14,7 @@ T = [
 ('Taunts', 'Насмешки', 'L30'), ('search', 'поиск', 'W16'),
 ('Your crosshair and hitmarkers.', 'Ваш прицел и хитмаркеры.', 'info'),
 ('Weapon FOV, position and movement.', 'FOV, положение и движение оружия.', 'info'),
-('Camera tilt, shake, and sprint and slide FOV.', 'Наклон и тряска камеры, FOV при беге и подкате.', 'info'),
+('Camera tilt, shake, recoil and FOV.', 'Наклон, тряска, отдача и FOV камеры.', 'info'),
 ('Match stats, slide cooldown timer, killfeed and prompts.', 'Статистика матча, таймер подката, лента убийств и подсказки.', 'info'),
 ('Killfeed', 'Лента убийств', 'L30'), ('Killfeed icons', 'Иконки в ленте убийств', 'L35'), ('Kills show the weapon as an icon.', 'Убийства показывают оружие иконкой.', 'tip'),
 ('Icon color', 'Цвет иконок', 'L35'), ('Killfeed icons is off.', 'Иконки в ленте убийств выключены.', 'W37'),
@@ -31,7 +31,7 @@ T = [
 ('From MatchFilter.', 'Из MatchFilter.', 'info'),
 ('From AutoScoreBan.', 'Из AutoScoreBan.', 'info'),
 ('Bullet trails, bodies, blood and bullet casings.', 'Следы пуль, тела, кровь и гильзы.', 'info'), ('No dark edge when a shot passes close.', 'Без тёмного края экрана, когда пуля пролетает рядом.', 'tip'),
-('Outfits and outlines of other players, and mutes.', 'Одежда и обводка других игроков, и мут.', 'info'),
+('Outfits, outlines and mutes for other players.', 'Одежда и обводка других игроков, и мут.', 'info'),
 ('Mute', 'Без звука', 'L30'), ('Auto GG', 'Авто GG', 'L27'), ('Auto GG is off.', 'Авто GG выключено.', 'L37'), ('Says your message when a match ends.', 'Пишет ваше сообщение, когда матч заканчивается.', 'tip'), ('Voice chat', 'Голосовой чат', 'L27'), ('Text chat', 'Текстовый чат', 'L27'),
 ('You still hear your own.', 'Свои вы слышите.', 'tip'),
 ('Hitsounds, killsounds and gun volume.', 'Звуки попаданий и убийств, громкость оружия.', 'info'),
@@ -40,7 +40,7 @@ T = [
 ('Options for more FPS.', 'Настройки для большего FPS.', 'info'),
 ('Settings of your other mods.', 'Настройки других ваших модов.', 'info'), ('no options', 'нет настроек', 'L20'),
 ('Save, load and share your settings.', 'Сохранение, загрузка и обмен настройками.', 'info'),
-('Language, the menu key, menu animations.', 'Язык, клавиша меню, анимации меню.', 'info'),
+('Language, menu key and animations.', 'Язык, клавиша меню, анимации меню.', 'info'),
 ('Own FOV and position for a weapon.', 'Свои FOV и положение для оружия.', 'info'),
 
 # ---- crosshair

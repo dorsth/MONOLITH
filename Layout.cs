@@ -531,7 +531,7 @@ namespace Monolith
 
             // ---------------------------------------------------------------- camera
             {
-                var p = new MenuPage(null, "Camera", "Camera tilt, shake, and sprint and slide FOV.");
+                var p = new MenuPage(null, "Camera", "Camera tilt, shake, recoil and FOV.");
                 p.Head("Camera movement")
                  .Set("No tilt", E(Cam, "Camera", "NoTilt"), null, "When you strafe, slide or turn.")
                  .Set("No landing shake", E(Cam, "Camera", "NoFallShake"), null, "")
@@ -599,7 +599,7 @@ namespace Monolith
 
             // ---------------------------------------------------------------- players
             {
-                var p = new MenuPage(null, "Players", "Outfits and outlines of other players, and mutes.");
+                var p = new MenuPage(null, "Players", "Outfits, outlines and mutes for other players.");
                 const string forced = "Only on your screen, from the next round.";
                 Action<UnityEngine.Rect, object> suit = (c, v) => BundleMenu.I.OutfitIcon(c, false, v), hat = (c, v) => BundleMenu.I.OutfitIcon(c, true, v);
                 p.Head("Enemies")
@@ -704,7 +704,7 @@ namespace Monolith
 
             // ---------------------------------------------------------------- general
             {
-                var p = new MenuPage(null, "General", "Language, the menu key, menu animations.");
+                var p = new MenuPage(null, "General", "Language, menu key and animations.");
                 p.Head("Menu")
                  .Set("Language / Язык", Lang.Pick, null, "")
                  .Set("Open this menu", BundleMenu.Key, null, "")
