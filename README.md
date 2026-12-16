@@ -66,7 +66,7 @@ Press F2 in game to open the menu.
 - [clodcan](https://github.com/clodcan) - made [KillfeedIcons](https://thunderstore.io/c/straftat/p/clodcan/KillfeedIcons/), prompt tweaks and weapon outline tweaks.
 - balu - made [MatchFilter](https://thunderstore.io/c/straftat/p/GatekeepCLUB/MatchFilter/) and [AutoScoreBan](https://thunderstore.io/c/straftat/p/GatekeepCLUB/AutoScoreBan/).
 - Kevnator - made [NoCameraRoll](https://thunderstore.io/c/straftat/p/Kevnator/NoCameraRoll/).
-- kestrel - made [Mod Menu](https://thunderstore.io/c/straftat/p/kestrel/Mod_Menu/) and [Minimal Viewmodels Reborn](https://thunderstore.io/c/straftat/p/kestrel/Minimal_Viewmodels_Reborn/).
+- [kestrel](https://github.com/sneakykestrel) - made [Mod Menu](https://thunderstore.io/c/straftat/p/kestrel/Mod_Menu/) and [Minimal Viewmodels Reborn](https://thunderstore.io/c/straftat/p/kestrel/Minimal_Viewmodels_Reborn/).
 
 ## License
 
