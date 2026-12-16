@@ -200,7 +200,7 @@ T = [
 ('ok', 'ок', ''), ('Hex', 'Hex', 'W5'), ('delete', 'стереть', ''), ('type', 'текст', ''), ('to search', 'для поиска', ''), ('leave search', 'выйти из поиска', ''),
 # ---- values
 ('Squared', 'Прямые', 'W15'), ('Spiked', 'Острые', 'W15'), ('Nail', 'Гвоздь', 'W15'),
-('Solid default', 'Сплошные', 'W15'), ('Solid squared', 'Сплошн. прямые', 'W15'), ('Solid spiked', 'Сплошн. острые', 'W15'), ('Solid nail', 'Сплошн. гвоздь', 'W15'),
+('Default (solid)', 'Сплошные', 'W15'), ('Squared (solid)', 'Прямые сплошн.', 'W15'), ('Spiked (solid)', 'Острые сплошн.', 'W15'), ('Nail (solid)', 'Гвоздь сплошн.', 'W15'),
 ('Off', 'Выкл', 'W15'), ('Text', 'Текст', 'W15'), ('Bar', 'Полоса', 'W15'),
     (' is out', ' вышел', ''), ('Update it in ', 'Обновите в: ', ''), ('Click to get it on Thunderstore', 'Нажмите, чтобы скачать на Thunderstore', ''), ('(close the game before you install)', '(закройте игру перед установкой)', ''), ('your mod manager', 'ваш менеджер модов', ''),
     ('Style is Default.', 'Выбран стиль Стандарт.', 'L37'), ('Change color on hit is off.', 'Смена цвета при попадании выключена.', 'L37'), ('Hide hitmarkers is on.', 'Хитмаркеры скрыты.', 'L37'),

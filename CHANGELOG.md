@@ -1,55 +1,29 @@
 # MONOLITH changelog
 
-## Unreleased
-- Menu: descriptions are much shorter, and every page has its options in the same order.
-- Menu: a message you type has its own window with all of it. Typing goes on at its end instead of starting over.
-- New page: Lobby. It has the lobby options and chat messages that were in General.
-- New: the lobby browser can show the rank and score of each host and sort by it (both off by default), refreshes itself while it is empty, and has filters. Made by balu (MatchFilter).
-- New: Minimum score, in Lobby. Players with a lower score are banned when they join a lobby you host, except your Steam friends. 0 by default: nobody is banned. Made by balu (AutoScoreBan).
-- New: Killfeed icons, in HUD. Replaces text in the killfeed with icons, in a color you pick. Off by default, on in the balu and skipper presets. The icons are PNGs in the KillfeedIcons folder next to MONOLITH.dll, so you can replace them. Made by clodcan (KillfeedIcons).
-- New: Opacity for the crosshair and for the hitmarkers, in Crosshair. The hex value of a color is six digits now. An opacity you had in the last two digits of a crosshair or hitmarker color moves to the new setting.
-- Bullet trails have one opacity, the Opacity row in Effects. One that was in the last two digits of the trail color moves there. White trails then have each gun's own color again.
-- Presets no longer change anything in Lobby, like they leave your sensitivity and volumes alone.
-- New: balu and skipper, presets in Configs with the configs they play with. Like the others, they leave your sensitivity, keybinds, volumes and music alone.
-- Match stats is now three switches: Round end stats, Tab stats and Match end stats. They are off by default. Your setting carries over: if Match stats was on, all three are on.
-- Effects: Hide bodies and No blood are gone. The switches under them are their own, and all five are off by default. Your settings carry over.
-- Menu: the Hitmarker style row no longer changes the first time you open the menu.
-- Reduce VFX+: platforms that fall during a round come back the next round again. Animated parts of a map you can stand on or hit keep moving while off screen.
-- Hitmarkers: a hit never waits for the hitmarker to be drawn.
-- Menu: "not a picture" in the crosshair list is as small as "Default".
-- Menu: the search no longer shows two crosshair settings that did nothing.
-- Reduce VFX+: flickering lights flicker again after you turn it off.
-- Reduce VFX+: charging a hand canon no longer writes hundreds of warnings a second to the game's log.
-- Menu: sliders of other mods with very large numbers no longer jump to the wrong end.
-- Menu: the help of No recoil recovery is in Russian too.
-- Ultimate Tweaks: the test setting GC Between Takes is gone. It was off by default, and it made a longer stutter at the countdown and when you die.
-- The hidden test setting Detailed Log and the code for testing are gone.
-- Single camera viewmodel: the swing trail of your own katana shows again.
-- Viewmodel, Per weapon: weapons go by their names in the game, like Pistol (was Gun), AK (was AK_K) and Torrent (was DF_Torrent). The weapons you set up stay as they are.
-- Menu: the font comes with MONOLITH now, so the menu looks the same on every PC, Linux too. It looks almost the same as Consolas, the font it had on Windows.
-- Menu: the title of a page sits in the middle of its green box.
-- Menu: the title of a page always shows the page's own name, like the weapon under Per weapon. A long one lost it at the end.
-- Menu: a long search shows what you typed last.
-- Cleanup. Nothing changes in game.
-- Menu: dragging a slider or a popup is smoother. Settings are saved when you let go of a slider.
-- Menu: shorter descriptions that say what each option does.
-- Hitmarkers: Line ends is now Hitmarker style.
-- Hitmarkers: Spiked is new: each line starts round, then tapers to a point.
-- Hitmarkers: Nail is new: like Spiked, but each line points at the middle of the screen.
-- Hitmarkers: Solid default, Solid squared, Solid spiked and Solid nail are new: the same four styles without the dark rim.
-- Hitmarkers: Squared and Spiked are as big as the game's hitmarker at 100%, with its dark rim, which gets thinner with Thickness. Before, they came out thicker and longer.
-- Hitmarkers: Rounded is gone. If you used it, you get Solid default with twice the thickness, which looks like Rounded did. Saved and imported configs change the same way. Above 150% it comes out thinner, as thickness stops at 300%.
-- Hitmarkers: Animation is now Hitmarker animation.
+## 3.0.0
+Lobby page, killfeed icons and more hitmarkers.
+A new page for lobbies, icons in the killfeed and five new hitmarker styles. A new install starts with the game's own look.
+- New: Lobby, a page with your lobby options and messages, filters for the lobby browser, and Show host score and Sort by host score (both off by default). Made by balu (MatchFilter).
+- New: Minimum score, bans players with a lower score from lobbies you host, except your Steam friends. 0 by default: nobody is banned. Made by balu (AutoScoreBan).
+- New: Killfeed icons, replaces text in the killfeed with icons, in a color you pick. Off by default. The icons are PNGs in the KillfeedIcons folder next to MONOLITH.dll, so you can replace them. Made by clodcan (KillfeedIcons).
+- New: balu and skipper, presets in Configs with the configs they play with. Like the others, they leave your sensitivity, keybinds, volumes, music and the Lobby page alone.
+- Crosshair: the crosshair and the hitmarkers have an Opacity. One you had in the last two digits of a color moves there. Colors are six digits now.
+- Hitmarkers: Style (was Line ends) has Nail, and all four styles also as (solid), without the dark rim. Squared and Spiked are as big as the game's hitmarker at 100%.
+- Hitmarkers: Rounded is gone. If you used it, you get Default (solid) with twice the thickness, up to 300%, in saved configs too.
 - Hitmarkers: Same headshot animation is gone. Headshots always pop bigger than bodyshots, as in the game.
-- Hitmarkers: the hitmarker you are setting up shows in the middle of the screen, where a hit shows it, and in the Hitmarker style list as the style the cursor is on.
-- Crosshair: Size shows % after its number, like 120%.
-- Percents: hitmarker length, thickness, gap and animation, bullet trail width and opacity, prompt size, weapon sway and bob show as percents, 100% being the game's (was 1). Sound volumes show % too. Your settings stay as they are.
-- Long names in a list, like a crosshair's, show in full instead of ending in "…".
-- Sounds: 25 of the new hit sounds and 5 of the new kill sounds were too quiet, and are now about as loud as the rest.
-- Configs: loading a config no longer logs 8 warnings about the game's settings menu.
-- Menu: the keybinds of ChatCommands wait while the menu is open. Typing in the menu could run them.
-- New installs: the crosshair starts as the game's own (it was dot), and No tilt, No landing shake and No jump shake start off. The settings and configs you have stay as they are.
-- Dorsth preset: turns on the FPS cap of MONOLITH at 390. It had the number but left the cap off.
+- Effects: Hide bodies and No blood are gone. Ragdolls, dropped hats, hit blood, death blood and blood decals each have their own toggle. Your settings carry over.
+- HUD: Match stats is now Round end stats, Tab stats and Match end stats. Your setting carries over.
+- Effects: bullet trails have one opacity. One that was in the last two digits of the trail color moves there.
+- New installs start with the game's own crosshair (was dot), and with the bodies, blood, match stats, tilt, landing shake and jump shake toggles off. Settings and configs you have stay as they are.
+- Audio: 25 hit sounds and 5 kill sounds that were too quiet are about as loud as the rest.
+- Crosshair and Audio: cleaner names, like prilika inverted 1 (was prilika 2 2inverted) and zeeqpop (was zeeqpop 3lessdelay). What you picked stays, in saved configs too.
+- Performance: with Reduce VFX+, platforms that fall come back the next round, and flickering lights flicker again after you turn it off.
+- Viewmodel: the swing trail of your own katana shows again with Single camera viewmodel. Weapons under Per weapon go by their names in the game, like Pistol (was Gun).
+- Menu: the same font on every PC, shorter descriptions, smoother sliders, and sizes in percent (1 → 100%).
+- Menu: typing no longer triggers your ChatCommands keybinds.
+- Dorsth preset: turns the FPS cap on (it had the number but left it off).
+- Smaller fixes.
+- Includes CameraTweaks 1.2.8, CombatSounds 1.3.1, DorsthTweaks 2.0.0, MatchStats 2.0.0, NoGore 2.0.0, TrueSens 1.2.11, ViewmodelTweaks 2.1.2, ezCrosshair 1.5.0.
 
 ## 2.10.0
 More crosshairs and sounds, and fixes.

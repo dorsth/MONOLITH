@@ -83,6 +83,11 @@ namespace Monolith
             string cross;
             if (p.Values.TryGetValue(CrossOn, out cross)) { p.Values.Remove(CrossOn); if (cross == "false") p.Values[CrossPick] = EzCrosshair.Custom.Game; }
             if (!p.Values.ContainsKey(CrossPick)) p.Values[CrossPick] = EzCrosshair.EzCrosshairPlugin.Names[0];
+            // sounds and crosshairs that have another name since 3.0.0
+            string was, now;
+            foreach (uint id in new[] { HitSound, HeadHitSound, KillSound, MeleeKillSound })
+                if (p.Values.TryGetValue(id, out was) && CombatSounds.CombatSoundsPlugin.Renamed.TryGetValue(was, out now)) p.Values[id] = now;
+            if (EzCrosshair.EzCrosshairPlugin.Renamed.TryGetValue(p.Values[CrossPick], out now)) p.Values[CrossPick] = now;
             string still, scale, head, hit, melee, kill; float f;
             if (p.Values.TryGetValue(HeadHitSound, out head) && head == "Same as Hit")
                 p.Values[HeadHitSound] = p.Values.TryGetValue(HitSound, out hit) ? hit : "Default";

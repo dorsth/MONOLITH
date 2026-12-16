@@ -18,7 +18,7 @@ using UnityEngine.Networking;
 
 [assembly: AssemblyTitle("CombatSounds")]
 [assembly: AssemblyDescription("Custom hit and kill sounds, with volume sliders.")]
-[assembly: AssemblyVersion("1.3.0.0")]
+[assembly: AssemblyVersion("1.3.1.0")]
 
 // Only changes what you hear, so matchmaking with unmodded players still works.
 [assembly: StraftatMod(isVanillaCompatible: true)]
@@ -32,7 +32,7 @@ namespace CombatSounds
         internal static bool Quiet = false;
         public const string Guid = "dorsth.straftat.combatsounds";
         public const string Name = "CombatSounds";
-        public const string Version = "1.3.0";
+        public const string Version = "1.3.1";
 
         internal static ManualLogSource Log;
         private static readonly HashSet<string> Logged = new HashSet<string>();
@@ -41,6 +41,13 @@ namespace CombatSounds
         /// <summary>The folder the two sound folders are in.</summary>
         internal static string Folder;
         internal static ConfigEntry<int> GunVolume;
+
+        /// <summary>The names some sounds had in CombatSounds 1.3.0, with the ones they have now.</summary>
+        internal static readonly Dictionary<string, string> Renamed = new Dictionary<string, string>
+        {
+            { "ball 3", "ball 2" }, { "ballsheetsound", "ball sheet sound" }, { "beep 1", "beep" }, { "blop 4", "blop" }, { "click 4", "click 3" }, { "hit 6", "hit 3" }, { "hit 10", "hit 5" }, { "vice hit 11", "vice hit" }, { "wood 1", "wood" }, { "zeeqpop 3lessdelay", "zeeqpop" }, { "quake3 hit", "quake 3 hit" },
+            { "01 saya spawn", "saya spawn" }, { "bell 5", "bell" }, { "quake3 kill", "quake 3 kill" }
+        };
 
         private void Awake()
         {
@@ -73,6 +80,11 @@ namespace CombatSounds
             // hit and head hit share one folder, and kill and melee kill another: the head hit and melee kill sounds of
             // before are moved into them once
             Dictionary<string, string> renamed = Merge(Path.Combine(root, "HeadHitSounds"), hits, "head"), melee = Merge(Path.Combine(root, "MeleeKillSounds"), kills, "melee");
+            foreach (string key in new[] { "Hit Sound", "Head Hit Sound", "Kill Sound", "Melee Kill Sound" })
+            {
+                string was = Saved(Config, "Sounds", key), to;
+                if (was != null && Renamed.TryGetValue(was, out to)) ((Dictionary<ConfigDefinition, string>)AccessTools.Property(typeof(ConfigFile), "OrphanedEntries").GetValue(Config, null))[new ConfigDefinition("Sounds", key)] = to;
+            }
             string headWas = Saved(Config, "Sounds", "Head Hit Sound"), meleeWas = Saved(Config, "Sounds", "Melee Kill Sound");
             Hit = new SoundSlot(Config, SoundKind.Hit, "Hit Sound", hits, "When you hit a player.");
             HeadHit = new SoundSlot(Config, SoundKind.HeadHit, "Head Hit Sound", hits, "When you hit a head.");

@@ -21,8 +21,8 @@ using UnityEngine.UI;
 
 [assembly: AssemblyTitle("ezCrosshair")]
 [assembly: AssemblyDescription("Custom crosshairs, with 40 to pick from in any color and size.")]
-[assembly: AssemblyVersion("1.4.0.0")]
-[assembly: AssemblyFileVersion("1.4.0.0")]
+[assembly: AssemblyVersion("1.5.0.0")]
+[assembly: AssemblyFileVersion("1.5.0.0")]
 
 // Only changes what you see on your own screen, so matchmaking with unmodded players still works.
 [assembly: StraftatMod(isVanillaCompatible: true)]
@@ -35,14 +35,20 @@ namespace EzCrosshair
     {
         public const string Guid = "dorsth.straftat.ezcrosshair";
         public const string Name = "ezCrosshair";
-        public const string Version = "1.4.0";
+        public const string Version = "1.5.0";
         internal const string ModMenuGuid = "kestrel.straftat.modmenu";
 
         // in the order they're shown (Images.cs has each one's picture)
         internal static readonly string[] Names =
         {
             "dot", "square", "circle", "diamond", "dark diamond", "pinhole", "plus", "outlined plus", "chunky plus", "cross", "star", "brackets",
-            "a4", "aech sharpdotx", "circle open", "clover ascended", "clover ascended small", "default", "default 2", "donk", "fatcross 2", "fatcross 3", "freak", "gap 4px", "hash", "lmb dot", "lmb plus", "lmb smol plus", "opcross", "op dot", "pop dot", "prilika 1aa", "prilika 2 2inverted", "prilika 3inverted", "prilika 5 2invertedaa", "prilika 6 2aa", "ring outlined", "rxcrosspoopy", "x", "zeeq plus 2"
+            "a4", "aech sharp dot", "circle open", "clover ascended", "clover ascended small", "default 1", "default 2", "donk", "fat cross 1", "fat cross 2", "freak", "gap", "hash", "lmb dot", "lmb plus", "lmb smol plus", "op cross", "op dot", "pop dot", "prilika 1", "prilika 2", "prilika inverted 1", "prilika inverted 2", "prilika inverted 3", "ring outlined", "rx cross poopy", "x", "zeeq plus"
+        };
+
+        /// <summary>The names some crosshairs had until ezCrosshair 1.4.0, with the ones they have now.</summary>
+        internal static readonly Dictionary<string, string> Renamed = new Dictionary<string, string>
+        {
+            { "aech sharpdotx", "aech sharp dot" }, { "default", "default 1" }, { "fatcross 2", "fat cross 1" }, { "fatcross 3", "fat cross 2" }, { "gap 4px", "gap" }, { "opcross", "op cross" }, { "prilika 1aa", "prilika 1" }, { "prilika 6 2aa", "prilika 2" }, { "prilika 2 2inverted", "prilika inverted 1" }, { "prilika 3inverted", "prilika inverted 2" }, { "prilika 5 2invertedaa", "prilika inverted 3" }, { "rxcrosspoopy", "rx cross poopy" }, { "zeeq plus 2", "zeeq plus" }
         };
 
         internal static ManualLogSource Log;
@@ -76,6 +82,14 @@ namespace EzCrosshair
             // BepInEx's manager object (every plugin's home) is a plain object the game destroys on the way into a lobby, unless something hides it (Mod Menu does): hidden here too, so this works without Mod Menu.
             gameObject.hideFlags = HideFlags.HideAndDontSave;
 
+            try
+            {
+                // before it is bound: a name that is not in the list any more would become the first one
+                var left = AccessTools.Property(typeof(ConfigFile), "OrphanedEntries").GetValue(Config, null) as Dictionary<ConfigDefinition, string>;
+                var pick = new ConfigDefinition("Crosshair", "Crosshair"); string was, now;
+                if (left.TryGetValue(pick, out was) && Renamed.TryGetValue(was, out now)) left[pick] = now;
+            }
+            catch (Exception e) { Log.LogWarning("A renamed crosshair was not carried over: " + e.Message); }
             On = Config.Bind("Crosshair", "Enabled", true, "Shows your crosshair instead of the game's.");
 #if DORSTH_BUNDLE
             Custom.Read();
@@ -306,11 +320,17 @@ namespace EzCrosshair
                 // or made by hand) they are all written again, or the list would hold only your own.
                 string mark = System.IO.Path.Combine(Folder, ".built-in");
                 var written = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                if (Array.Exists(EzCrosshairPlugin.Names, n => System.IO.File.Exists(File(n))))
+                if (EzCrosshairPlugin.Names.Concat(EzCrosshairPlugin.Renamed.Keys).Any(n => System.IO.File.Exists(File(n))))
                 {
                     if (System.IO.File.Exists(mark)) written.UnionWith(System.IO.File.ReadAllLines(mark));
                     else for (int i = 0; i < FirstOnes; i++) written.Add(EzCrosshairPlugin.Names[i]);
                 }
+                foreach (var r in EzCrosshairPlugin.Renamed)
+                    if (written.Remove(r.Key))
+                    {
+                        written.Add(r.Value);
+                        if (System.IO.File.Exists(File(r.Key)) && !System.IO.File.Exists(File(r.Value))) System.IO.File.Move(File(r.Key), File(r.Value));
+                    }
                 int added = 0;
                 foreach (string n in EzCrosshairPlugin.Names)
                     if (written.Add(n) && !System.IO.File.Exists(File(n))) { System.IO.File.WriteAllBytes(File(n), Convert.FromBase64String(Images.Get(n))); added++; }

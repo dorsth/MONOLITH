@@ -22,7 +22,7 @@ using UnityEngine;
 
 [assembly: AssemblyTitle("NoGore")]
 [assembly: AssemblyDescription("No blood, bodies or dropped hats, each with its own toggle.")]
-[assembly: AssemblyVersion("1.3.9.0")]
+[assembly: AssemblyVersion("2.0.0.0")]
 
 // Only changes what you see on your own screen, so matchmaking with unmodded players still works.
 [assembly: StraftatMod(isVanillaCompatible: true)]
@@ -35,7 +35,7 @@ namespace NoGore
     {
         public const string Guid = "dorsth.straftat.nogore";
         public const string Name = "NoGore";
-        public const string Version = "1.3.9";
+        public const string Version = "2.0.0";
 
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> HideRagdolls, HideHats, NoHitBlood, NoDeathBlood, NoBloodStains;
