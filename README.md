@@ -9,16 +9,16 @@ Press F2 in game to open the menu.
 ## Features
 
 - **Crosshair:** 40 crosshairs or your own PNG, in any color, opacity and size.
-- **Hitmarkers:** their style, size, animation, color and opacity.
-- **Viewmodel:** the FOV, position, sway and bob of your weapon, for each weapon if you want.
-- **Camera:** turn off tilt, shake and recoil recovery, and set your own sprint and slide FOV.
-- **HUD:** show match stats between rounds, on the Tab screen and after the match, replace text in the killfeed with icons, and hide FPS, ping or prompts.
+- **Hitmarkers:** change their style, size, animation, color and opacity.
+- **Viewmodel:** change your weapon's FOV, position, sway and bob, for each weapon if you want.
+- **Camera:** turn off tilt, shake and recoil recovery, and set sprint and slide FOV.
+- **HUD:** show match stats, killfeed icons and a slide cooldown timer, or hide FPS, ping and prompts.
 - **Effects:** hide or recolor bullet trails, and hide bodies, blood and bullet casings.
-- **Players:** change the outfit, hat and outline color of enemies and teammates, and mute voice chat, text chat or taunts.
-- **Audio:** your own hit, headshot and kill sounds, and the gun volume.
-- **Controls:** sensitivity in cm/360, and a second and third jump key.
-- **Lobby:** filters and the host's score in the lobby browser, a minimum score for lobbies you host, and Auto GG.
-- **Performance:** lower effects and textures, engine tweaks for more FPS, and an FPS cap.
+- **Players:** change the outfit, hat and outline color of enemies and teammates, or mute voice chat, text chat and taunts.
+- **Audio:** pick your hitsounds and killsounds or add your own, and set the gun volume.
+- **Controls:** sensitivity in cm/360, extra jump keys and taunt keys.
+- **Lobby:** filter the lobby browser, see host scores, set a minimum score for lobbies you host, and say GG automatically.
+- **Performance:** engine tweaks, lower effects and textures, and an FPS cap.
 - **Configs:** save, load and share your settings, or play with the config of balu, Dorsth, vayknn, SillyCitter69 or skipper.
 - **General:** the language and the menu key.
 - **Other mods:** the settings of your other mods, no [Mod Menu](https://thunderstore.io/c/straftat/p/kestrel/Mod_Menu/) needed.
