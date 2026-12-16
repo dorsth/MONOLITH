@@ -46,7 +46,7 @@ namespace Monolith
             { "Match stats, slide cooldown timer, killfeed and prompts.", "Статистика матча, таймер подката, лента убийств и подсказки." },
             { "Killfeed", "Лента убийств" },
             { "Killfeed icons", "Иконки в ленте убийств" },
-            { "Kills show the weapon as an icon.", "Убийства показывают оружие иконкой." },
+            { "Replaces text in the killfeed with icons.", "Заменяет текст в ленте убийств иконками." },
             { "Icon color", "Цвет иконок" },
             { "Killfeed icons is off.", "Иконки в ленте убийств выключены." },
             { "Lobby", "Лобби" },

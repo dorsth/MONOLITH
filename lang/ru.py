@@ -16,7 +16,7 @@ T = [
 ('Weapon FOV, position and movement.', 'FOV, положение и движение оружия.', 'info'),
 ('Camera tilt, shake, recoil, sprint FOV and slide FOV.', 'Наклон, тряска и отдача камеры, FOV при беге и подкате.', 'info'),
 ('Match stats, slide cooldown timer, killfeed and prompts.', 'Статистика матча, таймер подката, лента убийств и подсказки.', 'info'),
-('Killfeed', 'Лента убийств', 'L30'), ('Killfeed icons', 'Иконки в ленте убийств', 'L35'), ('Kills show the weapon as an icon.', 'Убийства показывают оружие иконкой.', 'tip'),
+('Killfeed', 'Лента убийств', 'L30'), ('Killfeed icons', 'Иконки в ленте убийств', 'L35'), ('Replaces text in the killfeed with icons.', 'Заменяет текст в ленте убийств иконками.', 'tip'),
 ('Icon color', 'Цвет иконок', 'L35'), ('Killfeed icons is off.', 'Иконки в ленте убийств выключены.', 'W37'),
 # ---- lobby
 ('Lobby', 'Лобби', 'nav'), ('Your lobbies, the lobby browser and messages.', 'Ваши лобби, список лобби и сообщения.', 'info'),

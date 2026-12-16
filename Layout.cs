@@ -562,7 +562,7 @@ namespace Monolith
                  .Set("Minimal HUD color", E(Tweaks, "HUD", "Minimal HUD Color"), null, "Also colors the speedometer and slide cooldown timer.")
                  .Set("Weapon highlight color", E(Tweaks, "Interaction", "Weapon Highlight Color"), null, "The outline of the weapon you look at.")
                  .Head("Killfeed")
-                 .Set("Killfeed icons", feed, null, "Kills show the weapon as an icon.")
+                 .Set("Killfeed icons", feed, null, "Replaces text in the killfeed with icons.")
                  .Set("Icon color", E(Feed, "General", "IconColor"), Unless(() => On(feed), "Killfeed icons is off."), "")
                  .Head("Prompts")
                  .All("Hide prompts", "On weapons, doors and buttons.", noPick, noUse)

@@ -35,7 +35,7 @@ namespace KillfeedIcons
         private void Awake()
         {
             Log = Logger;
-            On = Config.Bind("General", "Enabled", false, "Weapon icons in the killfeed, the killer on the left and the victim on the right.");
+            On = Config.Bind("General", "Enabled", false, "Replaces text in the killfeed with icons.");
             IconColor = Config.Bind("General", "IconColor", Color.white, "The color of the icons.");
             try
             {
