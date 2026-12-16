@@ -59,13 +59,13 @@ Press F2 in game to open the menu.
 ## Credits
 
 - [klammvs](https://github.com/vsklamm) - made the STRAFTAT theme for [Far Manager](https://www.farmanager.com/) that inspired the menu.
-- [Renzhi Li](https://github.com/be5invis/Iosevka) - made Iosevka. The menu's font is a custom build of it.
-- Glizzmn - made MovementPro, which the slide cooldown timer is based on.
+- Renzhi Li - made [Iosevka](https://github.com/be5invis/Iosevka).
+- Glizzmn - made MovementPro.
 - scream - made No Blood.
 - clodcan - made [KillfeedIcons](https://thunderstore.io/c/straftat/p/clodcan/KillfeedIcons/), prompt tweaks and weapon outline tweaks.
-- balu - made MatchFilter, the lobby browser and its filters, and AutoScoreBan, the score bans.
-- Kevnator - made [NoCameraRoll](https://thunderstore.io/c/straftat/p/Kevnator/NoCameraRoll/), the idea CameraTweaks builds on.
-- [kestrel](https://github.com/sneakykestrel) - made [Mod Menu](https://thunderstore.io/c/straftat/p/kestrel/Mod_Menu/), whose API lets MONOLITH show the settings of your other mods, and Minimal Viewmodels Reborn, which the weapon camera is based on.
+- balu - made [MatchFilter](https://thunderstore.io/c/straftat/p/GatekeepCLUB/MatchFilter/) and [AutoScoreBan](https://thunderstore.io/c/straftat/p/GatekeepCLUB/AutoScoreBan/).
+- Kevnator - made [NoCameraRoll](https://thunderstore.io/c/straftat/p/Kevnator/NoCameraRoll/).
+- kestrel - made [Mod Menu](https://thunderstore.io/c/straftat/p/kestrel/Mod_Menu/) and [Minimal Viewmodels Reborn](https://thunderstore.io/c/straftat/p/kestrel/Minimal_Viewmodels_Reborn/).
 
 ## License
 
