@@ -458,13 +458,13 @@ namespace Monolith
                 p.Head("Hitmarkers")
                  .Set("Hide hitmarkers", noHm, null, "")
                  .Set("Hitmarker style", E(Tweaks, "HUD", "Hitmarker Shape"), shown, "", (c, v) => BundleMenu.I.EndsIcon(c, v), () => BundleMenu.I.EndsReady())
+                 .Set("Bodyshot color", E(Tweaks, "HUD", "Hitmarker Bodyshot Color"), shown, "")
+                 .Set("Headshot color", E(Tweaks, "HUD", "Hitmarker Headshot Color"), shown, "")
+                 .Pct("Opacity", E(Tweaks, "HUD", "Hitmarker Opacity"), shown, "Lower is fainter.")
                  .Pct("Length", E(Tweaks, "HUD", "Hitmarker Length"), shown, "")
                  .Pct("Thickness", E(Tweaks, "HUD", "Hitmarker Width"), shown, "")
                  .Pct("Gap", E(Tweaks, "HUD", "Hitmarker Gap"), shown, "")
-                 .Pct("Hitmarker animation", E(Tweaks, "HUD", "Hitmarker Animation"), shown, "How far they move. At 0 they stay still and fade.")
-                 .Set("Bodyshot color", E(Tweaks, "HUD", "Hitmarker Bodyshot Color"), shown, "")
-                 .Set("Headshot color", E(Tweaks, "HUD", "Hitmarker Headshot Color"), shown, "")
-                 .Pct("Opacity", E(Tweaks, "HUD", "Hitmarker Opacity"), shown, "Lower is fainter.");
+                 .Pct("Hitmarker animation", E(Tweaks, "HUD", "Hitmarker Animation"), shown, "How far they move. At 0 they stay still and fade.");
                 // its sliders and colors have no picture: the hitmarker shows on the screen while one of them is in hand
                 ConfigEntryBase headColor = E(Tweaks, "HUD", "Hitmarker Headshot Color");
                 for (int i = marks; i < p.Rows.Count; i++)
