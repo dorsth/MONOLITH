@@ -119,10 +119,20 @@ namespace Monolith
     internal static class MenuLayout
     {
         private const string Tweaks = "dorsth.straftat.dorsthtweaks", View = "dorsth.straftat.viewmodeltweaks", Cam = "dorsth.straftat.cameratweaks",
-            Cross = "dorsth.straftat.ezcrosshair", Sens = "dorsth.straftat.truesens", Sounds = "dorsth.straftat.combatsounds", Gore = "dorsth.straftat.nogore", Match = "dorsth.straftat.matchstats";
+            Cross = "dorsth.straftat.ezcrosshair", Sens = "dorsth.straftat.truesens", Sounds = "dorsth.straftat.combatsounds", Gore = "dorsth.straftat.nogore", Match = "dorsth.straftat.matchstats",
+            Feed = "KillfeedIcons", Filter = "com.balu.straftat.matchfilter", Ban = "com.balu.straftat.autoscoreban";
 
         /// <summary>The mods whose settings the menu and its search cover.</summary>
-        internal static readonly string[] Mods = { Cross, View, Cam, Tweaks, Gore, Sounds, Sens, Match };
+        internal static readonly string[] Mods = { Cross, View, Cam, Tweaks, Gore, Sounds, Sens, Match, Feed, Filter, Ban };
+
+        /// <summary>A setting of the Lobby page but the score bans: what a config only sets when it holds it, and a preset never.</summary>
+        internal static bool IsLobby(string mod, ConfigEntryBase e)
+        {
+            return mod == Filter || e == Players.HostOutlines || e == Players.HostFriendlyFire || mod == Tweaks && Array.IndexOf(new[] { "Hide Default Playlists", "Auto GG", "GG Message" }, e.Definition.Key) >= 0;
+        }
+
+        /// <summary>Who you let in and what you say: never part of a config, so nobody gets them from a config of someone else.</summary>
+        internal static bool IsPersonal(string mod, ConfigEntryBase e) { return mod == Ban || e.Definition.Key == "Join Message"; }
 
         private static readonly List<string> Missing = new List<string>();
 
@@ -536,9 +546,9 @@ namespace Monolith
 
             // ---------------------------------------------------------------- hud
             {
-                var p = new MenuPage(null, "HUD", "Match stats between rounds, a slide cooldown timer, and hide FPS, ping or prompts.");
+                var p = new MenuPage(null, "HUD", "Match stats between rounds, weapon icons in the killfeed, a slide cooldown timer, and hide FPS, ping or prompts.");
 
-                ConfigEntryBase noPick = E(Tweaks, "Interaction", "Hide Pickup Prompts"), noUse = E(Tweaks, "Interaction", "Hide Interaction Prompts");
+                ConfigEntryBase feed = E(Feed, "General", "Enabled"), noPick = E(Tweaks, "Interaction", "Hide Pickup Prompts"), noUse = E(Tweaks, "Interaction", "Hide Interaction Prompts");
                 Func<string> some = Unless(() => !(On(noPick) && On(noUse)), "Hide prompts is on.");
                 p.Head("Elements")
                  .Set("Round end stats", E(Match, "Match Stats", "Round End Stats"), null, "Kills, deaths and damage of the round, on the round-end screen.")
@@ -548,6 +558,9 @@ namespace Monolith
                  .Set("Hide ping", E(Tweaks, "HUD", "Hide Ping"), null, "")
                  .Set("Slide cooldown timer", E(Tweaks, "HUD", "Slide Cooldown Timer"), null, "The time until you can slide again, under the crosshair, as text or a bar.")
                  .Set("Minimal HUD color", E(Tweaks, "HUD", "Minimal HUD Color"), null, "The color of the game's Minimalist HUD, the speedometer and the slide cooldown timer.")
+                 .Head("Killfeed")
+                 .Set("Killfeed icons", feed, null, "A kill shows the weapon as an icon, with the killer on the left and the victim on the right.")
+                 .Set("Icon color", E(Feed, "General", "IconColor"), Unless(() => On(feed), "Killfeed icons is off."), "Counts from the next kill.")
                  .Head("Prompts")
                  .All("Hide prompts", "On weapons, doors and buttons.", null, noPick, noUse)
                  .Set("Hide the key in a prompt", E(Tweaks, "Interaction", "Hide Key Prompt"), some, "Hides the [F] after a prompt.", covered: true)
@@ -646,6 +659,50 @@ namespace Monolith
                 if (p.Rows.Count > 3) cats.Add(p);
             }
 
+            // ---------------------------------------------------------------- lobby: your own lobbies, and the list of the others
+            {
+                var p = new MenuPage(null, "Lobby", "Options and score bans for lobbies you host, chat messages, and a better lobby browser with filters.");
+                ConfigEntryBase gg = E(Tweaks, "Menus", "Auto GG"), ban = E(Ban, "General", "Enabled"), list = E(Filter, "1. General", "Enabled"),
+                    tip = E(Filter, "4. Lobby Tooltip", "FormatTooltipYesNo"), auto = E(Filter, "3. Auto Refresh", "Enabled");
+                Func<string> bans = Unless(() => On(ban), "Score bans is off."), browser = Unless(() => On(list), "Lobby browser tweaks is off."),
+                    refresh = () => browser() ?? (On(auto) ? null : "Auto refresh is off.");
+                p.Head("My lobby")
+                 .Set("Enemy outlines when I host", Players.HostOutlines, null, "Remembered between launches. In other lobbies the host decides.")
+                 .Set("Friendly fire when I host", Players.HostFriendlyFire, null, "Remembered between launches. In other lobbies the host decides.")
+                 .Set("Hide default playlists", E(Tweaks, "Menus", "Hide Default Playlists"), null, "Only your own playlists show when you host.")
+                 .Head("Messages")
+                 .Set("Auto GG", gg, null, "Says your message in the chat when a match ends.")
+                 .Set("GG message", E(Tweaks, "Menus", "GG Message"), Unless(() => On(gg), "Auto GG is off."), "")
+                 .Set("Join message", E(Tweaks, "Menus", "Join Message"), null, "The line everyone sees when you join. {name} is your name. Color and style tags work. Empty: the game's line.")
+                 .Head("Score bans")
+                 .Set("Score bans", ban, null, "Bans players with a score under your minimum when they join a lobby you host. Only from that lobby.")
+                 .Set("Minimum score", E(Ban, "Settings", "MinScore"), bans, "The lowest leaderboard score that can stay.")
+                 .Set("Ban unranked players", E(Ban, "Settings", "BanUnranked"), bans, "Players who are not on the leaderboard count as a score of 0.")
+                 .Set("Never ban friends", E(Ban, "Settings", "IgnoreFriends"), bans, "Your Steam friends can stay with any score.")
+                 .Set("Ban message", E(Ban, "Settings", "BanReason"), bans, "What a banned player reads.")
+                 .Set("Show bans to the lobby", E(Ban, "Settings", "NotifyInChat"), bans, "Everyone in the lobby sees who was banned and why.")
+                 .Head("Lobby browser")
+                 .Set("Lobby browser tweaks", list, null, "Off: the game's own list.")
+                 .Set("Host rank and score", E(Filter, "5. Host Rank & Score", "ShowHostRankInLobbyName"), browser, "After the name of each lobby.")
+                 .Set("Name format", E(Filter, "5. Host Rank & Score", "LobbyNameRankFormat"), browser, "{name} is the lobby, {rank} and {score} are the host's.")
+                 .Set("Name format, unranked", E(Filter, "5. Host Rank & Score", "LobbyNameUnrankedFormat"), browser, "For a host who is not on the leaderboard.")
+                 .Set("Highest score first", E(Filter, "5. Host Rank & Score", "SortByScore"), browser, "Sorts the list by the host's score.")
+                 .Set("Better tooltip", tip, browser, "The box over a lobby says Yes and No, and if the host is your friend.")
+                 .Set("Rank in the tooltip", E(Filter, "4. Lobby Tooltip", "ShowRankInTooltip"), () => browser() ?? (On(tip) ? null : "Better tooltip is off."), "")
+                 .Set("Auto refresh", auto, browser, "The list refreshes itself while it is open.")
+                 .Set("Only when empty", E(Filter, "3. Auto Refresh", "OnlyWhenEmpty"), refresh, "Stops refreshing while a lobby shows, so the list stays still.")
+                 .Set("Refresh every", E(Filter, "3. Auto Refresh", "IntervalSeconds"), refresh, "", unit: " s")
+                 .Head("Filters")
+                 .Set("Always show friends", E(Filter, "2. Lobby Filters", "AlwaysShowFriends"), browser, "Lobbies of your Steam friends show whatever the filters say.");
+                const string only = "Yes: only lobbies with it. No: only lobbies without it.";
+                foreach (string[] f in new[] { new[] { "Match in progress", "MidMatch" }, new[] { "Weapon swapper", "UsingSwapper" }, new[] { "Weapon randomizer", "UsingRandomizer" }, new[] { "Player outlines", "UsingOutlines" }, new[] { "Friendly fire", "FriendlyFire" } })
+                    p.Set(f[0], E(Filter, "2. Lobby Filters", f[1]), browser, only);
+                p.Set("Hide full lobbies", E(Filter, "2. Lobby Filters", "HideFullLobbies"), browser, "")
+                 .Set("Max host kicks", E(Filter, "2. Lobby Filters", "MaxHostKicks"), browser, "Hides lobbies whose host kicked more players than this. -1: no limit.")
+                 .Set("Max host bans", E(Filter, "2. Lobby Filters", "MaxHostBans"), browser, "Hides lobbies whose host banned more players than this. -1: no limit.");
+                if (p.Rows.Count > 3) cats.Add(p);
+            }
+
             // ---------------------------------------------------------------- performance
             {
                 var p = new MenuPage(null, "Performance", "Lower effects and textures, engine tweaks for more FPS, and an FPS cap.");
@@ -666,19 +723,11 @@ namespace Monolith
 
             // ---------------------------------------------------------------- general
             {
-                var p = new MenuPage(null, "General", "Language, the menu key, menu animations, lobby options.");
-                ConfigEntryBase gg = E(Tweaks, "Menus", "Auto GG");
+                var p = new MenuPage(null, "General", "Language, the menu key, menu animations.");
                 p.Head("Menu")
                  .Set("Language / Язык", Lang.Pick, null, "")
                  .Set("Open this menu", BundleMenu.Key, null, "Press E, then the key.")
-                 .Set("Fewer UI animations", E(Tweaks, "Menus", "Reduce UI Animations"), null, "No animations in menus and on the HUD.")
-                 .Head("Lobby")
-                 .Set("Enemy outlines when I host", Players.HostOutlines, null, "Remembered between launches. In other lobbies the host decides.")
-                 .Set("Friendly fire when I host", Players.HostFriendlyFire, null, "Remembered between launches. In other lobbies the host decides.")
-                 .Set("Hide default playlists", E(Tweaks, "Menus", "Hide Default Playlists"), null, "Only your own playlists show when you host.")
-                 .Set("Auto GG", gg, null, "Says your message in the chat when a match ends.")
-                 .Set("GG message", E(Tweaks, "Menus", "GG Message"), Unless(() => On(gg), "Auto GG is off."), "")
-                 .Set("Join message", E(Tweaks, "Menus", "Join Message"), null, "The line everyone sees when you join. {name} is your name. Color and style tags work. Empty: the game's line.");
+                 .Set("Fewer UI animations", E(Tweaks, "Menus", "Reduce UI Animations"), null, "No animations in menus and on the HUD.");
                 // who MONOLITH builds on: a line each, the name on the right; nothing to press
                 p.Head("Credits");
                 p.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Menu", Dyn = () => "klammvs", Info = "Menu inspired by the STRAFTAT theme for Far Manager by klammvs." });
@@ -690,6 +739,9 @@ namespace Monolith
                 p.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Camera movement", Dyn = () => "Kevnator", Info = "No tilt and the shake toggles build on NoCameraRoll by Kevnator." });
                 p.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Weapon camera", Dyn = () => "kestrel", Info = "Weapon camera based on Minimal Viewmodels Reborn by kestrel." });
                 p.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Mod Menu support", Dyn = () => "kestrel", Info = "Works with mods made for Mod Menu by kestrel." });
+                p.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Killfeed icons", Dyn = () => "clodcan", Info = "The killfeed and its icons are KillfeedIcons by clodcan." });
+                p.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Lobby browser", Dyn = () => "balu", Info = "The lobby browser and its filters are MatchFilter by balu." });
+                p.Rows.Add(new MenuRow { Kind = RowKind.Action, Label = "Score bans", Dyn = () => "balu", Info = "Score bans are AutoScoreBan by balu." });
                 if (p.Rows.Count > 3) cats.Add(p);
             }
 

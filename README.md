@@ -12,13 +12,14 @@ Press F2 in game to open the menu.
 - **Hitmarkers:** their size, animation and color.
 - **Viewmodel:** the FOV, position, sway and bob of your weapon, for each weapon if you want.
 - **Camera:** turn off tilt, shake and recoil recovery, and set your own sprint and slide FOV.
-- **HUD:** match stats between rounds, and hide FPS, ping or prompts.
+- **HUD:** match stats between rounds, weapon icons in the killfeed, and hide FPS, ping or prompts.
 - **Effects:** hide or recolor bullet trails, and hide bodies, blood and casings.
 - **Players:** change the outfit, hat and outline color of enemies and teammates, and mute voice chat, text chat or taunts.
 - **Audio:** your own hit, headshot and kill sounds, and the gun volume.
 - **Controls:** sensitivity in cm/360, and a second and third jump key.
+- **Lobby:** filters and the host's score in the lobby browser, a minimum score for lobbies you host, and Auto GG.
 - **Performance:** lower effects and textures, engine tweaks for more FPS, and an FPS cap.
-- **General:** the language, the menu key and lobby options like Auto GG.
+- **General:** the language and the menu key.
 - **Other mods:** the settings of your other mods, no [Mod Menu](https://thunderstore.io/c/straftat/p/kestrel/Mod_Menu/) needed.
 - **STREPLAY:** [STREPLAY](https://thunderstore.io/c/straftat/p/1nf/STREPLAY/) replays show your viewmodel, crosshair, hitmarkers and bullet trails. In the STREPLAY settings, set Viewmodel to Kestrel.
 
@@ -46,10 +47,12 @@ Press F2 in game to open the menu.
 2. Manual: install [BepInExPack](https://thunderstore.io/c/straftat/p/BepInEx/BepInExPack/), then put the files from the zip in the game folder.
 
 - MONOLITH has [CameraTweaks](https://thunderstore.io/c/straftat/p/Dorsth/CameraTweaks/), [CombatSounds](https://thunderstore.io/c/straftat/p/Dorsth/CombatSounds/), [DorsthTweaks](https://thunderstore.io/c/straftat/p/Dorsth/DorsthTweaks/), [MatchStats](https://thunderstore.io/c/straftat/p/Dorsth/MatchStats/), [NoGore](https://thunderstore.io/c/straftat/p/Dorsth/NoGore/), [TrueSens](https://thunderstore.io/c/straftat/p/Dorsth/TrueSens/), [ViewmodelTweaks](https://thunderstore.io/c/straftat/p/Dorsth/ViewmodelTweaks/) and [ezCrosshair](https://thunderstore.io/c/straftat/p/Dorsth/ezCrosshair/). Remove their separate copies. Your settings come along.
+- It also has [KillfeedIcons](https://thunderstore.io/c/straftat/p/clodcan/KillfeedIcons/) by clodcan, and [MatchFilter](https://thunderstore.io/c/straftat/p/GatekeepCLUB/MatchFilter/) and [AutoScoreBan](https://thunderstore.io/c/straftat/p/GatekeepCLUB/AutoScoreBan/) by balu. Remove their separate copies too, then turn on Killfeed icons in HUD.
 
 ## Privacy
 
 - At game start, MONOLITH asks Thunderstore for its newest version number.
+- The lobby browser and score bans ask Steam for the leaderboard score of other players.
 - Nothing else is sent to any server.
 
 ## Credits
@@ -58,7 +61,8 @@ Press F2 in game to open the menu.
 - [Renzhi Li](https://github.com/be5invis/Iosevka) - made Iosevka. The menu's font is a custom build of it.
 - Glizzmn - made MovementPro, which the slide cooldown timer is based on.
 - scream - made the first No Blood mod.
-- clodcan - made the first prompt and weapon outline tweaks.
+- clodcan - made [KillfeedIcons](https://thunderstore.io/c/straftat/p/clodcan/KillfeedIcons/), the killfeed and its icons, and the first prompt and weapon outline tweaks.
+- balu - made MatchFilter, the lobby browser and its filters, and AutoScoreBan, the score bans.
 - Kevnator - made [NoCameraRoll](https://thunderstore.io/c/straftat/p/Kevnator/NoCameraRoll/), the idea CameraTweaks builds on.
 - [kestrel](https://github.com/sneakykestrel) - made [Mod Menu](https://thunderstore.io/c/straftat/p/kestrel/Mod_Menu/), whose API lets MONOLITH show the settings of your other mods, and Minimal Viewmodels Reborn, which the weapon camera is based on.
 

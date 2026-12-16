@@ -2,7 +2,7 @@
 //
 // A profile is every setting of every mod in the bundle that is not at its default, the game's own settings and every
 // keybind (GameConfig), sensitivity included (the game's and TrueSens), EXCEPT:
-//  * what belongs to one PC (resolution, window mode, V-Sync), the menu's own key, a mod's internal notes, the join message.
+//  * what belongs to one PC (resolution, window mode, V-Sync), the menu's own key, a mod's internal notes, the join message, score bans.
 // Loading one puts every mod setting it does not name back to its default, so a loaded profile is the whole setup.
 // Sensitivity is only set from a config that holds it: one saved before it was included leaves yours as it is.
 // Sensitivity and keybinds (the controls) are only loaded when "Include controls" is on; undoing a load always brings yours back.
@@ -31,8 +31,8 @@ namespace Monolith
         private const string Tag = "MONOLITH:", Sens = "dorsth.straftat.truesens", Before = "previous config";
         private static string FilePath { get { return Path.Combine(Paths.ConfigPath, "dorsth.straftat.monolith.profiles.txt"); } }
 
-        // Game: a setting a profile sets only when it holds a value for it (the two outline colors the game also has, and
-        // TrueSens): Defaults, and a profile from before these were in it, leave yours as it is.
+        // Game: a setting a profile sets only when it holds a value for it (the two outline colors the game also has, the
+        // Lobby page and TrueSens): Defaults, and a profile from before these were in it, leave yours as it is.
         private struct Item { public uint Id; public ConfigEntryBase Entry; public bool Game, Key, Control, Named; }
 
         // Camera settings whose default changed in 2.7.1: the recoil that kicks your aim was on, and the FOV did not
@@ -110,12 +110,11 @@ namespace Monolith
                 foreach (ConfigDefinition d in f.Keys)
                 {
                     ConfigEntryBase e = f[d];
-                    if (e == null || d.Section == "Internal" || d.Section == "Configs" || (mod == BundlePlugin.Guid && d.Section == "Menu") || BundleMenu.Hidden.Contains(e) || e == BundleMenu.Key) continue;
-                    if (d.Key == "Join Message") continue;
+                    if (e == null || d.Section == "Internal" || d.Section == "Configs" || (mod == BundlePlugin.Guid && d.Section == "Menu") || BundleMenu.Hidden.Contains(e) || e == BundleMenu.Key || MenuLayout.IsPersonal(mod, e)) continue;
                     uint id = IdOf(mod, d.Section, d.Key);
                     if (!seen.Add(id)) continue;
                     bool key = d.Section == "Keys" || e.SettingType == typeof(KeyCode) || e.SettingType == typeof(KeyboardShortcut);
-                    list.Add(new Item { Id = id, Entry = e, Key = key, Control = mod == Sens, Game = mod == Sens || ReferenceEquals(e, Players.EnemyOutline) || ReferenceEquals(e, Players.TeamOutline), Named = Array.IndexOf(AlwaysNamed, id) >= 0 });
+                    list.Add(new Item { Id = id, Entry = e, Key = key, Control = mod == Sens, Game = mod == Sens || ReferenceEquals(e, Players.EnemyOutline) || ReferenceEquals(e, Players.TeamOutline) || MenuLayout.IsLobby(mod, e), Named = Array.IndexOf(AlwaysNamed, id) >= 0 });
                 }
             }
             return list;
@@ -331,11 +330,9 @@ namespace Monolith
             { "dorsth.straftat.dorsthtweaks", "World", "No Post-Processing", null, "true", "true", null, "true" },
             { "dorsth.straftat.dorsthtweaks", "World", "Lower Textures", "3", null, null, "3", null },
             { "dorsth.straftat.dorsthtweaks", "World", "Anisotropic Filtering", null, null, null, null, "false" },
-            { "dorsth.straftat.monolith", "Players", "Enemy Outlines In My Lobbies", "true", "true", "true", "true", "true" },
             { "dorsth.straftat.monolith", "Players", "Enemy Outline Color", "DC14FFFF", "FFFF00FF", "FF0000FF", "FFFFFFFF", "FFFF00FF" },
             { "dorsth.straftat.monolith", "Players", "Team Outline Color", "3264FFFF", "000000FF", "94C8FFFF", "000000FF", "0000A0FF" },
             { "dorsth.straftat.monolith", "Players", "Enemy Hat", "No Hat", null, "No Hat", "No Hat", "No Hat" },
-            { "dorsth.straftat.monolith", "Players", "Friendly Fire In My Lobbies", null, null, "false", "false", "false" },
             { "dorsth.straftat.monolith", "Players", "Enemy Outfit", "NeonSuits", null, null, null, null },
             { GameConfig.Mod, GameConfig.Settings, "fovValue", "110", "100", "103", "103", "103" },
             { GameConfig.Mod, GameConfig.Settings, "qualitySetting", "0", "0", "0", "0", "0" },
@@ -374,9 +371,7 @@ namespace Monolith
             { "dorsth.straftat.dorsthtweaks", "Interaction", "Prompt Scale", null, "0.8", "0.8", null, null },
             { "dorsth.straftat.dorsthtweaks", "Interaction", "Prompt Color", "FF000FFF", null, "E7EEFEFF", null, null },
             { "dorsth.straftat.dorsthtweaks", "Interaction", "Weapon Highlight Color", "FF000FFF", null, "90B1F9FF", "000000FF", null },
-            { "dorsth.straftat.dorsthtweaks", "Menus", "Hide Default Playlists", "true", "true", null, "true", null },
             { "dorsth.straftat.dorsthtweaks", "Menus", "Reduce UI Animations", "true", "true", "true", "true", null },
-            { "dorsth.straftat.dorsthtweaks", "Menus", "Auto GG", "true", null, null, null, null },
             { "dorsth.straftat.combatsounds", "Sounds", "Hit Sound", null, "keyboard hit", null, null, null },
             { "dorsth.straftat.combatsounds", "Sounds", "Head Hit Sound", null, "keyboard hs", "dink", null, null },
             { "dorsth.straftat.combatsounds", "Sounds", "Melee Kill Sound", null, "Default", null, null, "bf6 kill" },
@@ -385,6 +380,7 @@ namespace Monolith
             { "dorsth.straftat.combatsounds", "Sounds", "Kill Sound Volume", "7", null, "85", null, "18" },
             { "dorsth.straftat.combatsounds", "Sounds", "Kill Sound", "qc kill", null, null, null, "bf6 kill" },
             { "dorsth.straftat.combatsounds", "Guns", "Gun Sound Volume", "50", "25", null, null, null },
+            { "KillfeedIcons", "General", "Enabled", "true", null, null, null, "true" },
             { "dorsth.straftat.monolith", "Frame Cap", "FPS", "200", "390", "500", "500", "166" },
             { "dorsth.straftat.monolith", "Frame Cap", "Enabled", "true", null, "true", "true", null },
             { "dorsth.straftat.dorsthtweaks", "Mute", "Voice Chat", "true", null, null, null, null }

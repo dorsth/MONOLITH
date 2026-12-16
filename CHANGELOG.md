@@ -1,6 +1,11 @@
 # MONOLITH changelog
 
 ## Unreleased
+- New page: Lobby. It has the lobby options and chat messages that were in General.
+- New: the lobby browser shows the rank and score of each host, puts the highest score first, refreshes itself while it is empty, and has filters. Made by balu (MatchFilter). Lobby, Lobby browser tweaks turns it off.
+- New: Score bans, in Lobby. Players under your minimum score are banned when they join a lobby you host. Off by default. Made by balu (AutoScoreBan).
+- New: Killfeed icons, in HUD. Kills show the weapon as an icon, in a color you pick. Off by default, on in the balu and skipper presets. Made by clodcan (KillfeedIcons).
+- Presets no longer change anything in Lobby, like they leave your sensitivity and volumes alone.
 - New: balu and skipper, presets in Configs with the configs they play with. Like the others, they leave your sensitivity, keybinds, volumes and music alone.
 - Match stats is now three switches: Round end stats, Tab stats and Match end stats. If Match stats was off, all three are off.
 - Effects: Hide bodies and No blood are gone. The switches under them are their own, and all five are on by default. Your settings carry over.
