@@ -47,6 +47,7 @@ namespace Monolith
         public bool Fixed;                  // Entry (text): Options are all the choices (no empty one first)
         public Action<UnityEngine.Rect, object> Icon;   // Entry (a list): draws the picture of a choice; the list then shows pictures
         public Func<bool> IconReady;        // Entry (a list): false while the pictures cannot be drawn; the list shows names then
+        public bool NoFade;                 // Entry (a color): its opacity has a row of its own, so the colors have no slider for it
         public Action OpenFolder;           // Entry (a list of the files in a folder): opens the folder; the list ends with a choice that does it
         public Action Hover, Unhover;       // a row a mod made with Mod Menu's API: told when the cursor is on it
         public Func<string> Says;           // what that mod puts in the line under the page while it is
@@ -580,8 +581,9 @@ namespace Monolith
                 p.Head("Bullet trails")
                  .Set("Hide my bullet trails", mine, null, "")
                  .Set("Hide other players bullet trails", others, null, "")
-                 .Set("Color", E(Tweaks, "Bullet Trails", "Trail Color"), trails, "White keeps each gun's own color.")
-                 .Pct("Width", E(Tweaks, "Bullet Trails", "Trail Width"), trails, "")
+                 .Set("Color", E(Tweaks, "Bullet Trails", "Trail Color"), trails, "White keeps each gun's own color.");
+                p.Rows[p.Rows.Count - 1].NoFade = true;
+                p.Pct("Width", E(Tweaks, "Bullet Trails", "Trail Width"), trails, "")
                  .Pct("Opacity", E(Tweaks, "Bullet Trails", "Trail Opacity"), trails, "Lower is fainter.")
                  .Head("Bodies and blood")
                  .Set("Hide ragdolls", E(Gore, "Bodies", "Hide Ragdolls"), null, "Dead bodies and the pieces of an explosive death.")

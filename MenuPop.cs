@@ -209,7 +209,7 @@ namespace Monolith
             // under the colors, and under a color of your own, is its opacity
             if (p.Palette && p.OnFade && (k == KeyCode.LeftArrow || k == KeyCode.RightArrow)) { Fade(p, ((Color)p.Row.Entry.BoxedValue).a + (k == KeyCode.LeftArrow ? -0.05f : 0.05f)); ev.Use(); return; }
             if (p.Palette && p.OnFade && (k == KeyCode.UpArrow || k == KeyCode.DownArrow)) { p.OnFade = k == KeyCode.DownArrow; ev.Use(); return; }
-            if (p.Palette && k == KeyCode.DownArrow && (c < 0 || c >= DefaultSlot - PaletteCols)) { p.Typed = ""; p.Editing = false; p.OnFade = true; ev.Use(); return; }
+            if (p.Palette && !p.Row.NoFade && k == KeyCode.DownArrow && (c < 0 || c >= DefaultSlot - PaletteCols)) { p.Typed = ""; p.Editing = false; p.OnFade = true; ev.Use(); return; }
             // the colors move in their rows of eight; a typed hex value goes on below
             if (p.Palette && (k == KeyCode.UpArrow || k == KeyCode.DownArrow || k == KeyCode.LeftArrow || k == KeyCode.RightArrow))
             {
@@ -259,7 +259,7 @@ namespace Monolith
             if (p.Out)
             {
                 // the hex row half a row under the colors, the opacity under it
-                if (p.Palette) { p.Shown = PaletteRows + 2; w = PaletteCols * SwatchW + 2f * GridPad + _cw; h = (p.Shown + 1) * _ch + 2f * GridPad + Px(0.5f * _ch); }
+                if (p.Palette) { p.Shown = PaletteRows + (p.Row.NoFade ? 1 : 2); w = PaletteCols * SwatchW + 2f * GridPad + _cw; h = (p.Shown + 1) * _ch + 2f * GridPad + Px(0.5f * _ch); }
                 else
                 {
                     // a few more than one row holds: two even rows (the hitmarkers: the solid ones under the others)
@@ -347,7 +347,7 @@ namespace Monolith
             if (p.Palette && ev.button == 0 && HexField(p).Contains(m)) { p.Editing = true; p.OnFade = false; p.Typed = ""; return; }
             // a click anywhere else leaves the hex value, and a half-typed one with it
             if (p.Palette) { p.Editing = false; p.Typed = ""; }
-            if (p.Palette && ev.button == 0 && FadeField(p).Contains(m)) { p.OnFade = true; TakeHold(p.Row); _dragX = m.x; DragStep(); return; }
+            if (p.Palette && !p.Row.NoFade && ev.button == 0 && FadeField(p).Contains(m)) { p.OnFade = true; TakeHold(p.Row); _dragX = m.x; DragStep(); return; }
             int i = PopAt(m);
             // a click beside a list puts back what was there, since the mouse over it moved the cursor; beside the colors it
             // keeps the color picked, which only a key chose. A click on a list between its items does
@@ -404,6 +404,7 @@ namespace Monolith
             if (!typing) HexText(f, -_hexNow.Length - 1, _hexText);
             else if (p.Typed.Length == 0) HexText(f, -_hexNow.Length - 2, Typing(_hexNow, true));
             else HexText(f, -p.Typed.Length - 2, Typing(p.Typed, false));
+            if (p.Row.NoFade) return;
             f = FadeField(p);
             if (p.OnFade) Fill(f, Bar); else if (f.Contains(mouse)) Fill(f, Hover);
             HexText(f, 1, _fadeName); HexText(f, -_fadeLen - 1, _fadeText);

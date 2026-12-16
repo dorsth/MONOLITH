@@ -195,6 +195,15 @@ namespace DorsthTweaks
         // rim ended, SolidDefault is only the light part of the line, half as thick. Past 1.5 it stays thinner: 3 is the most.
         internal static float RoundedWidth(float width) { return Mathf.Min(width * 2f, 3f); }
 
+        // Trail Opacity is the only opacity of a trail: one in the last two digits of Trail Color goes over to it
+        private static void TrailOpacityOnce()
+        {
+            Color c = BulletTrailColor.Color;
+            if (c.a >= 1f) return;
+            TrailOpacity.Value = Mathf.Round(TrailOpacity.Value * c.a * 100f) / 100f;
+            c.a = 1f; BulletTrailColor.Entry.BoxedValue = c;
+        }
+
         // Sections in the order Mod Menu shows them (A to Z), settings in the order they're bound. A setting that was
         // renamed or moved takes its value from the old line in the settings file (Old, Carry).
         private void BindSettings()
@@ -203,11 +212,12 @@ namespace DorsthTweaks
 
             HideMyTrails = Config.Bind(Trails, "Hide My Trails", false, "Hides the trails of your own shots.");
             HideOthersTrails = Config.Bind(Trails, "Hide Other Players Trails", false, "Hides the trails of other players' shots.");
+            // (before the color: a loaded config sets them in this order, and an old color brings its own opacity)
+            TrailOpacity = Config.Bind(Trails, "Trail Opacity", 1f,
+                new ConfigDescription("How solid. 1 is the game's, lower is fainter.", new AcceptableValueRange<float>(0.1f, 1f)));
             BulletTrailColor = new ColorSetting(Config, Trails, "Trail Color", new Color32(255, 255, 255, 255), "White keeps each gun's own.");
             TrailWidth = Config.Bind(Trails, "Trail Width", 1f,
                 new ConfigDescription("Thickness. 1 is the game's.", new AcceptableValueRange<float>(0.2f, 3f)));
-            TrailOpacity = Config.Bind(Trails, "Trail Opacity", 1f,
-                new ConfigDescription("How solid. 1 is the game's, lower is fainter.", new AcceptableValueRange<float>(0.1f, 1f)));
             // an old No Bullet Trails setting hid everyone's trails
             if (IsTrue(Old(View, "No Bullet Trails"))) { HideMyTrails.Value = true; HideOthersTrails.Value = true; }
             Carry(BulletTrailColor.Entry, View, "Bullet Trail Color");
@@ -316,6 +326,8 @@ namespace DorsthTweaks
             Carry(HideOthersTrails, View, "Hide Other Players Bullet Trails");
             Carry(TrailWidth, View, "Bullet Trail Width");
             Carry(TrailOpacity, View, "Bullet Trail Opacity");
+            BulletTrailColor.Changed += TrailOpacityOnce;
+            TrailOpacityOnce();
         }
 
         private static bool IsTrue(string v)
