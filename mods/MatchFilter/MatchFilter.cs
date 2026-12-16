@@ -51,7 +51,7 @@ namespace MatchFilter
             Every = Config.Bind(Auto, "IntervalSeconds", 5f, new ConfigDescription("Seconds between refreshes.", new AcceptableValueRange<float>(1f, 60f)));
             Tooltip = Config.Bind(Tip, "FormatTooltipYesNo", true, "The text over a lobby says Yes and No.");
             RankInTooltip = Config.Bind(Tip, "ShowRankInTooltip", true, "The text over a lobby has the host's rank and score.");
-            RankInName = Config.Bind(Rank, "ShowHostRankInLobbyName", true, "The host's rank and score after the lobby name.");
+            RankInName = Config.Bind(Rank, "ShowHostRankInLobbyName", false, "The host's rank and score after the lobby name.");
             Sort = Config.Bind(Rank, "SortByScore", false, "The host with the highest score comes first.");
             NameFormat = Config.Bind(Rank, "LobbyNameRankFormat", "{name} #{rank} ({score})", "How the name, rank and score are written.");
             UnrankedFormat = Config.Bind(Rank, "LobbyNameUnrankedFormat", "{name} (Unranked)", "How the name is written when the host is not on the leaderboard.");
