@@ -32,7 +32,7 @@
 - Menu: a long search shows what you typed last.
 - Cleanup. Nothing changes in game.
 - Menu: dragging a slider or a popup is smoother. Settings are saved when you let go of a slider.
-- Menu: shorter descriptions.
+- Menu: shorter descriptions that say what each option does.
 - Hitmarkers: Line ends is now Hitmarker style.
 - Hitmarkers: Spiked is new: each line starts round, then tapers to a point.
 - Hitmarkers: Nail is new: like Spiked, but each line points at the middle of the screen.
