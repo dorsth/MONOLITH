@@ -68,7 +68,7 @@ namespace DorsthTweaks
         internal enum SlideTimerStyle { Off, Text, Bar }
         internal static ConfigEntry<SlideTimerStyle> SlideTimer;
         internal static ConfigEntry<bool> ReduceUIAnimations;
-        internal static ConfigEntry<bool> MuteVoice, MuteText, MuteTaunts;
+        internal static ConfigEntry<bool> MuteVoice, MuteText, MuteTaunts, AutoGg;
         internal static ConfigEntry<string> GgMessage;
         internal static ConfigEntry<bool> FewerEffects, NoPostProcessing, UltimateTweaksOn;
 
@@ -149,7 +149,7 @@ namespace DorsthTweaks
             Install("weapon highlight", WeaponHighlight.Install);
             Install("loose items", LooseItems.Install);
             Install("mute", Mute.Install);
-            Install("gg message", GgLine.Install);
+            Install("auto gg", GgLine.Install);
             Install("near miss vignette", NearMiss.Install);
             Install("idle camera effect", IdleCameraEffect.Install);
             Install("reduce UI animations", StaticUI.Install);
@@ -285,8 +285,8 @@ namespace DorsthTweaks
             MuteVoice = Config.Bind("Mute", "Voice Chat", false, "You don't hear other players talk.");
             MuteText = Config.Bind("Mute", "Text Chat", false, "Chat messages of other players are not shown. Yours still are.");
             MuteTaunts = Config.Bind("Mute", "Taunts", false, "You don't hear other players taunt. Yours you still hear.");
-            GgMessage = Config.Bind(Menus, "GG Message", "", "Said in the chat when a match ends. Empty says nothing.");
-            if (Old(Menus, "Auto GG") != null && !IsTrue(Old(Menus, "Auto GG"))) GgMessage.Value = "";
+            AutoGg = Config.Bind(Menus, "Auto GG", false, "Says your GG message in the chat when a match ends.");
+            GgMessage = Config.Bind(Menus, "GG Message", "gg", "What Auto GG says.");
 
             NoViewmodelClimb = Config.Bind(View, "No Viewmodel Climb", false, "Your gun stays in place while spraying.");
             NoBulletCasings = Config.Bind(View, "No Bullet Casings", false, "No casings or their sound.");
@@ -548,13 +548,13 @@ namespace DorsthTweaks
     /// <summary>Says the GG message in the lobby chat once the victory screen of a match is up.</summary>
     internal static class GgLine
     {
-        internal static void Install() { Scenes.Loaded += (scene, mode) => { if (scene.name == "VictoryScene" && DorsthTweaksPlugin.GgMessage.Value.Length > 0) Host.Run(Say()); }; }
+        internal static void Install() { Scenes.Loaded += (scene, mode) => { if (scene.name == "VictoryScene" && DorsthTweaksPlugin.AutoGg.Value) Host.Run(Say()); }; }
 
         private static System.Collections.IEnumerator Say()
         {
             // a moment after the screen comes up, so it reads as typed and lands after the game's own lines
             yield return new WaitForSecondsRealtime(1.5f);
-            string text = DorsthTweaksPlugin.GgMessage.Value.Replace("\r", " ").Replace("\n", " ").Trim();
+            string text = (DorsthTweaksPlugin.GgMessage.Value ?? "").Replace("\r", " ").Replace("\n", " ").Trim();
             if (text.Length == 0) yield break;
             var chat = UnityEngine.Object.FindObjectOfType<HeathenEngineering.DEMO.LobbyChatUILogic>(true);
             if (chat == null) yield break;

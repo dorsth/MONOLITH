@@ -5,7 +5,7 @@ namespace Monolith
 {
     internal static partial class Lang
     {
-        private static readonly Dictionary<string, string> Table = new Dictionary<string, string>(370)
+        private static readonly Dictionary<string, string> Table = new Dictionary<string, string>(372)
         {
             { "Crosshair", "Прицел" },
             { "Viewmodel", "Вьюмодель" },
@@ -78,7 +78,9 @@ namespace Monolith
             { "No dark edge when a shot passes close.", "Без тёмного края экрана, когда пуля пролетает рядом." },
             { "Change the outfit, hat and outline color of enemies and teammates, and mute voice chat, text chat or taunts.", "Смена одежды, шапки и цвета обводки врагов и союзников, и мут голосового чата, текстового чата или насмешек." },
             { "Mute", "Без звука" },
-            { "Said in the chat when a match ends. Empty says nothing.", "Пишется в чат, когда матч заканчивается. Пусто: ничего." },
+            { "Auto GG", "Авто GG" },
+            { "Auto GG is off.", "Авто GG выключено." },
+            { "Says your message in the chat when a match ends.", "Пишет ваше сообщение в чат, когда матч заканчивается." },
             { "Voice chat", "Голосовой чат" },
             { "Text chat", "Текстовый чат" },
             { "You don't hear other players talk.", "Вы не слышите, как говорят другие игроки." },

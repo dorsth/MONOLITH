@@ -17,7 +17,7 @@ Press F2 in game to open the menu.
 - **Players:** change the outfit, hat and outline color of enemies and teammates, and mute voice chat, text chat or taunts.
 - **Audio:** your own hit, headshot and kill sounds, and the gun volume.
 - **Controls:** sensitivity in cm/360, and a second and third jump key.
-- **Lobby:** filters and the host's score in the lobby browser, a minimum score for lobbies you host, and a GG message.
+- **Lobby:** filters and the host's score in the lobby browser, a minimum score for lobbies you host, and Auto GG.
 - **Performance:** lower effects and textures, engine tweaks for more FPS, and an FPS cap.
 - **General:** the language and the menu key.
 - **Other mods:** the settings of your other mods, no [Mod Menu](https://thunderstore.io/c/straftat/p/kestrel/Mod_Menu/) needed.

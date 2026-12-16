@@ -128,7 +128,7 @@ namespace Monolith
         /// <summary>A setting of the Lobby page but the score bans: what a config only sets when it holds it, and a preset never.</summary>
         internal static bool IsLobby(string mod, ConfigEntryBase e)
         {
-            return mod == Filter || e == Players.HostOutlines || e == Players.HostFriendlyFire || mod == Tweaks && Array.IndexOf(new[] { "Hide Default Playlists", "GG Message" }, e.Definition.Key) >= 0;
+            return mod == Filter || e == Players.HostOutlines || e == Players.HostFriendlyFire || mod == Tweaks && Array.IndexOf(new[] { "Hide Default Playlists", "Auto GG", "GG Message" }, e.Definition.Key) >= 0;
         }
 
         /// <summary>Who you let in and what you say: never part of a config, so nobody gets them from a config of someone else.</summary>
@@ -664,6 +664,7 @@ namespace Monolith
             // ---------------------------------------------------------------- lobby: your own lobbies, and the list of the others
             {
                 var p = new MenuPage(null, "Lobby", "Options for lobbies you host, chat messages, score bans and the lobby browser.");
+                ConfigEntryBase gg = E(Tweaks, "Menus", "Auto GG");
                 // only what people change often, so it all fits without scrolling: the rest of both mods is found with the search, under Not in the menu
                 p.Head("My lobby")
                  .Set("Enemy outlines when I host", Players.HostOutlines, null, "Remembered between launches. In other lobbies the host decides.")
@@ -678,7 +679,8 @@ namespace Monolith
                 foreach (string[] f in new[] { new[] { "Match in progress", "MidMatch" }, new[] { "Weapon swapper", "UsingSwapper" }, new[] { "Weapon randomizer", "UsingRandomizer" }, new[] { "Player outlines", "UsingOutlines" }, new[] { "Friendly fire", "FriendlyFire" } })
                     p.Set(f[0], E(Filter, "2. Lobby Filters", f[1]), null, only);
                 p.Head("Messages")
-                 .Set("GG message", E(Tweaks, "Menus", "GG Message"), null, "Said in the chat when a match ends. Empty says nothing.")
+                 .Set("Auto GG", gg, null, "Says your message in the chat when a match ends.")
+                 .Set("GG message", E(Tweaks, "Menus", "GG Message"), Unless(() => On(gg), "Auto GG is off."), "")
                  .Set("Join message", E(Tweaks, "Menus", "Join Message"), null, "The line everyone sees when you join. {name} is your name. Color and style tags work. Empty: the game's line.");
                 if (p.Rows.Count > 3) cats.Add(p);
             }

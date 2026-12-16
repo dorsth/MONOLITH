@@ -34,7 +34,7 @@ T = [
 ('Score bans are AutoScoreBan by balu.', 'Баны по счёту это AutoScoreBan от balu.', 'info'),
 ('Hide or restyle bullet trails, and hide bodies, blood and casings.', 'Скрыть или изменить следы пуль, скрыть тела, кровь и гильзы.', 'info'), ('No dark edge when a shot passes close.', 'Без тёмного края экрана, когда пуля пролетает рядом.', 'tip'),
 ('Change the outfit, hat and outline color of enemies and teammates, and mute voice chat, text chat or taunts.', 'Смена одежды, шапки и цвета обводки врагов и союзников, и мут голосового чата, текстового чата или насмешек.', 'info'),
-('Mute', 'Без звука', 'L30'), ('Said in the chat when a match ends. Empty says nothing.', 'Пишется в чат, когда матч заканчивается. Пусто: ничего.', 'tip'), ('Voice chat', 'Голосовой чат', 'L27'), ('Text chat', 'Текстовый чат', 'L27'),
+('Mute', 'Без звука', 'L30'), ('Auto GG', 'Авто GG', 'L27'), ('Auto GG is off.', 'Авто GG выключено.', 'L37'), ('Says your message in the chat when a match ends.', 'Пишет ваше сообщение в чат, когда матч заканчивается.', 'tip'), ('Voice chat', 'Голосовой чат', 'L27'), ('Text chat', 'Текстовый чат', 'L27'),
 ("You don't hear other players talk.", 'Вы не слышите, как говорят другие игроки.', 'tip'),
 ("Other players' chat messages are hidden.", 'Сообщения других игроков в чате скрыты.', 'tip'),
 ("You don't hear other players taunt. You still hear your own.", 'Вы не слышите насмешки других игроков. Свои слышите.', 'tip'),
