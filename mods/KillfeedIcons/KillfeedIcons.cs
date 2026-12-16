@@ -82,7 +82,7 @@ namespace KillfeedIcons
             const string plain = " <rotate=0><voffset=0><size=100%>";
             if (!kill.Success) return Victim(suicide.Groups[1].Value) + plain + Icon("skull");
             string how = kill.Groups[2].Value, weapon = kill.Groups[3].Value + kill.Groups[4].Value;
-            return ColorTag.Replace(kill.Groups[5].Value, "<color=#A8BAFF>") + plain + (Icon(weapon) ?? "<color=white>" + weapon.Trim() + "</color>")
+            return ColorTag.Replace(kill.Groups[5].Value, "<color=#A8BAFF>") + plain + (Icon(kill.Groups[4].Success ? "bubblee" : weapon) ?? "<color=white>" + weapon.Trim() + "</color>")
                 + (how.Contains("noscope") ? " " + Icon("noscope") : "") + (how.Contains("headshot") || how.Contains("beheaded") ? " " + Icon("headshot") : "") + " " + Victim(kill.Groups[1].Value);
         }
 
