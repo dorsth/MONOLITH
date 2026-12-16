@@ -22,7 +22,6 @@ Press F2 in game to open the menu.
 - **Configs:** save, load and share your settings, or play with the config of balu, Dorsth, vayknn, SillyCitter69 or skipper.
 - **General:** the language and the menu key.
 - **Other mods:** the settings of your other mods, no [Mod Menu](https://thunderstore.io/c/straftat/p/kestrel/Mod_Menu/) needed.
-- **STREPLAY:** [STREPLAY](https://thunderstore.io/c/straftat/p/1nf/STREPLAY/) replays show your viewmodel, crosshair, hitmarkers and bullet trails. In the STREPLAY settings, set Viewmodel to Kestrel.
 
 ## How to use
 

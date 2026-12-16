@@ -1,5 +1,8 @@
 # MONOLITH changelog
 
+## Unreleased
+- README: the STREPLAY line is gone from Features. Nothing changes in game.
+
 ## 3.0.1
 A clearer feature list in the README. Nothing changes in game.
 
