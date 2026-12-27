@@ -19,7 +19,7 @@ Press F2 in game to open the menu.
 - **Controls:** sensitivity in cm/360, extra jump keys and taunt keys.
 - **Lobby:** filter the lobby browser, see host scores, set a minimum score for lobbies you host, and say GG automatically.
 - **Performance:** engine tweaks, lower effects and textures, and an FPS cap.
-- **Configs:** save, load and share your settings, or play with the config of balu, Dorsth, vayknn, SillyCitter69 or skipper.
+- **Configs:** save, load and share your settings, or play with the config of balu, Dorsth, vayknn, SillyCitter69, skipper or moil.
 - **General:** the language and the menu key.
 - **Other mods:** the settings of your other mods, no [Mod Menu](https://thunderstore.io/c/straftat/p/kestrel/Mod_Menu/) needed.
 
