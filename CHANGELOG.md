@@ -1,5 +1,8 @@
 # MONOLITH changelog
 
+## Unreleased
+- Viewmodel: FOV goes up to 140 (was 120), also under Per weapon.
+
 ## 3.0.2
 README: the STREPLAY line is gone from Features. Nothing changes in game.
 

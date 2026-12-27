@@ -679,7 +679,7 @@ namespace ViewmodelTweaks
                 {
                     Weapon = Config.Bind(s, "Weapon", Weapon.None, "The weapon these settings are for. None: not used."),
                     NoArms = Config.Bind(s, "Invisible Arms", false, "Hides your arms while holding it."),
-                    Fov = Config.Bind(s, "Viewmodel FOV", 75f, new ConfigDescription("FOV of the viewmodel while holding it.", new AcceptableValueRange<float>(30f, 120f))),
+                    Fov = Config.Bind(s, "Viewmodel FOV", 75f, new ConfigDescription("FOV of the viewmodel while holding it.", new AcceptableValueRange<float>(30f, 140f))),
                     X = Config.Bind(s, "Viewmodel X Offset", 0f, new ConfigDescription("Left (negative) or right (positive).", new AcceptableValueRange<float>(-5f, 5f))),
                     Y = Config.Bind(s, "Viewmodel Y Offset", 0f, new ConfigDescription("Down (negative) or up (positive).", new AcceptableValueRange<float>(-5f, 5f))),
                     Z = Config.Bind(s, "Viewmodel Z Offset", 0f, new ConfigDescription("Back (negative) or forward (positive).", new AcceptableValueRange<float>(-5f, 5f))),

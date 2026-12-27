@@ -38,7 +38,7 @@ namespace ViewmodelTweaks
         internal static void Bind(ConfigFile c)
         {
             const string V = "Viewmodel";
-            Fov = c.Bind(V, "Viewmodel FOV", 75f, new ConfigDescription("FOV your weapon is drawn with. 75 is the game's.", new AcceptableValueRange<float>(30f, 120f)));
+            Fov = c.Bind(V, "Viewmodel FOV", 75f, new ConfigDescription("FOV your weapon is drawn with. 75 is the game's.", new AcceptableValueRange<float>(30f, 140f)));
             X = c.Bind(V, "Viewmodel X Offset", 0f, new ConfigDescription("Left (negative) or right (positive).", new AcceptableValueRange<float>(-5f, 5f)));
             Y = c.Bind(V, "Viewmodel Y Offset", 0f, new ConfigDescription("Down (negative) or up (positive).", new AcceptableValueRange<float>(-5f, 5f)));
             Z = c.Bind(V, "Viewmodel Z Offset", 0f, new ConfigDescription("Back (negative) or forward (positive).", new AcceptableValueRange<float>(-5f, 5f)));
