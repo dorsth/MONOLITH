@@ -8,15 +8,6 @@ CSC=$(ls /usr/lib/dotnet/sdk/*/Roslyn/bincore/csc.dll | head -1)
 # MORE = further folders with game dlls (every dll is taken once, the first found)
 MORE=${MORE:-$HOME/mods/refs/STRAFTAT/STRAFTAT_Data/Managed $HOME/game/STRAFTAT/STRAFTAT_Data/Managed}
 refs=$(ls $LIB/*.dll $BEP/*.dll $MODMENU $(for m in $MORE; do ls $m/*.dll 2>/dev/null; done) | grep -v Mono.Cecil | awk -F/ '!seen[$NF]++' | sed 's/^/-r:/')
-# the mods' own sources, taken fresh on every build (SYNC=0 builds from mods/ as it is)
-if [ "${SYNC:-1}" = 1 ]; then
-  for pair in "CameraTweaks $HOME/mods/cam" "CombatSounds $HOME/mods/combat" "ezCrosshair $HOME/mods/ez/src" "ViewmodelTweaks $HOME/mods/vm/src" "DorsthTweaks $HOME/mods/dt/src" "TrueSens $HOME/mods/truesens" "MatchStats $HOME/mods/matchstats"; do
-    set -- $pair
-    [ -d "$2" ] && for f in mods/$1/*.cs; do [ -f "$2/$(basename $f)" ] && { chmod u+w "$f"; cp "$2/$(basename $f)" "$f"; }; done
-  done
-  # DorsthTweaks has Ultimate Tweaks in a folder of its own (since 1.3.0): taken whole
-  rm -rf mods/DorsthTweaks/UltimateTweaks && cp -r $HOME/mods/dt/src/UltimateTweaks mods/DorsthTweaks/
-fi
 # the menu's Russian: checked against the room each text has, then written out as Russian.cs
 python3 lang/make.py || { echo "lang/make.py: a Russian text does not fit or is missing, not built"; exit 1; }
 rm -rf obj && mkdir -p obj
