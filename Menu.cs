@@ -1125,7 +1125,8 @@ namespace Monolith
             Slide(_dragRow, _dragX);
         }
 
-        // the mouse on a slider: the knob goes where the mouse is, in whole steps, and onto the default when it is close to it
+        // the mouse on a slider: the knob goes where the mouse is, in whole steps, and onto the default when it is close to it.
+        // The two ends are always the lowest and the highest value: a default right next to one would leave it out of reach
         private void Slide(MenuRow row, float mouseX)
         {
             float a, b;
@@ -1134,8 +1135,9 @@ namespace Monolith
             float f = Mathf.Clamp01((mouseX - ControlX(ColsFor()) - _cw * 0.5f) / travel), df = DefaultFrac(row, a, b);
             try
             {
-                if (Mathf.Abs(f - df) * travel <= _cw * 0.4f) { row.Entry.BoxedValue = row.Entry.DefaultValue; return; }
-                float step = Nice((b - a) / 100f), v = a + Px(f * (b - a) / step) * step;
+                bool end = f <= 0f || f >= 1f;
+                if (!end && Mathf.Abs(f - df) * travel <= _cw * 0.4f) { row.Entry.BoxedValue = row.Entry.DefaultValue; return; }
+                float step = Nice((b - a) / 100f), v = end ? (f <= 0f ? a : b) : a + Px(f * (b - a) / step) * step;
                 if (row.Entry.SettingType == typeof(int)) row.Entry.BoxedValue = (int)Math.Min(int.MaxValue, Math.Round((double)Mathf.Clamp(v, a, b)));
                 else row.Entry.BoxedValue = Px(Mathf.Clamp(v, a, b) * 1000f) / 1000f;
             }

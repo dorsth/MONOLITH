@@ -3,6 +3,7 @@
 ## Unreleased
 - Viewmodel: FOV goes up to 140 (was 120), also under Per weapon.
 - New: moil, a preset in Configs with the config moil plays with. Like the others, it leaves your sensitivity, keybinds, volumes, music and the Lobby page alone.
+- Menu: the mouse can drag every slider to its lowest and highest value. It stopped at the default when that was close to one of them, also in the settings of other mods.
 
 ## 3.0.2
 README: the STREPLAY line is gone from Features. Nothing changes in game.
