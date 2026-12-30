@@ -15,7 +15,7 @@ using ComputerysModdingUtilities;
 
 [assembly: AssemblyTitle("MONOLITH")]
 [assembly: AssemblyDescription("Competitive STRAFTAT mods and configs to customize your game and get more FPS.")]
-[assembly: AssemblyVersion("3.0.0.0")]
+[assembly: AssemblyVersion(Monolith.BundlePlugin.Version)]
 // only changes things on your own screen: fine to play with people who don't have it
 [assembly: StraftatMod(isVanillaCompatible: true)]
 

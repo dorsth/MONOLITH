@@ -38,7 +38,7 @@ namespace Monolith
         private static readonly int[] TauntFrame = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
         private static bool _wheelUp, _wheelDown;   // a jump or a taunt of yours on scroll up, on scroll down (the whole wheel is both)
         private static ConfigFile _swapFile;
-        private static string _oldSwap;          // a Swap weapons key from before 0.9.74, moved into the game's binding once
+        private static string _oldSwap;          // a Swap weapons key from before 0.9.75, moved into the game's binding once
         private static bool _swapSync;
         private static int _tauntHits;
 
@@ -47,7 +47,7 @@ namespace Monolith
             const string S = "Keys";
             Jump1 = c.Bind(S, "Extra Jump", "", "A second jump key, next to your own. A key, a mouse button, scroll up or scroll down.");
             Jump2 = c.Bind(S, "Extra Jump 2", "", "A third jump key. Scroll up on one and scroll down on the other puts jump on the whole wheel.");
-            // Swap weapons was a key of MONOLITH's own until 0.9.74. Now it is the game's binding, shown through an entry that
+            // Swap weapons was a key of MONOLITH's own until 0.9.75. Now it is the game's binding, shown through an entry that
             // is never saved (the game saves the binding); an old value is moved over once.
             ConfigEntry<string> old = c.Bind(S, "Swap Weapons", "", "");
             _oldSwap = old.Value; c.Remove(old.Definition); c.Save();

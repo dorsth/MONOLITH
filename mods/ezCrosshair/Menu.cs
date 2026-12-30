@@ -81,8 +81,7 @@ namespace EzCrosshair
             {
                 if (!escapeHeld) return false;
                 if (Time.frameCount - escapeFrame <= 1) return true;
-                bool down;
-                try { down = UnityInput.Current.GetKey(KeyCode.Escape); } catch { down = Input.GetKey(KeyCode.Escape); }
+                bool down = Input.GetKey(KeyCode.Escape);
                 if (!down) escapeHeld = false;
                 return down;
             }
@@ -493,8 +492,7 @@ namespace EzCrosshair
 
         private static bool KeyDown(KeyCode k)
         {
-            try { return UnityInput.Current.GetKeyDown(k); }
-            catch { return Input.GetKeyDown(k); }
+            return Input.GetKeyDown(k);
         }
 
         private static string KeyLabel(KeyCode k)

@@ -3139,7 +3139,11 @@ namespace DorsthTweaks
     // ==================================================================== warm up effects
 
     /// <summary>
-    /// Reduce VFX+, warming up effects. The first time the game shows an effect (a hit's impact, blood, the hitmarker) Unity loads its
+    /// What is done after every map load, always: what the last map left in memory is freed (not on every round) and the
+    /// long sounds kept, the smaller textures and switched off effects are put on the new scene, the hitmarker pictures
+    /// are made. Settled tells the other parts when the memory is done.
+    /// With Reduce VFX+ it then warms up effects.
+    /// The first time the game shows an effect (a hit's impact, blood, the hitmarker) Unity loads its
     /// textures and the graphics card compiles its shaders, all in the frame of your first hit. Here that happens while a
     /// map loads: every gun's effect prefabs, the player's death effects and every gun and player model are drawn once on
     /// a small hidden camera far from the map (nothing shows on your screen, nothing is spawned in the game), each only

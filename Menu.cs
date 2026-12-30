@@ -55,13 +55,13 @@ namespace Monolith
         internal static bool Opened;
         internal bool Busy { get { return _capture || _editRow != null || _searching || _bindRow != null || _pop != null; } }
 
-        /// <summary>Settings that have no use in this menu (a mod's own menu key, where its window was).</summary>
+        /// <summary>Settings the menu shows in another way: the crosshair's on/off switch, which is Default in the Style list.</summary>
         internal static readonly HashSet<ConfigEntryBase> Hidden = new HashSet<ConfigEntryBase>();
 
         internal static bool KeyDown(KeyCode k)
         {
             if (k == KeyCode.None) return false;
-            try { return UnityInput.Current.GetKeyDown(k); } catch { return Input.GetKeyDown(k); }
+            return Input.GetKeyDown(k);
         }
 
         // One row failing (often a setting of another mod) must not take the menu down. It is written to the log,
@@ -123,7 +123,7 @@ namespace Monolith
         internal static void EscTick()
         {
             if (Time.frameCount - _escFrame <= 1) return;
-            bool down; try { down = UnityInput.Current.GetKey(KeyCode.Escape); } catch { down = Input.GetKey(KeyCode.Escape); }
+            bool down = Input.GetKey(KeyCode.Escape);
             if (!down) EscHeld = false;
         }
 
@@ -1773,7 +1773,7 @@ namespace Monolith
             MethodInfo tween = AccessTools.Method(typeof(WindowPositionTween), "Update");
             if (tween != null) h.Patch(tween, new HarmonyMethod(me, nameof(EscapePrefix)));
             // the match chat opens on Enter and then takes the keyboard every frame: it waits while the menu is open
-            // (Enter is the menu's own key), the way the STRAFTH menu does it
+            // (Enter confirms in lists, the search and while typing), the way the STRAFTH menu does it
             MethodInfo chat = AccessTools.Method(typeof(MatchChat), "Update");
             if (chat != null) h.Patch(chat, new HarmonyMethod(me, nameof(ChatPrefix)));
         }

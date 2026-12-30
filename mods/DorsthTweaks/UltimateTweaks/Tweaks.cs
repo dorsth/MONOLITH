@@ -472,6 +472,7 @@ namespace UltimateTweaks
                 gsScan = (Action)Delegate.CreateDelegate(typeof(Action), scan);
                 h.Patch(scan, prefix: M("GunScanPre"));
                 PauseManager.OnRoundStarted += GunScanAtCountdown;
+                Try("GunSoundsNoScanInPlay (countdown)", () => h.Patch(AccessTools.Method(typeof(PlayerManager), "WaitForRoundStartCoroutineStart"), postfix: M("CountdownPost")));
             });
             Try("DecalSmallBuffers", () =>
             {
@@ -540,8 +541,6 @@ namespace UltimateTweaks
                 }
                 if (arcHits != methods || methods == 0) throw new Exception(arcHits + " list creations found in " + methods + " path methods (library changed?)");
             });
-            Try("GunSoundsNoScanInPlay (countdown)", () => h.Patch(AccessTools.Method(typeof(PlayerManager), "WaitForRoundStartCoroutineStart"), postfix: M("CountdownPost")));
-            // not PauseManager.OnRoundStarted: that comes on the frame you are let go
             Try("WeaponLayerNoGarbage", () =>
             {
                 var m = AccessTools.Method(typeof(Weapon), "SetLayerAllChildren", new[] { typeof(Transform), typeof(int) });
