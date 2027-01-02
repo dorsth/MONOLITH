@@ -179,6 +179,7 @@ T = [
 ("Loads the config SillyCitter69 plays with.", 'Загружает конфиг, с которым играет SillyCitter69.', 'info'),
 ("Loads the config balu plays with.", 'Загружает конфиг, с которым играет balu.', 'info'),
 ("Loads the config skipper plays with.", 'Загружает конфиг, с которым играет skipper.', 'info'),
+("Loads the config moil plays with.", 'Загружает конфиг, с которым играет moil.', 'info'),
 ('Defaults', 'По умолчанию', 'L41'),
 ("Resets all mod settings, except keybinds and outline colors.", 'Сбрасывает все настройки модов, кроме клавиш и цветов обводки.', 'info'),
 (': E again', ': ещё раз E', 'W15'),

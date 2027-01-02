@@ -5,7 +5,7 @@ namespace Monolith
 {
     internal static partial class Lang
     {
-        private static readonly Dictionary<string, string> Table = new Dictionary<string, string>(352)
+        private static readonly Dictionary<string, string> Table = new Dictionary<string, string>(353)
         {
             { "Crosshair", "Прицел" },
             { "Viewmodel", "Вьюмодель" },
@@ -288,6 +288,7 @@ namespace Monolith
             { "Loads the config SillyCitter69 plays with.", "Загружает конфиг, с которым играет SillyCitter69." },
             { "Loads the config balu plays with.", "Загружает конфиг, с которым играет balu." },
             { "Loads the config skipper plays with.", "Загружает конфиг, с которым играет skipper." },
+            { "Loads the config moil plays with.", "Загружает конфиг, с которым играет moil." },
             { "Defaults", "По умолчанию" },
             { "Resets all mod settings, except keybinds and outline colors.", "Сбрасывает все настройки модов, кроме клавиш и цветов обводки." },
             { ": E again", ": ещё раз E" },
